@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gradient_gym.api.app import build
+from gradient_gym.artifacts import ExperimentReader
 from gradient_gym.artifacts.layout import evaluation_dir, locate
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import events, read, save
@@ -329,7 +330,7 @@ def test_live_gap_recovery_after_restart(tmp_path, request_job, monkeypatch):
         "time": "2026-01-01T00:00:00Z",
     }
     first = {**point, "id": 1, "loss": 0.25}
-    second = {**point, "id": 2, "eval_loss": 0.0}
+    second = {**point, "id": 2, "eval_loss": 0.0, "grad_norm": 0.0}
     api.logs = ["GG_EVENT " + json.dumps(second)]
     monkeypatch.setattr(
         "gradient_gym.pipeline.remote_results.backfill", lambda *_: [first]
@@ -338,9 +339,16 @@ def test_live_gap_recovery_after_restart(tmp_path, request_job, monkeypatch):
         sync(api, locate(key, tmp_path))
     _, a, b = events(locate(key, tmp_path))
     assert a["loss"] == 0.25 and b["eval_loss"] == 0.0
+    reader = ExperimentReader(tmp_path)
+    live = reader.read_metrics(key)
+    assert live["attempt"].to_pylist() == [key, key]
+    assert live["stage"].to_pylist() == ["training", "validation"]
+    assert live["loss"].to_pylist() == [0.25, 0.0]
+    assert live["grad_norm"].to_pylist() == [None, 0.0]
     api.jobs[0].status.stage = "ERROR"
     sync(api, locate(key, tmp_path))
     assert load_manifest(locate(key, tmp_path)).status == "failed"
+    assert live.equals(reader.read_metrics(key), check_metadata=True)
     assert len(api.jobs) == 1
 
 
