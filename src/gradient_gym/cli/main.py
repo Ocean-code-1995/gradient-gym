@@ -62,6 +62,12 @@ def wait(path: Path) -> None:
 
 def main() -> None:
     """Validate arguments and dispatch to the shared pipeline."""
+    if sys.argv[1:2] == ["jobs"]:
+        from .jobs import main as jobs
+
+        del sys.argv[1]
+        jobs()
+        return
     if sys.argv[1:2] == ["doctor"]:
         from .doctor import main as doctor
 
@@ -69,6 +75,7 @@ def main() -> None:
         return
     parser = argparse.ArgumentParser(prog="gradient-gym")
     commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("jobs", help="Review and control HF Jobs")
     commands.add_parser("doctor")
     commands.add_parser("dashboard").add_argument("--port", type=int, default=8765)
     listing = commands.add_parser("list")
@@ -159,7 +166,11 @@ def main() -> None:
         elif args.action == "status":
             Console().print(events(resolve(args.id))[-1])
         elif args.action == "report":
-            render_report(replay(evaluation_path(resolve(args.evaluation))))
+            folder = evaluation_path(resolve(args.evaluation))
+            if (folder / "course.json").exists():
+                print((folder / "report.md").read_text())
+            else:
+                render_report(replay(folder))
         elif args.action in ("evaluate", "resume"):
             req = read(resolve(args.run) / "request.json")
             recipe = Recipe.model_validate(req["recipe"])

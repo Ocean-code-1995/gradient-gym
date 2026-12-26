@@ -129,13 +129,14 @@ export function Results({
           </h2>
           {active ? (
             <button
+              disabled={run.remote?.cancel_pending || run.remote?.released}
               onClick={() =>
                 api("runs/" + run.id + "/cancel", z.null(), {}, token)
                   .then(() => setNotice("Cancellation requested"))
                   .catch((e) => setNotice(String(e)))
               }
             >
-              Cancel
+              {run.remote ? "Cancel job" : "Cancel"}
             </button>
           ) : (
             <b>{run.status}</b>
@@ -230,7 +231,7 @@ export function Results({
       </section>
       {run.result && <Comparison result={run.result} id={run.id} />}
       {(train != null ||
-        (active && ["run", "resume"].includes(run.action))) && (
+        (active && ["run", "resume", "training"].includes(run.action))) && (
         <section>
           <header>
             <h2>

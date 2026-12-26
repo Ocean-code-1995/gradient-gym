@@ -17,6 +17,7 @@ check: lint typecheck test
 	uv lock --check --offline
 web:
 	npm --prefix dashboard ci
+	npm --prefix dashboard test
 	npm --prefix dashboard run build
 dashboard:
 	$(PY) gradient-gym dashboard

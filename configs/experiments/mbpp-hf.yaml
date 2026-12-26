@@ -1,0 +1,46 @@
+experiment:
+  name: mbpp-full-sft
+  seed: 42
+model:
+  name: Qwen/Qwen3-1.7B
+  enable_thinking: false
+data:
+  dataset: training-agents-course/mbpp-teacher-traces
+  source_split: train
+  split:
+    strategy: grouped
+    group_by: task_id
+    train: 0.90
+    validation: 0.10
+    test: 0.00
+    seed: 42
+training:
+  method: sft
+  selection:
+    strategy: full
+  loss:
+    provider: trl
+    name: nll
+    targets: assistant_only
+  max_length: 4096
+  epochs: 2
+  learning_rate: 0.00001
+  scheduler:
+    type: cosine
+    warmup_ratio: 0.05
+  batch:
+    per_device: 1
+    gradient_accumulation_steps: 16
+  eval_steps: 25
+execution:
+  provider: huggingface
+  device: auto
+  require_gpu: true
+  training: {hardware: a100-large, timeout: 30m}
+  evaluation: {hardware: l4x1, timeout: 1h}
+  budget: {max_estimated_cost_usd: 3.0}
+artifacts:
+  save: {prepared_dataset: false}
+  model: {repository: YOUR_USERNAME/qwen3-1.7b-mbpp-sft, visibility: private}
+evaluation:
+  protocol: hf_training_agents_fundamentals

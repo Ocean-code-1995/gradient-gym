@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import uuid
@@ -39,6 +40,8 @@ def redact(value: Any) -> Any:
     if isinstance(value, list):
         return [redact(v) for v in value]
     if isinstance(value, str):
+        if value == "hf_training_agents_fundamentals":
+            return value
         return re.sub(
             r"(?i)https?://[^/\s]*@|(?:hf_|ghp_|sk-|github_pat_)[\w-]{8,}|(?:bearer\s+|(?:token|password|api_key|secret)\s*[:=]\s*)\S+",
             "[redacted]",
@@ -114,6 +117,10 @@ def emit(path: Path, stage: str, **values: Any) -> None:
             (json.dumps(payload, allow_nan=False),),
         )
     db.close()
+    if os.getenv("GG_EVENT_STREAM") == "/output":
+        encoded = json.dumps({"id": cursor.lastrowid, **payload})
+        print("GG_EVENT " + encoded, flush=True)
+        Path(f"/output/event-{cursor.lastrowid:08d}.json").write_text(encoded)
     if cursor.lastrowid and cursor.lastrowid % 25 == 0:
         from .analytics import journal
 

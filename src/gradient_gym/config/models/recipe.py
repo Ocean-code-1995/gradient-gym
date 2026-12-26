@@ -123,10 +123,24 @@ class Retention(Contract):
     raw_predictions: Literal[False] = False
 
 
+class PrivateModel(Contract):
+    """User-owned, pre-created, private output."""
+
+    repository: str = Field(pattern=r"^[a-zA-Z0-9_-]+/[a-zA-Z0-9][-a-zA-Z0-9_.]{0,94}$")
+    visibility: Literal["private"] = "private"
+
+
+class Evaluation(Contract):
+    """Never silently replace the development scorer."""
+
+    protocol: Literal["hf_training_agents_fundamentals"]
+
+
 class Artifacts(Contract):
     """Storage overrides for trusted CLI callers."""
 
     output_dir: str | None = None
+    model: PrivateModel | None = None
     save: Retention = Field(default_factory=Retention)
 
 
@@ -138,10 +152,17 @@ class Recipe(Contract):
     data: Data
     training: Training
     model: Model = Model()
+    evaluation: Evaluation | None = None
     execution: Execution = Execution()
 
     @model_validator(mode="after")
     def schedule(self) -> Self:
+        if self.execution.provider == "local" and (
+            self.evaluation or self.artifacts.model
+        ):
+            raise ValueError(
+                "Select Hugging Face Jobs for remote artifacts or course scoring"
+            )
         if not self.data.split.validation and self.training.eval_steps:
             raise ValueError("Remove training.eval_steps when validation is zero")
         return self

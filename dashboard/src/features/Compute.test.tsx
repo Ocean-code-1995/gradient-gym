@@ -1,0 +1,229 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { type Run, useRun } from "../transport";
+import { Compute, RemoteRun } from "./Compute";
+import { Results } from "./Results";
+
+vi.mock("../charts/Loss", () => ({ Loss: () => null }));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function wrapper() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+}
+const config = {
+  experiment: { name: "test", tags: [], seed: 42, run_name: null },
+  model: { name: "Qwen/Qwen3-1.7B" },
+  artifacts: { save: { checkpoints: true, prepared_dataset: false } },
+  data: { dataset: "test", split: { validation: 0.1 } },
+  training: {
+    learning_rate: 0.001,
+    epochs: 2,
+    loss: { name: "nll" },
+    batch: { per_device: 1, gradient_accumulation_steps: 16 },
+  },
+};
+function record(id: string): Run {
+  return {
+    id,
+    recipe: config,
+    profile: "quick",
+    action: "training",
+    created: "",
+    label: "",
+    method: "sft",
+    tags: [],
+    source: null,
+    protocol: null,
+    score: null,
+    seconds: null,
+    device: null,
+    status: "running",
+    stage: "training",
+    name: "",
+    time: "",
+    candidate: false,
+    prepared: false,
+    remote: {
+      account: "test",
+      job_id: "123",
+      state: "RUNNING",
+      cancel_pending: false,
+      released: false,
+      repo: null,
+      stage: "training",
+      sku: "a100-large",
+      gpu: "A100",
+      minutes: 30,
+      hourly: 2,
+      exposure: 1,
+      bucket: "private",
+    },
+    events: [
+      { run_id: id, id: 1, stage: "training", version: 1, step: 2, loss: 0.3 },
+    ],
+  };
+}
+class Stream {
+  static all: Stream[] = [];
+  close = vi.fn();
+  onerror = () => {};
+  onopen = () => {};
+  onmessage = (_event: { data: string }) => {};
+  constructor(readonly url: string) {
+    Stream.all.push(this);
+  }
+}
+it("resumes from history, ignores duplicates and late callbacks, and reloads gaps", async () => {
+  Stream.all = [];
+  vi.stubGlobal("EventSource", Stream);
+  const a = record("a"),
+    b = record("b");
+  const fetchRun = vi.fn(async (url: string) =>
+    Response.json(url.includes("/a?") ? a : b),
+  );
+  vi.stubGlobal("fetch", fetchRun);
+  const hook = renderHook((key: string) => useRun(key), {
+    initialProps: "a",
+    wrapper: wrapper(),
+  });
+  await waitFor(() => expect(Stream.all).toHaveLength(1));
+  const [first] = Stream.all;
+  if (!first) throw Error("stream not opened");
+  expect(first.url).toContain("after=1");
+  const point = {
+    run_id: "a",
+    version: 1,
+    id: 2,
+    stage: "training",
+    step: 2,
+    eval_loss: 0,
+  };
+  const send = (stream: Stream, row: unknown) =>
+    stream.onmessage({ data: JSON.stringify(row) });
+  act(() => {
+    send(first, point);
+    send(first, point);
+  });
+  await waitFor(() => expect(hook.result.current.data?.events).toHaveLength(2));
+  expect(hook.result.current.data?.events[1]?.eval_loss).toBe(0);
+  act(() => first.onerror());
+  await waitFor(() => expect(hook.result.current.stale).toBe(true));
+  act(() => first.onopen());
+  hook.rerender("b");
+  await waitFor(() => expect(Stream.all).toHaveLength(2));
+  expect(first.close).toHaveBeenCalled();
+  act(() => {
+    first.onerror();
+    send(first, { ...point, id: 3 });
+  });
+  expect(hook.result.current.stale).toBe(false);
+  const second = Stream.all[1];
+  if (!second) throw Error("missing second stream");
+  const validation = { ...point, run_id: "b" };
+  b.events.push({ ...validation, version: 1 });
+  act(() => send(second, { ...validation, id: 3 }));
+  await waitFor(() =>
+    expect(hook.result.current.data?.events).toEqual(b.events),
+  );
+  act(() => send(second, { ...validation, id: 3, version: 99 }));
+  await waitFor(() => expect(second.close).toHaveBeenCalled());
+  expect(hook.result.current.data?.id).toBe("b");
+  hook.unmount();
+});
+
+it("shows sync and cancellation errors without reporting a stopped job", async () => {
+  vi.stubGlobal("fetch", async () => new Response("Offline", { status: 502 }));
+  const run = record("a");
+  render(
+    <>
+      <RemoteRun run={run} active token="x" open={vi.fn()} />
+      <Results
+        run={run}
+        active
+        theme="dark"
+        token="x"
+        resume={vi.fn()}
+        retest={vi.fn()}
+      />
+    </>,
+    { wrapper: wrapper() },
+  );
+  await screen.findByText(/Sync interrupted/);
+  fireEvent.click(screen.getByText("Cancel job"));
+  await screen.findByText("Error: Offline");
+  expect(screen.queryByText("Cancellation requested")).toBeNull();
+  expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+});
+
+it.each([true, false])(
+  "requires fresh approval after expiration or repricing (expired: %s)",
+  async (expired) => {
+    const now = Math.floor(Date.now() / 1000);
+    const start = vi.fn();
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.includes("/catalog"))
+        return Response.json({
+          huggingface: {
+            account: "test",
+            credits: 10,
+            observed: now,
+            offers: [],
+          },
+        });
+      if (url.includes("/review"))
+        return Response.json({
+          account: "test",
+          credits: 10,
+          sku: "a100-large",
+          hourly: 2,
+          minutes: 30,
+          estimate: null,
+          exposure: 1,
+          bucket: "private",
+          bytes: 300,
+          bundle_files: [],
+          approval: "test",
+          sha256: "digest",
+          expires: now + (expired ? -1 : 300),
+          stage: "training",
+          repo: null,
+          recipe: config,
+          image: "img",
+        });
+      start();
+      return new Response("Quote or inputs changed. Review again.", {
+        status: 400,
+      });
+    });
+    render(
+      <Compute config={config} profile="quick" token="x" open={vi.fn()} />,
+      { wrapper: wrapper() },
+    );
+    const review = screen.getByText("Review training cost");
+    await waitFor(() => expect(review.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(review);
+    const confirm = await screen.findByText("Confirm paid training");
+    fireEvent.click(confirm);
+    await screen.findByRole("alert");
+    expect(confirm.hasAttribute("disabled")).toBe(true);
+    expect(start).toHaveBeenCalledTimes(expired ? 0 : 1);
+  },
+);

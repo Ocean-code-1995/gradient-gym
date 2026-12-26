@@ -1,6 +1,7 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  jobs: "Refreshing or reviewing is read-only. Each paid confirmation starts one job. Closing this tab does not cancel it. Reopen the run to catch up.",
   storage:
     "Metadata and metrics are always kept. Discarding the checkpoint or prepared data prevents later evaluation. Explicit prepare jobs retain their data.",
   explorer:

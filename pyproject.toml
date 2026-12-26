@@ -5,7 +5,7 @@ description = "Reproducible LLM post-training and evaluation"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "pydantic>=2,<3",
+    "huggingface-hub==2.8.0", "pydantic>=2,<3",
     "pyyaml>=6", "rich>=13", "pyarrow>=18",
 ]
 

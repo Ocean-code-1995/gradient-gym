@@ -2,15 +2,22 @@
 
 **Depends on [Checkpoint 1.1](experiment-artifacts.plan.md).** Reuse the writer, reader, UTC date layout, event identities and versioned manifests. Resolve IDs and paths once on the coordinator. Sync committed event ranges and verified artifacts, not live SQLite files. Publish immutable remote objects before their completion manifest; retries must not duplicate records.
 
-**Status: Draft.** Design direction agreed. This is a plan, not a working remote backend. Implementation, paid tests, uploads and public release require separate approval. After verification and user acceptance, write `docs/handbook/huggingface-jobs.md`.
+**Status: implemented on the feature branch; offline checks passed. Live validation and user acceptance pending.** No live jobs, uploads or publication during offline verification.
+
+### Implementation decisions
+
+- Personal namespace only. Local HF login controls Jobs. Training requires a separate fine-grained `GG_HF_MODEL_TOKEN` scoped to a manually created empty private model repository. Probe and evaluation receive no secrets. Require readable credit balance and expiring confirmation per attempt.
+- Use private per-attempt buckets for a read-only hashed bundle and durable event/report output. Retain for recovery; storage may incur charges. Poll from an open dashboard or CLI and backfill on return.
+- Pin the Jobs UV Python 3.12 image by digest and supply CUDA via locked Linux PyTorch wheels. Run the pinned course script separately with inline dependencies. Verify compatibility in paid probes.
+- Quick and development train only. Explicit Fundamentals scoring is distinct from local development scoring. Keep handbook gated on acceptance.
 
 [Roadmap](README.md) · [Local Quick guide](../handbook/mbpp-sft.md) · [Checkpoint 1](certificate-1-checkpoint-1.plan.md) · [Architecture](../architecture.md) · [Dashboard](dashboard-ui.plan.md)
 
 ## Outcome
 
-**Today:** Local Quick works with Qwen3-0.6B. Full Qwen3-1.7B ran out of memory on the 24 GB Apple M4. The remote doctor validates settings only. Model loading refuses remote execution, the runner starts local processes, and the development scorer needs Docker.
+**Starting point:** Local Quick works with Qwen3-0.6B. Full Qwen3-1.7B ran out of memory on the 24 GB Apple M4. The remote doctor validates settings only. Model loading refuses remote execution, the runner starts local processes, and the development scorer needs Docker.
 
-**After:** From the Mac, select a training GPU and an evaluation GPU, review cost, train Qwen3-1.7B with Gradient Gym and watch measured training and validation loss in the existing dashboard. Reopen a disconnected run, verify the private checkpoint and explicitly start the official paired evaluation without retraining. The same actions must work from the CLI without Node or a browser.
+**Target workflow:** From the Mac, select a training GPU and an evaluation GPU, review cost, train Qwen3-1.7B with Gradient Gym and watch measured training and validation loss in the existing dashboard. Reopen a disconnected run, verify the private checkpoint and explicitly start the official paired evaluation without retraining. The same actions must work from the CLI without Node or a browser.
 
 Keep the dashboard on loopback. No inbound connection to the Mac, permanent server, GitHub push or mandatory Trackio Space. No automatic provider fallback, distributed training, other cloud integrations, public uploads, certificate submission or automatic paid retries.
 
@@ -86,7 +93,7 @@ Build the first remote adapter against [the Runpod comparison requirements](runp
 
 ## Configuration and cost review
 
-Proposed overlay on [the reference recipe](../../configs/experiments/mbpp-sft.yaml), not accepted by the current schema. Keep preset defaults editable. Show resolved values and CLI equivalent before confirmation.
+See the [complete remote recipe](../../configs/experiments/mbpp-hf.yaml). Overlay on [the reference recipe](../../configs/experiments/mbpp-sft.yaml). Keep preset defaults editable. Show resolved values and CLI equivalent before confirmation.
 
 ```yaml
 execution:
@@ -102,6 +109,7 @@ execution:
   budget:
     max_estimated_cost_usd: 3.00
 artifacts:
+  save: {prepared_dataset: false}
   model:
     repository: YOUR_USERNAME/qwen3-1.7b-mbpp-sft
     visibility: private
@@ -180,7 +188,7 @@ Use our trainer and the published teacher traces. For the official evaluator, mo
 
 Each paid step requires its own explicit authorization. Record commands, versions, job IDs, costs and measured outcomes separately from user acceptance.
 
-- [ ] **1 · Offline provider contract.** Implement typed requests, provider adapters, hardware discovery and quote review. Test with fake SDK responses: missing permissions, insufficient balance, price changes, missing VRAM, unavailable GPU, over-budget requests and invalid settings. Prove CLI and UI resolve identical requests and dry runs cause no writes.
+- [x] **1 · Offline provider contract.** Implement typed requests, provider adapters, hardware discovery and quote review. Test with fake SDK responses: missing permissions, insufficient balance, price changes, missing VRAM, unavailable GPU, over-budget requests and invalid settings. Prove CLI and UI resolve identical requests and dry runs cause no writes.
 - [ ] **2 · Delivery and monitoring.** Test bundle exclusions, secret redaction, immutable manifests, invalid uploads, duplicate clicks, uncertain submission, cancellation races and offline recovery. Exercise strict TypeScript parsing, zero vs missing metrics, out-of-order and malformed events, sparse validation, stale streams and switching runs. Run Python checks and dashboard build plus browser tests. Preserve local Quick and CLI-only operation.
 - [ ] **3 · Authorized CUDA probe.** From the Mac select an A100, review a five-minute timeout and confirm one probe. Verify CUDA, BF16, framework imports, actual placement, tiny forward/backward and private artifact round trip. Compare provider identity and billed time to the preview. A dry run is not this test.
 - [ ] **4 · Authorized remote Quick.** Start from the UI, observe both losses while the job runs, close and reopen the tab, disconnect and restart the monitor. Confirm one job, no duplicate points, correct ID, verified private weights and fresh reload. Confirm the GPU selector reflects the provider catalog and the local history recovers all ten training and five validation measurements. Verify that reconnecting neither submits evaluation nor downloads weights. Test the explicit download and checksum check with a small fixture. Repeat observation from CLI. Verify failure states and cancellation with fixtures before any paid cancellation test.
@@ -188,6 +196,32 @@ Each paid step requires its own explicit authorization. Record commands, version
 - [ ] **6 · Handoff.** Present evidence and unresolved limitations. After user acceptance only, write the Hugging Face Jobs handbook how-to, link it from the handbook index and this plan, update the roadmap and close the milestone.
 
 Before handing off to 1.3, test the registry with a second fake provider: stage overrides, partial catalog failure, price changes and provider-specific cleanup must not alter the local or HF training implementation.
+
+## Verification record and next run
+
+- Ran `HF_HUB_OFFLINE=1 UV_OFFLINE=1 make check` (47 tests plus lint, format, typing and lock check) and `make web` (clean install, four React tests, type check and production build; non-blocking bundler warnings). Earlier smoke check: local CLI in temporary storage.
+- [Worker tests](../../tests/integration/test_hf_worker.py) exercise the packaged recipe, preparation, SFT orchestration and private upload with synthetic traces, a CPU layer, simulated CUDA, trainer and Hub. The worker keeps the reviewed provider and selects CUDA separately. Interrupted uploads produce no receipt.
+- If the provider completes before the receipt appears, monitoring shows **Synchronizing artifacts**. Sync checks again without resubmission, using a persisted five-minute grace period from the first missing receipt. A corrupt receipt fails immediately. [React tests](../../dashboard/src/features/Compute.test.tsx) cover stream replay, switching runs, failed cancellation and synchronization, price changes and expiry.
+- [Offline SDK fixtures](../../tests/integration/test_jobs.py) cover review and declined CLI confirmation, control-token rejection, missing billing access, timeout exposure, stale and changed quotes, unavailable hardware, private mounts, partial catalog failure, duplicate submission, ambiguous response reconciliation, cancellation races, observation gaps, incomplete receipts, explicit download and a separate course evaluation. No raw attempt reconstruction.
+- Chromium with an offline fake SDK: reviewed probe and training, invalidated approval by editing timeout, confirmed only simulated jobs, observed a same-step zero validation loss after reload, saw pending cancellation, checked light/dark and 375 px width. Separate simulated walkthrough covered completed training, download, evaluation review and confirmation, score display and report export after reload.
+- Anonymous read-only hardware discovery parsed 22 NVIDIA offers, including the A100 and L4 presets. Pinned the UV container by registry digest and [the course evaluator](https://github.com/huggingface/training-agents-course/blob/65b2aa74e5b3e6bb1abaea2228ee7cdb3220a4c1/scripts/unit1/evaluate.py) by revision and SHA-256. A Linux x86-64 Python 3.12 torch wheel is listed in the lock; neither Linux installation nor CUDA execution has been verified.
+- Remaining: authenticated permission checks, real mounts and bucket flush timing, recovery across an actual outage, GPU placement and memory, vLLM and course compatibility, measured cost and cleanup. Job listing is a read-access check, not proof of launch permission. The remote development scorer remains blocked. The course script fetches its benchmark using its own defaults. Exact course reproduction, certificate submission and publication are not implied.
+
+### Operator sequence
+
+Run from the repository checkout after installing the locked extras. Authenticate locally using `hf auth login`. Use a personal account with Jobs, bucket and billing read access plus sufficient credits. Review the actual machines and timeout charge before confirming. The dashboard uses the same operations under **New experiment → Hugging Face Jobs**.
+
+```bash
+# Read-only: no reservation, upload or submission
+uv run gradient-gym jobs catalog
+uv run gradient-gym jobs review configs/experiments/mbpp-hf.yaml --stage probe
+```
+
+For the first live check, change `review` to `start` only with explicit authorization. The five-minute probe requires typing the displayed phrase or pressing the paid confirmation button. Setup time counts toward the timeout. Inspect the job ID and verified CUDA receipt before considering training.
+
+For training, copy the preset, replace YOUR_USERNAME and choose an empty private model repo you own. Supply a separate fine-grained model write token as `GG_HF_MODEL_TOKEN` to the local backend, never in the recipe. The coordinator rejects a missing or identical token; the operator must verify the actual scope. Use `jobs review <recipe> --profile quick`, then a separate confirmation via `jobs start`. Reopen the run or use `jobs watch <run-id>` to poll. Use `jobs sync <run-id>` for one update and `jobs cancel <run-id>` to request cancellation. Closing the dashboard does not stop billing.
+
+Only after successful training: `jobs download <run-id>` is optional. `jobs review <run-id> --stage evaluation` previews a separate evaluation. The course job mounts pinned weights and the base read-only, without the model-write credential. Reopen its report via `gradient-gym report --evaluation <evaluation-run-id>`. Keep the named private bucket for recovery until local verification; review storage charges and remove unneeded buckets manually.
 
 ## References to recheck before deployment
 

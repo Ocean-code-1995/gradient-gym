@@ -1,3 +1,4 @@
+import { Compute, RemoteRun } from "./features/Compute";
 import { Explorer } from "./features/Explorer";
 import { Storage, Verify } from "./features/Storage";
 import { rootID } from "./transport";
@@ -23,6 +24,7 @@ function App() {
   const [page, select] = useState(location.hash.slice(1));
   const exploring = page === "explorer";
   const id = exploring ? "" : page;
+  const [cloud, setCloud] = useState(false);
   const [profile, choose] = useState("smoke");
   const [invalid, setInvalid] = useState(false);
   const [draft, edit] = useState<Recipe>();
@@ -265,7 +267,7 @@ function App() {
                 {run.source && (
                   <button onClick={() => open(run.source!)}>Source run</button>
                 )}
-                {current.active && (
+                {current.active && !run.remote && (
                   <button
                     disabled={busy}
                     onClick={async () => {
@@ -292,8 +294,13 @@ function App() {
                 <Verify key={id} id={id} />
               </header>
               <p>
-                Checkpoint: {run.candidate ? "saved" : "not available"} ·
-                Prepared data: {run.prepared ? "saved" : "not available"}
+                Checkpoint:{" "}
+                {run.remote?.revision
+                  ? "private Hub"
+                  : run.candidate
+                    ? "saved"
+                    : "not available"}{" "}
+                · Prepared data: {run.prepared ? "saved" : "not available"}
               </p>
               {history.data
                 ?.filter((x) => x.source === id)
@@ -303,6 +310,15 @@ function App() {
                   </button>
                 ))}
             </section>
+            {run.remote && (
+              <RemoteRun
+                key={id}
+                run={run}
+                active={current.active}
+                token={token}
+                open={open}
+              />
+            )}
             <Results
               key={id}
               run={run}
@@ -331,8 +347,36 @@ function App() {
                 </h2>
                 <b>01 / Configure</b>
               </header>
+              <div className="group" aria-label="Compute provider">
+                {["Local", "Hugging Face Jobs"].map((label, i) => (
+                  <button
+                    key={label}
+                    aria-pressed={cloud === !!i}
+                    className={cloud === !!i ? "selected" : ""}
+                    onClick={() => {
+                      if (
+                        i &&
+                        (low || config.model.name !== "Qwen/Qwen3-1.7B")
+                      ) {
+                        warn(
+                          "Select Qwen3-1.7B and AdamW before switching to HF Jobs.",
+                        );
+                        return;
+                      }
+                      warn("");
+                      setCloud(!!i);
+                      if (i && profile === "smoke") choose("quick");
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <div className="group">
-                {["smoke", "quick", "development"].map((v) => (
+                {(cloud
+                  ? ["quick", "development"]
+                  : ["smoke", "quick", "development"]
+                ).map((v) => (
                   <button
                     className={profile === v ? "selected" : ""}
                     key={v}
@@ -343,16 +387,21 @@ function App() {
                 ))}
               </div>
               <p>
-                {profile === "smoke"
-                  ? "Synthetic replay · 10 simulated updates · no compute"
-                  : profile === "quick"
-                    ? "16 training tasks · 8 evaluation tasks · 10 optimizer steps"
-                    : "All grouped tasks · 3 attempts per validation problem"}
+                {cloud
+                  ? profile === "quick"
+                    ? "16 training groups · 8 validation groups · 10 updates · validation every 2"
+                    : "Training and validation only · evaluation requires separate approval"
+                  : profile === "smoke"
+                    ? "Synthetic replay · 10 simulated updates · no compute"
+                    : profile === "quick"
+                      ? "16 training tasks · 8 evaluation tasks · 10 optimizer steps"
+                      : "All grouped tasks · 3 attempts per validation problem"}
               </p>
               <div className="grid">
                 <label>
                   Optimizer
                   <select
+                    disabled={cloud}
                     value={low ? "adafactor" : "adamw_torch"}
                     onChange={(e) =>
                       change((c) => {
@@ -382,6 +431,7 @@ function App() {
                 <label>
                   Base model
                   <select
+                    disabled={cloud}
                     value={config.model.name}
                     onChange={(e) =>
                       change((c) => {
@@ -435,7 +485,7 @@ function App() {
                   />
                 </label>
               </div>
-              {profile !== "smoke" && (
+              {!cloud && profile !== "smoke" && (
                 <button
                   onClick={() => {
                     change((c) => {
@@ -476,49 +526,71 @@ function App() {
                     }
                   }}
                 />
-                <a
-                  download="recipe.yaml"
-                  href={
-                    "data:text/yaml;charset=utf-8," + encodeURIComponent(yaml)
-                  }
-                >
-                  Export YAML
-                </a>
-                <button
-                  onClick={() =>
-                    void navigator.clipboard.writeText(
-                      "gradient-gym run recipe.yaml --profile " + profile,
-                    )
-                  }
-                >
-                  Copy CLI
-                </button>
+                {!cloud && (
+                  <a
+                    download="recipe.yaml"
+                    href={
+                      "data:text/yaml;charset=utf-8," + encodeURIComponent(yaml)
+                    }
+                  >
+                    Export YAML
+                  </a>
+                )}
+                {!cloud && (
+                  <button
+                    onClick={() =>
+                      void navigator.clipboard.writeText(
+                        "gradient-gym run recipe.yaml --profile " + profile,
+                      )
+                    }
+                  >
+                    Copy CLI
+                  </button>
+                )}
               </details>
             </section>
-            <Storage config={config} change={change} />
-            <section>
-              <header>
-                <div>
-                  {["doctor", "validate", "prepare", "baseline"].map((a) => (
+            {cloud ? (
+              invalid ? (
+                <p role="alert">Correct the YAML to continue.</p>
+              ) : (
+                <Compute
+                  key={profile}
+                  config={config}
+                  profile={profile}
+                  token={token}
+                  open={open}
+                />
+              )
+            ) : (
+              <>
+                <Storage config={config} change={change} />
+                <section>
+                  <header>
+                    <div>
+                      {["doctor", "validate", "prepare", "baseline"].map(
+                        (a) => (
+                          <button
+                            disabled={busy || invalid || profile === "smoke"}
+                            key={a}
+                            onClick={() => void check(a)}
+                          >
+                            {a}
+                          </button>
+                        ),
+                      )}
+                    </div>
                     <button
-                      disabled={busy || invalid || profile === "smoke"}
-                      key={a}
-                      onClick={() => void check(a)}
+                      disabled={busy || invalid}
+                      className="primary"
+                      onClick={() => void check("run")}
                     >
-                      {a}
+                      Review {profile} <ArrowRight size={15} />
                     </button>
-                  ))}
-                </div>
-                <button
-                  disabled={busy || invalid}
-                  className="primary"
-                  onClick={() => void check("run")}
-                >
-                  Review {profile} <ArrowRight size={15} />
-                </button>
-              </header>
-              {message && <pre>{message}</pre>}
-            </section>
+                  </header>
+                  {message && <pre>{message}</pre>}
+                </section>
+              </>
+            )}
           </>
         )}
       </main>

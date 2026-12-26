@@ -64,7 +64,8 @@ const job = z.object({
 });
 export const jobs = z.array(job);
 const event = z.looseObject({
-  id: num,
+  id: num.int().positive(),
+  run_id: str,
   version: z.literal(1),
   stage: str,
   step: num.optional(),
@@ -87,7 +88,29 @@ const report = z.object({
   tasks: z.array(z.object({ task_id: num, base: num, sft: num, gain: num })),
   protocol: z.object({ attempts: num }),
 });
+const remote = z.object({
+  account: str,
+  job_id: str.nullable(),
+  state: str,
+  cancel_pending: z.boolean(),
+  released: z.boolean(),
+  observed: num.optional(),
+  repo: str.nullable(),
+  revision: str.optional(),
+  stage: z.enum(["training", "evaluation", "probe"]),
+  sku: str,
+  gpu: str,
+  minutes: num,
+  hourly: num,
+  exposure: num,
+  comparison: str.optional(),
+  scores: z.object({ base: num, sft: num }).optional(),
+  elapsed_seconds: num.optional(),
+  size: num.optional(),
+  bucket: str,
+});
 const run = job.extend({
+  remote: remote.optional(),
   recipe,
   events: z.array(event),
   resolved: recipe.optional(),
@@ -139,10 +162,19 @@ export function useRun(id: string) {
   useEffect(() => {
     setStale(false);
     if (!active) return;
-    const stream = new EventSource(endpoint("runs/" + id + "/stream"));
-    stream.onerror = () => setStale(true);
-    stream.onopen = () => setStale(false);
+    const url = new URL(endpoint("runs/" + id + "/stream"));
+    url.searchParams.set(
+      "after",
+      String(client.getQueryData<Run>(["run", id])?.events.at(-1)?.id ?? 0),
+    );
+    const stream = new EventSource(url.toString());
     let closed = false;
+    stream.onerror = () => {
+      if (!closed) setStale(true);
+    };
+    stream.onopen = () => {
+      if (!closed) setStale(false);
+    };
     stream.onmessage = (e) => {
       if (closed) return;
       let raw: unknown;
@@ -152,18 +184,21 @@ export function useRun(id: string) {
         raw = null;
       }
       const row = event.safeParse(raw);
-      if (!row.success) {
+      if (!row.success || row.data.run_id !== id) {
+        closed = true;
         setStale(true);
         stream.close();
+        void client.invalidateQueries({ queryKey: ["run", id] });
+        return;
+      }
+      const current = client.getQueryData<Run>(["run", id]);
+      if (row.data.id > (current?.events.at(-1)?.id ?? 0) + 1) {
+        setStale(true);
+        void client.invalidateQueries({ queryKey: ["run", id] });
         return;
       }
       client.setQueryData<Run>(["run", id], (old) => {
         if (!old || old.events.some((x) => x.id === row.data.id)) return old;
-        if (row.data.id !== (old.events.at(-1)?.id ?? 0) + 1) {
-          setStale(true);
-          void client.invalidateQueries({ queryKey: ["run", id] });
-          return old;
-        }
         return {
           ...old,
           stage: row.data.stage,

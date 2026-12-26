@@ -115,7 +115,7 @@ def trainer_for(
     return trainer
 
 
-def train(path: Path, quick: bool) -> None:
+def train(path: Path, quick: bool, *, worker_cuda: bool = False) -> None:
     """Probe the longest batch without stepping, train, verify update and save."""
     import torch
     from transformers import set_seed
@@ -123,7 +123,7 @@ def train(path: Path, quick: bool) -> None:
     recipe = Recipe.model_validate(read(file(path, "resolved.json")))
     set_seed(recipe.experiment.seed)
     data = verified(path)
-    model, tok = load_model(recipe, path, "training")
+    model, tok = load_model(recipe, path, "training", worker_cuda=worker_cuda)
     model.config.use_cache = False
     if model.device.type == "mps" and recipe.training.optimizer == "adamw_torch":
         # Adam allocates two additional dense moment tensors after backward.

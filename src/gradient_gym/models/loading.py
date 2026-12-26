@@ -7,20 +7,31 @@ from gradient_gym.artifacts.layout import (
     file,
 )
 from gradient_gym.artifacts.storage import emit
+from gradient_gym.config.models.execution import Execution
 from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.execution.hardware import check_placement, describe, select_device
 
 
 def load_model(
-    recipe: Recipe, path: Path, role: str, job: Path | None = None
+    recipe: Recipe,
+    path: Path,
+    role: str,
+    job: Path | None = None,
+    *,
+    worker_cuda: bool = False,
 ) -> tuple[Any, Any]:
     """Load the immutable base or saved candidate; share the base tokenizer."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    if recipe.execution.provider != "local":
-        raise ValueError("Checkpoint 1 requires local execution")
-    device = select_device(recipe.execution, torch)
+    placement = recipe.execution
+    if worker_cuda:
+        if placement.provider != "huggingface" or role != "training":
+            raise ValueError("CUDA worker requires a Hugging Face training recipe")
+        placement = Execution(device="cuda")
+    elif placement.provider != "local":
+        raise ValueError("Submit remote recipes through Hugging Face Jobs")
+    device = select_device(placement, torch)
     if device.type == "cpu":
         raise ValueError("Real experiments require a GPU")
     dtype = (

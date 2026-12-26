@@ -83,6 +83,10 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
                 400, "Select a configured root instead of entering a path"
             )
 
+    from .jobs import register
+
+    register(app, selected, resolve)
+
     @app.middleware("http")
     async def gate(request: Request, call_next):
         if request.headers.get("host") != host:
@@ -200,7 +204,12 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.post("/api/runs/{key}/cancel")
     def stop(key: str, root: str = "default") -> None:
-        cancel(resolve(key, root))
+        try:
+            cancel(resolve(key, root))
+        except Exception as exc:
+            raise HTTPException(
+                400, "Cancellation not confirmed. Refresh job status."
+            ) from exc
 
     @app.get("/api/runs/{key}/inspect")
     def sample(key: str, count: int = 1, root: str = "default") -> list[Row]:
