@@ -412,6 +412,17 @@ export function RemoteRun({
           · {remote.minutes} min timeout · ${remote.exposure.toFixed(4)} timeout
           estimate
         </p>
+        {remote.elapsed_seconds != null && (
+          <p>
+            Elapsed {Math.floor(remote.elapsed_seconds / 60)}m{" "}
+            {remote.elapsed_seconds % 60}s · runtime estimate $
+            {(
+              (Math.ceil(remote.elapsed_seconds / 60) * remote.hourly) /
+              60
+            ).toFixed(3)}{" "}
+            · not billed cost
+          </p>
+        )}
         {monitor.error && (
           <p role="alert">
             Sync interrupted. Job may still be running. {monitor.error.message}
@@ -438,6 +449,22 @@ export function RemoteRun({
           >
             Sync now
           </button>
+        )}
+        {remote.scores && (
+          <div className="metrics">
+            <div>
+              Base<strong>{(remote.scores.base * 100).toFixed(2)}%</strong>
+            </div>
+            <div>
+              Full SFT<strong>{(remote.scores.sft * 100).toFixed(2)}%</strong>
+            </div>
+            <div>
+              Gain
+              <strong>
+                {((remote.scores.sft - remote.scores.base) * 100).toFixed(2)} pp
+              </strong>
+            </div>
+          </div>
         )}
         {remote.comparison && (
           <>

@@ -103,6 +103,8 @@ const remote = z.object({
   hourly: num,
   exposure: num,
   comparison: str.optional(),
+  scores: z.object({ base: num, sft: num }).optional(),
+  elapsed_seconds: num.optional(),
   size: num.optional(),
   bucket: str,
 });
