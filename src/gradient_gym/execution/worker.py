@@ -60,7 +60,9 @@ def main() -> None:
     secret = os.environ.pop("GG_UPLOAD", "")
     job = read(Path("job.json"))
     cfg = Recipe.model_validate(job["recipe"])
-    cfg.execution = Execution(device="cuda")
+    if cfg.execution.provider != "huggingface":
+        raise ValueError("Expected a reviewed Hugging Face Jobs recipe")
+    placement = Execution(device="cuda")
     if job["stage"] == "training" and not secret:
         raise ValueError("Missing output credential")
     if (
@@ -74,7 +76,7 @@ def main() -> None:
     os.environ["GG_EVENT_STREAM"] = "/output"
     result: Row = {
         "key": writer.run_id,
-        "probe": probe(cfg.execution),
+        "probe": probe(placement),
         "trl": trl.__version__,
         "cuda": torch.version.cuda,
     }
@@ -90,7 +92,7 @@ def main() -> None:
         report = prepare(path, cfg, profile)
         if report["release_changed"]:
             raise ValueError("Course dataset changed; review the pinned release")
-        train(path, profile == "quick")
+        train(path, profile == "quick", worker_cuda=True)
         result.update(upload(path, job, secret))
         result["metadata"] = {
             name: read(path / name)
