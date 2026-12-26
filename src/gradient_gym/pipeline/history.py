@@ -78,6 +78,8 @@ def evaluation_path(path: Path) -> Path:
 def details(path: Path) -> Row:
     """Return compact browser data without raw training examples."""
     row = summary(path)
+    if (path / "remote.json").exists():
+        row["remote"] = read(path / "remote.json")
     if (file(path, "split-manifest.json")).exists():
         data = read(file(path, "split-manifest.json"))
         row["split"] = {k: len(v) for k, v in data.get("assignments", {}).items()}
@@ -103,4 +105,11 @@ def cancel(path: Path) -> None:
     """Request cancellation; only the worker may mark it cancelled."""
     if summary(path)["status"] in TERMINAL:
         raise ValueError("Job already finished")
-    (path / "cancel").touch()
+    if (path / "remote.json").exists():
+        from gradient_gym.execution.providers.huggingface import client
+
+        from .remote import sync
+
+        sync(client(), path, cancel=True)
+    else:
+        (path / "cancel").touch()
