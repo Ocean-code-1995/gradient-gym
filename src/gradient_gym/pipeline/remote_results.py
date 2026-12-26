@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Literal
 
+from huggingface_hub.errors import EntryNotFoundError
 from pydantic import BaseModel, ConfigDict, Field
 
 from gradient_gym.artifacts.analytics import seal_evaluation
@@ -49,7 +50,7 @@ class Observation(BaseModel):
     vram: int | None = None
 
 
-def ingest(path: Path, rows: list[Row], final: bool = False) -> None:
+def ingest(path: Path, rows: list[Row], final: bool = False) -> bool:
     """Commit contiguous observations; leave gaps for the durable receipt."""
     key = identity(path)
     pending: dict[int, Observation] = {}
@@ -76,7 +77,7 @@ def ingest(path: Path, rows: list[Row], final: bool = False) -> None:
     cursor = len(seen) + 1
     for i, point in sorted(pending.items()):
         if i > cursor:
-            break
+            return False
         if i < cursor and not final:
             continue
         values = point.model_dump(
@@ -86,6 +87,7 @@ def ingest(path: Path, rows: list[Row], final: bool = False) -> None:
             path, point.stage, event_id=i, attempt=key, observed_at=point.time, **values
         )
         cursor = max(cursor, i + 1)
+    return True
 
 
 def validate_files(api: Any, plan: Row) -> int:
@@ -157,20 +159,27 @@ def course_report(path: Path, plan: Row, data: Row) -> None:
     plan["comparison"] = compare
 
 
+class ReceiptPending(Exception):
+    """The output mount has not flushed both receipt files."""
+
+
 def complete(api: Any, path: Path, plan: Row) -> None:
     """A completed job is not successful until its receipt validates."""
     if not api.bucket_info(plan["bucket"]).private:
         raise ValueError("Output bucket is not private")
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "result.json"
-        api.download_bucket_files(
-            plan["bucket"],
-            [
-                ("output/result.json", target),
-                ("output/result.sha256", Path(tmp) / "sha256"),
-            ],
-            raise_on_missing_files=True,
-        )
+        try:
+            api.download_bucket_files(
+                plan["bucket"],
+                [
+                    ("output/result.json", target),
+                    ("output/result.sha256", Path(tmp) / "sha256"),
+                ],
+                raise_on_missing_files=True,
+            )
+        except (EntryNotFoundError, FileNotFoundError) as exc:
+            raise ReceiptPending from exc
         if fingerprint(target) != (Path(tmp) / "sha256").read_text().strip():
             raise ValueError("Receipt checksum mismatch")
         data = redact(read(target))

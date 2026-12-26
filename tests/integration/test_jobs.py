@@ -291,6 +291,33 @@ def test_api_quote(tmp_path, request_job, monkeypatch):
     assert "error" in catalogs({"fake": lambda: 1 / 0, "local": lambda: {}})["fake"]
 
 
+def test_live_gap_recovery_after_restart(tmp_path, request_job, monkeypatch):
+    api = Fake()
+    plan, _ = review(api, tmp_path, request_job)
+    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    point = {
+        "version": 1,
+        "stage": "training",
+        "step": 2,
+        "run_id": key,
+        "time": "2026-01-01T00:00:00Z",
+    }
+    first = {**point, "id": 1, "loss": 0.25}
+    second = {**point, "id": 2, "eval_loss": 0.0}
+    api.logs = ["GG_EVENT " + json.dumps(second)]
+    monkeypatch.setattr(
+        "gradient_gym.pipeline.remote_results.backfill", lambda *_: [first]
+    )
+    for _ in range(2):
+        sync(api, locate(key, tmp_path))
+    _, a, b = events(locate(key, tmp_path))
+    assert a["loss"] == 0.25 and b["eval_loss"] == 0.0
+    api.jobs[0].status.stage = "ERROR"
+    sync(api, locate(key, tmp_path))
+    assert load_manifest(locate(key, tmp_path)).status == "failed"
+    assert len(api.jobs) == 1
+
+
 def test_corrupt_receipt(tmp_path, request_job):
     api = Fake()
     request_job.stage = "probe"
@@ -363,6 +390,49 @@ def test_cancel_race_and_restart(tmp_path, request_job):
     assert load_manifest(path).status == "succeeded"
     assert sync(api, path)["state"] == "COMPLETED"
     assert len(api.jobs) == 1
+
+
+@pytest.mark.parametrize("arrives", [True, False])
+def test_delayed_receipt(tmp_path, request_job, monkeypatch, arrives):
+    from huggingface_hub.errors import EntryNotFoundError
+
+    api = Fake()
+    request_job.stage = "probe"
+    plan, _ = review(api, tmp_path, request_job)
+    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    path = locate(key, tmp_path)
+    api.jobs[0].status.stage = "COMPLETED"
+
+    def missing(*args, **kw):
+        raise EntryNotFoundError("Still flushing")
+
+    download_receipt = api.download_bucket_files
+    api.download_bucket_files = missing
+    pending = sync(api, path)
+    assert pending["state"] == "Synchronizing artifacts" and pending["released"]
+    assert load_manifest(path).status == "running"
+    deadline = pending["receipt_deadline"]
+    assert sync(api, locate(key, tmp_path), cancel=True)["receipt_deadline"] == deadline
+    if arrives:
+        api.download_bucket_files = download_receipt
+        api.outputs = {
+            "key": key,
+            "probe": {"Verified placement": "cuda:0"},
+            "events": [
+                {
+                    "id": 1,
+                    "version": 1,
+                    "stage": "probe",
+                    "run_id": key,
+                    "time": "2026-01-01T00:00:00Z",
+                }
+            ],
+        }
+    else:
+        monkeypatch.setattr("gradient_gym.pipeline.remote.time.time", lambda: deadline)
+    sync(api, path)
+    assert load_manifest(path).status == ("succeeded" if arrives else "failed")
+    assert len(api.jobs) == 1 and "cancel" not in api.writes
 
 
 def test_forbid_mixed_and_cpu(request_job):

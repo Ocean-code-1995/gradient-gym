@@ -15,7 +15,9 @@ from gradient_gym.artifacts.storage import Row, emit, read, save
 from gradient_gym.execution.deployment import dispatch, stage_bundle
 
 from .quotes import Request, review
-from .remote_results import complete, ingest
+from .remote_results import ReceiptPending, complete, ingest
+
+RECEIPT_GRACE_SECONDS = 300
 
 
 def submit_remote(api: Any, root: Path, req: Request, approval: str) -> str:
@@ -138,23 +140,39 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
                         continue
         except Exception:
             log_error = True
-        if (terminal and state != "COMPLETED") or log_error:
+        contiguous = ingest(path, lines)
+        if (terminal and state != "COMPLETED") or log_error or not contiguous:
             from .remote_results import backfill
 
             try:
-                lines.extend(backfill(api, plan))
+                recovered = backfill(api, plan)
             except Exception:
-                if not terminal:
+                if log_error and not terminal:
                     raise ValueError(
                         "Live logs unavailable; reconnect to backfill"
                     ) from None
-        ingest(path, lines)
+            else:
+                ingest(path, [*lines, *recovered])
         if terminal:
             writer = ExperimentWriter.attach(path)
             writer.clock = 0
             if state == "COMPLETED":
                 try:
                     complete(api, path, plan)
+                except ReceiptPending:
+                    # Persist the deadline across CLI/dashboard and process restarts.
+                    deadline = plan.setdefault(
+                        "receipt_deadline", plan["observed"] + RECEIPT_GRACE_SECONDS
+                    )
+                    if plan["observed"] < deadline:
+                        plan["state"] = "Synchronizing artifacts"
+                        save(remote, plan)
+                        return plan
+                    writer.finish(
+                        "failed",
+                        error="HF completed but the receipt was still missing after 5 minutes. Inspect the private bucket.",
+                    )
+                    return plan
                 except (
                     KeyError,
                     TypeError,
