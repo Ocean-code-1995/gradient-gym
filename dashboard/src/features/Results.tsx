@@ -1,3 +1,4 @@
+import { endpoint } from "../transport";
 import { useState } from "react";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
@@ -18,7 +19,7 @@ function Comparison({
         <h2>
           Paired comparison <InfoHint topic="compare" />
         </h2>
-        <a href={"/api/runs/" + id + "/report"}>Export report ↗</a>
+        <a href={endpoint("runs/" + id + "/report")}>Export report ↗</a>
       </header>
       <div className="metrics">
         {[
@@ -194,14 +195,17 @@ export function Results({
             {run.training.parameters.toLocaleString()} parameters
           </p>
         )}
-        {run.candidate && !active && run.recipe.data.split.validation > 0 && (
-          <>
-            <button onClick={() => retest(false)}>
-              Evaluate saved weights
-            </button>
-            <button onClick={() => retest(true)}>Refresh both models</button>
-          </>
-        )}
+        {run.candidate &&
+          run.prepared &&
+          !active &&
+          run.recipe.data.split.validation > 0 && (
+            <>
+              <button onClick={() => retest(false)}>
+                Evaluate saved weights
+              </button>
+              <button onClick={() => retest(true)}>Refresh both models</button>
+            </>
+          )}
         {inspect && (
           <>
             <InfoHint topic="sample" />

@@ -2,6 +2,10 @@
 
 import sys
 
+from gradient_gym.artifacts.layout import (
+    evaluation_dir,
+    identity,
+)
 from gradient_gym.artifacts.storage import read, run_path, save
 from gradient_gym.pipeline.experiment import execute
 
@@ -13,18 +17,19 @@ def main() -> None:
         execute(path)
         return
     source = run_path(sys.argv[2])
-    folder = source / "evaluations" / path.name
     try:
-        if sys.argv[4] == "training":
+        if sys.argv[3] == "training":
             from gradient_gym.training.sft import train
 
             train(path, read(path / "request.json")["profile"] == "quick")
         else:
             from gradient_gym.evaluation.harness import evaluate
 
-            evaluate(source, folder, sys.argv[4], path)
+            evaluate(source, evaluation_dir(source, identity(path)), sys.argv[3], path)
     except Exception as exc:
-        save(path / "stage-error.json", str(exc))
+        from gradient_gym.artifacts.storage import redact
+
+        save(path / "stage-error.json", redact(str(exc)))
         raise
 
 

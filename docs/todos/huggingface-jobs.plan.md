@@ -1,4 +1,6 @@
-# Checkpoint 1.1 · Hugging Face Jobs
+# Checkpoint 1.2 · Shared remote execution and Hugging Face Jobs
+
+**Depends on [Checkpoint 1.1](experiment-artifacts.plan.md).** Reuse the writer, reader, UTC date layout, event identities and versioned manifests. Resolve IDs and paths once on the coordinator. Sync committed event ranges and verified artifacts, not live SQLite files. Publish immutable remote objects before their completion manifest; retries must not duplicate records.
 
 **Status: Draft.** Design direction agreed. This is a plan, not a working remote backend. Implementation, paid tests, uploads and public release require separate approval. After verification and user acceptance, write `docs/handbook/huggingface-jobs.md`.
 
@@ -73,6 +75,14 @@ flowchart LR
 | `dashboard/src/` | Compute selector and review in features; typed transport and subscription hooks outside components; reuse the run detail, loss chart and comparison views. |
 
 Keep provider location separate from accelerator placement. Resolve CUDA on the actual worker, not on the submitting Mac. Refactor the local-only guards at the orchestration boundary; do not simply remove them. The remote training stage must not require the local evaluation Docker image.
+
+## Shared contracts for Checkpoint 1.3
+
+Build the first remote adapter against [the Runpod comparison requirements](runpod.plan.md#one-refresh-multiple-providers), without provisioning Runpod in 1.2. Use a registry of capabilities, not provider conditionals in UI components. Separate read-only catalog discovery from execution permissions.
+
+- Resolve training and evaluation provider overrides before the global default. Start with local and HF adapters. Reject unsupported combinations before dispatch. Never inherit a different provider’s hardware ID or credentials. Keep the first certificate path HF-only.
+- Return typed offers with provider, SKU, scope, tier, GPU variant/count, per-device VRAM, currency, rate basis, billing increment, raw and normalized stock, timestamp and expiry. Include per-source failures and unknown values. Expose one backend service to both UI and CLI.
+- Share the pinned CUDA worker, deployment bundle, run and attempt IDs, monitoring and 1.1 artifact store contracts. Model storage need not match compute. Distinguish execution completion from confirmed resource release; persist both.
 
 ## Configuration and cost review
 
@@ -176,6 +186,8 @@ Each paid step requires its own explicit authorization. Record commands, version
 - [ ] **4 · Authorized remote Quick.** Start from the UI, observe both losses while the job runs, close and reopen the tab, disconnect and restart the monitor. Confirm one job, no duplicate points, correct ID, verified private weights and fresh reload. Confirm the GPU selector reflects the provider catalog and the local history recovers all ten training and five validation measurements. Verify that reconnecting neither submits evaluation nor downloads weights. Test the explicit download and checksum check with a small fixture. Repeat observation from CLI. Verify failure states and cancellation with fixtures before any paid cancellation test.
 - [ ] **5 · Development and official comparison.** Verify the 39-task path separately from the frozen benchmark. After approval, train the chosen recipe, select the evaluation GPU locally and confirm a separate paired job. Check original output against imported results and offline replay where raw records exist. Confirm no model publication or certificate submission.
 - [ ] **6 · Handoff.** Present evidence and unresolved limitations. After user acceptance only, write the Hugging Face Jobs handbook how-to, link it from the handbook index and this plan, update the roadmap and close the milestone.
+
+Before handing off to 1.3, test the registry with a second fake provider: stage overrides, partial catalog failure, price changes and provider-specific cleanup must not alter the local or HF training implementation.
 
 ## References to recheck before deployment
 

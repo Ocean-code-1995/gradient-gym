@@ -115,7 +115,7 @@ For the last two commands, replace the entire placeholder, including angle brack
 
 ## Find artifacts and troubleshoot
 
-Under `runs/<run-id>/`, inspect `resolved.json` for pinned revisions, `split-manifest.json` for assignments, `dataset-report.json` for token statistics, `worker.log` for errors, `training.json` for timings and `candidate/` for saved weights. Under `evaluations/<evaluation-id>/`, look for `protocol.json`, `attempts.parquet`, `comparison.json` and `report.md`. Runs are ignored by Git; back them up separately if needed.
+Under `runs/<experiment>/runs/YYYY-MM-DD/HHMMSS_<name>_<short-id>/`, inspect `manifest.json` for the full ID, `config/resolved.json` for pinned revisions, `data/split.json` for assignments, `data/quality.json` for token statistics, `logs/events.jsonl` for events, `training/performance.json` for timings and `checkpoints/final/` for retained weights. Under `evaluations/YYYY-MM-DD/HHMMSS_<name>_<short-id>/`, look for `protocol.json`, `attempts.parquet`, `comparison.json` and `report.md`. Runs are ignored by Git; back them up separately if needed.
 
 | Symptom | What to do |
 |---|---|

@@ -2,40 +2,65 @@
 
 from pathlib import Path
 
-from gradient_gym.artifacts.storage import ROOT, Row, events, read, run_path
+from gradient_gym.artifacts.layout import (
+    discover,
+    evaluation_dir,
+    file,
+    identity,
+    locate,
+)
+from gradient_gym.artifacts.manifest import load_manifest
+from gradient_gym.artifacts.storage import ROOT, Row, digest, events, read
 
-TERMINAL = {"succeeded", "failed", "cancelled"}
+TERMINAL = {"succeeded", "failed", "cancelled", "interrupted"}
 
 
 def summary(path: Path) -> Row:
     """Reconstruct state from committed events."""
     req = read(path / "request.json")
-    history = events(path)
+    manifest = load_manifest(path).model_dump(mode="json")
+    status = manifest["status"]
+    history = events(path) if status == "running" else []
     last = history[-1] if history else {}
-    status = last.get("status", "running")
+    score = protocol = None
+    if status == "succeeded" and (path / "evaluation.json").exists():
+        try:
+            result = read(evaluation_path(path) / "comparison.json")
+            score = result["sft"]
+            protocol = digest(result["protocol"])
+        except (OSError, ValueError, KeyError):
+            pass
     return {
-        "id": path.name,
+        "score": score,
+        "protocol": protocol,
+        "seconds": manifest.get("metadata", {}).get("performance", {}).get("seconds"),
+        "device": next(
+            (r["device"] for r in history if "device" in r),
+            manifest.get("metadata", {}).get("device"),
+        ),
+        "created": manifest["created_at"],
+        "label": manifest["run_name"],
+        "tags": manifest["tags"],
+        "method": req["recipe"]["training"]["method"],
+        "source": req.get("source"),
+        "id": identity(path),
         "action": req["action"],
         "profile": req["profile"],
         "name": req["recipe"]["experiment"]["name"],
         "status": status,
-        "stage": last.get("stage", "queued"),
-        "time": last.get("time", ""),
-        "candidate": (path / "candidate").is_dir()
-        and (path / "training.json").exists(),
-        "prepared": (path / "prepared.json").exists(),
-        "error": last.get("error"),
+        "stage": last.get("stage", "queued" if status == "running" else status),
+        "time": last.get("time", manifest.get("completed_at") or ""),
+        "candidate": (file(path, "candidate")).is_dir()
+        and (file(path, "training.json")).exists(),
+        "prepared": (file(path, "prepared.json")).exists(),
+        "error": last.get("error", manifest.get("metadata", {}).get("error")),
     }
 
 
-def history() -> list[Row]:
+def history(root: Path = ROOT) -> list[Row]:
     """List jobs newest first, ignoring non-job directories."""
     return sorted(
-        [
-            summary(p.parent)
-            for p in ROOT.glob("*/request.json")
-            if (p.parent / "events.sqlite").exists()
-        ],
+        [summary(p) for p in discover(root) if (p / "request.json").exists()],
         key=lambda row: row["time"],
         reverse=True,
     )
@@ -44,24 +69,31 @@ def history() -> list[Row]:
 def evaluation_path(path: Path) -> Path:
     """Resolve the immutable evaluation identity."""
     ref = read(path / "evaluation.json")
-    return run_path(ref["run"]) / "evaluations" / path.name
+    root = path.parents[3]
+    key = identity(path)
+    owner = path if ref["run"] == key else locate(ref["run"], root)
+    return evaluation_dir(owner, key)
 
 
 def details(path: Path) -> Row:
     """Return compact browser data without raw training examples."""
     row = summary(path)
-    if (path / "split-manifest.json").exists():
-        data = read(path / "split-manifest.json")
+    if (file(path, "split-manifest.json")).exists():
+        data = read(file(path, "split-manifest.json"))
         row["split"] = {k: len(v) for k, v in data.get("assignments", {}).items()}
         row["counts"] = data.get("counts", {})
     if (path / "evaluation.json").exists():
-        result = evaluation_path(path) / "comparison.json"
+        try:
+            result = evaluation_path(path) / "comparison.json"
+        except (OSError, ValueError):
+            row["error"] = "Missing evaluation source"
+            result = path / "missing"
         if result.exists():
             row["result"] = read(result)
-    if (path / "training.json").exists():
-        row["training"] = read(path / "training.json")
-    if (path / "resolved.json").exists():
-        row["resolved"] = read(path / "resolved.json")
+    if (file(path, "training.json")).exists():
+        row["training"] = read(file(path, "training.json"))
+    if (file(path, "resolved.json")).exists():
+        row["resolved"] = read(file(path, "resolved.json"))
     row["events"] = events(path)
     row["recipe"] = read(path / "request.json")["recipe"]
     return row

@@ -6,6 +6,9 @@ import time
 from pathlib import Path
 from typing import Any
 
+from gradient_gym.artifacts.layout import (
+    file,
+)
 from gradient_gym.artifacts.storage import Row, digest, emit, read, save
 from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.evaluation.sandbox import isolated
@@ -101,7 +104,7 @@ def evaluate(path: Path, folder: Path, role: str, job: Path) -> None:
     from transformers import set_seed
 
     protocol = read(folder / "protocol.json")
-    recipe = Recipe.model_validate(read(path / "resolved.json"))
+    recipe = Recipe.model_validate(read(file(path, "resolved.json")))
     data = verified(path)
     model, tok = load_model(recipe, path, role, job)
     model.eval()

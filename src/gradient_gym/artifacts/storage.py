@@ -2,14 +2,16 @@
 
 import hashlib
 import json
-import os
+import re
 import sqlite3
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(os.getenv("GG_HOME", "runs")).resolve()
+from .layout import ROOT as ROOT
+from .layout import file, identity, locate
+
 Row = dict[str, Any]
 
 
@@ -20,12 +22,42 @@ def digest(obj: object) -> str:
     ).hexdigest()
 
 
-def save(path: Path, obj: object) -> None:
-    """Replace a complete JSON document atomically."""
+def redact(value: Any) -> Any:
+    """Strip credentials from portable metadata and telemetry."""
+    if isinstance(value, dict):
+        return {
+            k: (
+                "[redacted]"
+                if re.search(
+                    r"(?i)(^|_)(token|secret|password|api_key|authorization|credentials)$",
+                    k,
+                )
+                else redact(v)
+            )
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [redact(v) for v in value]
+    if isinstance(value, str):
+        return re.sub(
+            r"(?i)https?://[^/\s]*@|(?:hf_|ghp_|sk-|github_pat_)[\w-]{8,}|(?:bearer\s+|(?:token|password|api_key|secret)\s*[:=]\s*)\S+",
+            "[redacted]",
+            value,
+        )
+    return value
+
+
+def atomic_text(path: Path, text: str) -> None:
+    """Publish only complete UTF-8 documents."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix("." + uuid.uuid4().hex)
-    tmp.write_text(json.dumps(obj, allow_nan=False), encoding="utf8")
+    tmp.write_text(text, encoding="utf8")
     tmp.replace(path)
+
+
+def save(path: Path, obj: object) -> None:
+    """Replace a complete JSON document atomically."""
+    atomic_text(path, json.dumps(obj, allow_nan=False))
 
 
 def read(path: Path) -> Any:
@@ -35,14 +67,14 @@ def read(path: Path) -> Any:
 
 def run_path(key: str) -> Path:
     """Reject arbitrary filesystem paths from adapters."""
-    if uuid.UUID(key).hex != key:
-        raise ValueError("Invalid run ID")
-    return ROOT / key
+    return locate(key)
 
 
 def connect(path: Path) -> sqlite3.Connection:
     """Open the run-local event history."""
-    db = sqlite3.connect(path / "events.sqlite")
+    target = file(path, "events.sqlite")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(target)
     db.execute(
         "CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)"
     )
@@ -53,24 +85,56 @@ def emit(path: Path, stage: str, **values: Any) -> None:
     """Publish after persisting; never conflate step and event identity."""
     payload = dict(
         version=1,
-        run_id=path.name,
+        run_id=identity(path),
         stage=stage,
         time=datetime.now(UTC).isoformat(),
         **values,
     )
+    payload = redact(payload)
+    if read(path / "manifest.json")["status"] != "running":
+        raise ValueError("Run is sealed")
     with connect(path) as db:
-        db.execute(
+        db.execute("BEGIN IMMEDIATE")
+        if "event_id" in payload:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS seen (key TEXT PRIMARY KEY, fingerprint TEXT)"
+            )
+            key = json.dumps([stage, payload.get("attempt"), payload["event_id"]])
+            fp = digest(redact(values))
+            prev = db.execute(
+                "SELECT fingerprint FROM seen WHERE key=?", (key,)
+            ).fetchone()
+            if prev:
+                if prev[0] != fp:
+                    raise ValueError("Conflicting duplicate event")
+                return
+            db.execute("INSERT INTO seen VALUES (?,?)", (key, fp))
+        cursor = db.execute(
             "INSERT INTO events(payload) VALUES (?)",
             (json.dumps(payload, allow_nan=False),),
         )
     db.close()
+    if cursor.lastrowid and cursor.lastrowid % 25 == 0:
+        from .analytics import journal
+
+        journal(path)
 
 
-def events(path: Path, after: int = 0) -> list[Row]:
+def events(path: Path, after: int = 0, *, internal: bool = False) -> list[Row]:
     """Replay committed observations after a cursor."""
-    db = connect(path)
-    try:
+    journal = path / "logs/events.jsonl"
+    target = file(path, "events.sqlite")
+    if read(path / "manifest.json")["status"] != "running":
         return [
+            r
+            for line in journal.read_text().splitlines()
+            if (r := json.loads(line))["id"] > after
+        ]
+    if not target.exists():
+        return []
+    db = sqlite3.connect(target.as_uri() + "?mode=ro", uri=True)
+    try:
+        rows = [
             dict(id=i, **json.loads(p))
             for i, p in db.execute(
                 "SELECT id,payload FROM events WHERE id>? ORDER BY id", (after,)
@@ -78,6 +142,13 @@ def events(path: Path, after: int = 0) -> list[Row]:
         ]
     finally:
         db.close()
+    if internal:
+        return rows
+    return [
+        r
+        for r in rows
+        if r.get("status") not in {"succeeded", "failed", "cancelled", "interrupted"}
+    ]
 
 
 def candidate_digest(folder: Path) -> str:

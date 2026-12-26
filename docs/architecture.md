@@ -20,16 +20,22 @@ The [UI sub-plan](todos/dashboard-ui.plan.md) defines six views: Overview, Libra
 ### Metrics and results
 
 1. **Capture.** The trainer callback validates sparse Pydantic events with a schema version, run ID, stage ID, increasing per-run event ID, timestamp, step and observed metrics. One writer per run emits status changes and metrics, including distinct training and validation events at the same step.
-2. **Persist.** Store run metadata and ordered events in SQLite with a unique run and event ID pair. Use the same events for local JSONL exports and optional Trackio or Weights & Biases forwarding. Keep evaluation attempts in Parquet and reference them through the run manifest.
+2. **Persist.** Use per-run SQLite for live ordered events only. In Checkpoint 1.1, finalized manifests, JSONL and Parquet support replay without SQLite. Use the same events for local JSONL exports and optional Trackio or Weights & Biases forwarding. Keep evaluation attempts in Parquet and reference them through the run manifest.
 3. **Replay and stream.** FastAPI serves run lists and paginated history with a final event cursor. The SSE endpoint reads committed events after that cursor and honors Last-Event-ID on reconnect. Clients deduplicate by event ID and recover missed events from storage.
 4. **Display.** The optional React and TypeScript app in `dashboard/` uses Vite, TanStack Query and Apache ECharts. Plot losses against step within each stage, with validation markers only where measured. Mark stale connections separately from stopped jobs. Show missing telemetry as unavailable.
 5. **Compare.** Use the same versioned [statistical results](statistical-evaluation.md) as offline reports. Display comparison eligibility, paired differences and uncertainty scope. Keep different objectives on separate loss axes. Read Spectrum module names, SNR and trainable flags from the selection report. Only display gradients and weight deltas when recorded.
 
-Serve the local dashboard on loopback by default. [Checkpoint 1.1 · Hugging Face Jobs](todos/huggingface-jobs.plan.md) proposes a local monitor that imports redacted remote events into the same history and live stream. Treat the [proposed layout](todos/dashboard-ui.plan.md#proposed-module-ownership) as planned work.
+Serve the local dashboard on loopback by default. [Checkpoint 1.2 · Hugging Face Jobs](todos/huggingface-jobs.plan.md) proposes a local monitor that imports redacted remote events into the same history and live stream. Treat the [proposed layout](todos/dashboard-ui.plan.md#proposed-module-ownership) as planned work.
 
 The [statistical evaluation proposal](statistical-evaluation.md) includes worked examples, research references and sample reports.
 
 This design describes the intended system. The first release should carry a small, verifiable task from raw traces through SFT to a paired evaluation. Each later stage should reuse that path.
+
+## Compute providers and offer comparison
+
+[Checkpoint 1.2](todos/huggingface-jobs.plan.md) introduces shared execution contracts and the first remote provider. Resolve a provider per stage, falling back to the recipe default, never to a different machine on failure. Separate catalog read access, paid execution, worker device checks and artifact storage.
+
+[Checkpoint 1.3](todos/runpod.plan.md) adds Runpod and a provider-independent comparison page. One local request fans out to enabled adapters. Each returns scoped, timestamped prices and stock or an independent error. Refresh and selection cannot allocate resources. Revalidate the exact offer before paid confirmation. Runpod additionally requires ownership records, independent expiry and verified termination. The same trainer and experiment records serve all providers.
 
 ## Hardware diagnostics
 
@@ -97,7 +103,9 @@ For SFT → DPO, initialize the trainable policy from the SFT result. Keep the S
 
 ## Reproducibility and recovery
 
-Write generated artifacts under ignored `runs/<id>/` using the [planned layout](todos/overall-plan.md#9-evaluation-should-be-a-first-class-feature). Keep reviewed recipes and summaries in `experiments/`. Record the code revision, dependency lock digest, seeds, hardware, tokenizer, chat template, dataset, checkpoint chain and evaluator version.
+[Checkpoint 1.1 · Experiment artifacts](todos/experiment-artifacts.plan.md) uses `<root>/<experiment>/runs/YYYY-MM-DD/HHMMSS_<name>_<short-id>/` with a UTC creation date and full UUID in the manifest. Only dated schema-v1 records are supported. The default root is the ignored `runs/` directory.
+
+The pipeline supplies observations to one logical `ExperimentWriter` per run. The local store publishes verified artifacts before the terminal manifest. `ExperimentReader` discovers manifests, verifies lineage and exposes Arrow tables to CLI, API and notebooks. Evaluations and comparisons have independent dated directories and sealed manifests. No central database is required; DuckDB is optional for offline analysis. Keep reviewed recipes and summaries in `experiments/`. Record the code revision, dependency lock digest, seeds, hardware, tokenizer, chat template, dataset, checkpoint chain and evaluator version.
 
 Mark each stage pending, running, complete or failed. Reuse an output only when its input fingerprints and settings match and the artifact is readable. A failed stage retains diagnostics. A retry starts from the last compatible checkpoint or restarts that stage explicitly.
 
@@ -109,7 +117,7 @@ Run every checkpoint against the same task IDs, tool versions, decoding settings
 
 Resolve the [evaluation configuration](statistical-evaluation.md#11-yaml-configuration) before inference. Freeze the primary metric, comparison family, baseline, grouping, weighting, attempt budget and decision thresholds. Keep the final test split sealed through model selection.
 
-Store one [record per attempt](statistical-evaluation.md#12-one-architectural-decision-i-consider-essential) in `runs/<id>/evaluations/<evaluation_id>/attempts.parquet`. Key it by run, evaluation ID, checkpoint, training replicate, task and attempt. Include generation seed, group ID, outcomes, failure reason, latency, cost and token counts. The manifest identifies the dataset, split, model, evaluator, tools and decoding revisions. Distinguish a recorded failure from a missing observation. Reject duplicates and incomplete pairs before comparison.
+Store one [record per attempt](statistical-evaluation.md#12-one-architectural-decision-i-consider-essential) in the evaluation directory’s `attempts.parquet` (`<run>/evaluations/<UTC-date>/<time>_<name>_<short-id>/`). Key it by run, evaluation ID, checkpoint, training replicate, task and attempt. Include generation seed, group ID, outcomes, failure reason, latency, cost and token counts. The manifest identifies the dataset, split, model, evaluator, tools and decoding revisions. Distinguish a recorded failure from a missing observation. Reject duplicates and incomplete pairs before comparison.
 
 ### From attempts to decisions
 

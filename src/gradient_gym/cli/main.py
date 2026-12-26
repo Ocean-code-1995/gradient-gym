@@ -9,7 +9,12 @@ from pathlib import Path
 from rich.console import Console
 from rich.table import Table
 
-from gradient_gym.artifacts.storage import Row, events, read, run_path
+from gradient_gym.artifacts.layout import (
+    file,
+    identity,
+    locate,
+)
+from gradient_gym.artifacts.storage import Row, events, read
 from gradient_gym.config.models.recipe import Recipe, load_recipe
 from gradient_gym.evaluation.comparison.paired import replay
 from gradient_gym.pipeline.experiment import submit
@@ -29,7 +34,7 @@ def render_report(result: Row) -> None:
 
 def wait(path: Path) -> None:
     """Follow durable history until the worker reports completion."""
-    print("Run:", path.name, flush=True)
+    print("Run:", identity(path), flush=True)
     cursor = 0
     while True:
         for row in events(path, cursor):
@@ -48,8 +53,8 @@ def wait(path: Path) -> None:
                     raise RuntimeError(row.get("error", "Cancelled"))
                 if "evaluation" in row:
                     render_report(replay(evaluation_path(path)))
-                elif (path / "split-manifest.json").exists():
-                    data = read(path / "split-manifest.json")
+                elif (file(path, "split-manifest.json")).exists():
+                    data = read(file(path, "split-manifest.json"))
                     print({k: v for k, v in data.items() if k != "assignments"})
                 return
         time.sleep(0.5)
@@ -66,7 +71,12 @@ def main() -> None:
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("doctor")
     commands.add_parser("dashboard").add_argument("--port", type=int, default=8765)
-    commands.add_parser("list")
+    listing = commands.add_parser("list")
+    for flag in ("created-after", "created-before", "method", "status", "experiment"):
+        listing.add_argument("--" + flag)
+    comparison = commands.add_parser("compare")
+    comparison.add_argument("ids", nargs="+")
+    comparison.add_argument("--draws", type=int, default=5000, choices=[5000, 10000])
     commands.add_parser("cancel").add_argument("id")
     commands.add_parser("status").add_argument("id")
     commands.add_parser("report").add_argument("--evaluation", required=True)
@@ -85,27 +95,78 @@ def main() -> None:
         )
         if name == "inspect-data":
             sub.add_argument("--sample", type=int, default=10)
+    from gradient_gym.artifacts import ExperimentReader
+    from gradient_gym.artifacts.layout import ROOT
+
+    commands.add_parser("recover").add_argument("id")
+    commands.add_parser("verify").add_argument("id")
+    for command in commands.choices.values():
+        command.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
+    root = (args.output_dir or ROOT).expanduser().resolve()
+
+    def resolve(key: str) -> Path:
+        return locate(key, root)
+
     try:
-        if args.action == "dashboard":
+        if args.action == "recover":
+            from gradient_gym.artifacts.writer import recover
+
+            print(recover(resolve(args.id)))
+        elif args.action == "verify":
+            errors = ExperimentReader(root).verify(args.id)
+            if errors:
+                raise ValueError(f"Damaged artifacts: {errors}")
+            print("Integrity verified")
+        elif args.action == "dashboard":
             import uvicorn
 
             from gradient_gym.api.app import build
 
-            uvicorn.run(build(args.port), host="127.0.0.1", port=args.port)
+            uvicorn.run(
+                build(args.port, args.output_dir), host="127.0.0.1", port=args.port
+            )
         elif args.action == "list":
-            Console().print(history())
+            records = ExperimentReader(root).list_runs(
+                args.experiment,
+                args.method,
+                args.status,
+                args.created_after,
+                args.created_before,
+            )
+            Console().print(
+                [
+                    {
+                        k: r.get(k)
+                        for k in (
+                            "run_id",
+                            "experiment",
+                            "run_name",
+                            "created_at",
+                            "status",
+                        )
+                    }
+                    for r in records
+                ]
+            )
+        elif args.action == "compare":
+            from gradient_gym.pipeline.analysis import analyze
+
+            result = analyze(root, args.ids, args.draws)
+            print(result["report"], result["path"])
         elif args.action == "cancel":
-            cancel(run_path(args.id))
+            cancel(resolve(args.id))
         elif args.action == "status":
-            Console().print(events(run_path(args.id))[-1])
+            Console().print(events(resolve(args.id))[-1])
         elif args.action == "report":
-            render_report(replay(evaluation_path(run_path(args.evaluation))))
+            render_report(replay(evaluation_path(resolve(args.evaluation))))
         elif args.action in ("evaluate", "resume"):
-            req = read(run_path(args.run) / "request.json")
+            req = read(resolve(args.run) / "request.json")
+            recipe = Recipe.model_validate(req["recipe"])
+            recipe.artifacts.output_dir = str(root)
             wait(
                 submit(
-                    Recipe.model_validate(req["recipe"]),
+                    recipe,
                     req["profile"],
                     "resume"
                     if args.action == "resume"
@@ -118,13 +179,22 @@ def main() -> None:
             )
         else:
             recipe = load_recipe(args.recipe)
+            root = (
+                (args.output_dir or Path(recipe.artifacts.output_dir or ROOT))
+                .expanduser()
+                .resolve()
+            )
+            if args.output_dir:
+                recipe.artifacts.output_dir = str(root)
             if args.action == "inspect-data":
-                for item in history():
-                    path = run_path(item["id"])
+                recipe.artifacts.output_dir = None
+                for item in history(root):
+                    path = resolve(item["id"])
                     if (
                         item["prepared"]
                         and item["profile"] == args.profile
-                        and read(path / "request.json")["recipe"] == recipe.model_dump()
+                        and Recipe.model_validate(read(path / "request.json")["recipe"])
+                        == recipe
                     ):
                         break
                 else:
