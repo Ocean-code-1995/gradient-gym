@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import YAML from "yaml";
@@ -151,6 +151,8 @@ export function Compute({
       if (!review.data || review.data.yaml !== yaml)
         throw Error("Settings changed. Review again.");
       const { request, result } = review.data;
+      if (Date.now() >= result.expires * 1000)
+        throw Error("Quote expired. Review again.");
       return api(
         "jobs/start",
         z.object({ id: z.string() }),
@@ -161,6 +163,18 @@ export function Compute({
     onSuccess: (r) => open(r.id),
   });
   const plan = review.data?.yaml === yaml ? review.data.result : undefined;
+  const deadline = plan?.expires;
+  const [expiredAt, setExpiredAt] = useState<number>();
+  useEffect(() => {
+    if (!deadline) return;
+    const timer = setTimeout(
+      () => setExpiredAt(deadline),
+      Math.max(0, deadline * 1000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [deadline]);
+  const expired =
+    !!deadline && (expiredAt === deadline || Date.now() >= deadline * 1000);
   const busy = review.isPending || confirm.isPending;
   const offers = info.data?.offers ?? [];
   function preview(stage: string) {
@@ -333,12 +347,13 @@ export function Compute({
               ].join("\n")}
             </pre>
           </details>
+          {expired && <p role="alert">Quote expired. Review again.</p>}
           <button disabled={busy} onClick={() => review.reset()}>
             Back
           </button>
           <button
             className="primary"
-            disabled={busy}
+            disabled={busy || expired || confirm.isError}
             onClick={() => confirm.mutate()}
           >
             {confirm.isPending ? "Submitting…" : "Confirm paid " + plan.stage}
