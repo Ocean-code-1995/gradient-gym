@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 def check_parity(native: Any, expected: list[Row], collator: Any) -> None:
     """Verify every native row and verify padding in mixed-length batches."""
-    if len(native) != len(expected):
+    if native is None or not expected or len(native) != len(expected):
         raise ValueError("TRL dropped training examples")
     for i, row in enumerate(native):
         for field in ("input_ids", "labels"):
@@ -153,7 +153,7 @@ class SFTStage(TrainingStage):
                     "Full AdamW state plus gradients leaves insufficient MPS headroom. Review mbpp-local-quick.yaml (Adafactor) or use a larger GPU."
                 )
         trainer = self._initialize_sft_trainer(context, model, tok, data)
-        _probe_batch(context, model, trainer)
+        _probe_batch(context, model, trainer, data["partitions"]["train"])
         probe = model.model.layers[0].self_attn.q_proj.weight
         _record_parameters(path, model)
         original = probe.detach().clone()
@@ -175,7 +175,9 @@ class SFTStage(TrainingStage):
         return _save_outputs(path, model, tok, output, train_seconds, start)
 
 
-def _probe_batch(context: RunContext, model: Any, trainer: SFTTrainer) -> None:
+def _probe_batch(
+    context: RunContext, model: Any, trainer: SFTTrainer, prepared: list[Row]
+) -> None:
     """Exercise the longest batch without stepping the optimizer."""
     import torch
 
@@ -183,7 +185,12 @@ def _probe_batch(context: RunContext, model: Any, trainer: SFTTrainer) -> None:
     model.gradient_checkpointing_enable(
         gradient_checkpointing_kwargs={"use_reentrant": False}
     )
-    longest = max(trainer.train_dataset, key=lambda r: len(r["input_ids"]))
+    dataset = trainer.train_dataset
+    if dataset is None or not hasattr(dataset, "__getitem__"):
+        raise ValueError("SFT needs a finite, indexed training dataset")
+    # Parity established identical order and token IDs. Fetch just one native row.
+    index = max(range(len(prepared)), key=lambda i: len(prepared[i]["input_ids"]))
+    longest = dataset[index]
     batch = trainer.data_collator([longest] * context.recipe.training.batch.per_device)
     loss = trainer.compute_loss(
         model, {k: v.to(model.device) for k, v in batch.items()}

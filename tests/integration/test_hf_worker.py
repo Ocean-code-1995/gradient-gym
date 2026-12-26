@@ -1,6 +1,7 @@
 """Exercise the deployed worker with offline data, a tiny CPU layer and fake Hub I/O."""
 
 import io
+import sys
 import zipfile
 from types import SimpleNamespace as Obj
 
@@ -8,15 +9,26 @@ import pytest
 
 from gradient_gym.artifacts import ExperimentWriter
 from gradient_gym.artifacts.layout import locate
-from gradient_gym.artifacts.storage import read
+from gradient_gym.artifacts.storage import events, read
+from gradient_gym.artifacts.storage import save as save_json
 from gradient_gym.config.models.recipe import load_recipe
 from gradient_gym.execution import worker
 from gradient_gym.execution.deployment import bundle
 from gradient_gym.pipeline import preparation
+from gradient_gym.pipeline import worker as local_worker
 
 
-@pytest.mark.parametrize("interrupted", [False, True])
-def test_training_worker(tmp_path, monkeypatch, interrupted):
+@pytest.mark.parametrize(
+    ("provider", "failure"),
+    [
+        ("huggingface", None),
+        ("huggingface", "upload"),
+        ("local", None),
+        ("local", "train_dataset"),
+        ("huggingface", "eval_dataset"),
+    ],
+)
+def test_training_worker(tmp_path, monkeypatch, provider, failure):
     from pathlib import Path
 
     import torch
@@ -24,7 +36,10 @@ def test_training_worker(tmp_path, monkeypatch, interrupted):
     import trl.chat_template_utils
 
     recipe = load_recipe(Path("configs/experiments/mbpp-hf.yaml"))
+    local = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
+    local.training = recipe.training
     recipe.model.revision = "a" * 40
+    local.model.revision = recipe.model.revision
     job = {
         "recipe": recipe.model_dump(),
         "stage": "training",
@@ -93,7 +108,12 @@ def test_training_worker(tmp_path, monkeypatch, interrupted):
     monkeypatch.setattr(
         preparation,
         "encode",
-        lambda *_: {"labels": [1], "input_ids": [1], "truncated": False},
+        lambda row, *_: {
+            "task_id": row["task_id"],
+            "labels": [1],
+            "input_ids": [1],
+            "truncated": False,
+        },
     )
     monkeypatch.setattr(
         trl.chat_template_utils,
@@ -129,13 +149,23 @@ def test_training_worker(tmp_path, monkeypatch, interrupted):
 
     monkeypatch.setattr(transformers.AutoModelForCausalLM, "from_pretrained", load)
 
+    invocations = []
+
     def trainer(**kwargs):
         assert kwargs["args"].max_steps == 10 and kwargs["args"].eval_steps == 2
 
         def dataset(name):
-            return [{"input_ids": [1], "labels": [1]} for _ in kwargs[name]]
+            return [
+                {"input_ids": [1], "labels": [-100 if failure == name else 1]}
+                for _ in kwargs[name]
+            ]
 
         def run():
+            invocations.append("train")
+            (callback,) = kwargs["callbacks"]
+            state = Obj(global_step=2, max_steps=10)
+            for logs in ({"loss": 0.5}, {"eval_loss": 0.0}):
+                callback.on_log(None, state, None, logs=logs)
             model.weight.data.add_(1)
             return Obj(global_step=10, training_loss=0.1, metrics={})
 
@@ -161,7 +191,7 @@ def test_training_worker(tmp_path, monkeypatch, interrupted):
             "tokenizer.json",
             "model.safetensors",
         }
-        if interrupted:
+        if failure == "upload":
             raise TimeoutError
         return Obj(oid="c" * 40)
 
@@ -172,12 +202,41 @@ def test_training_worker(tmp_path, monkeypatch, interrupted):
         ),
     )
     monkeypatch.setattr(worker, "HfApi", lambda **kw: hub)
-    if interrupted:
+    if provider == "local":
+        writer = ExperimentWriter("fixture", root_dir=tmp_path, key=job["key"])
+        save_json(writer.path / "request.json", {"profile": "quick"})
+        preparation.prepare(writer.path, local, "quick")
+        monkeypatch.setattr(local_worker, "run_path", lambda key: locate(key, tmp_path))
+        monkeypatch.setattr(sys, "argv", ["worker", job["key"], job["key"], "training"])
+        launch = local_worker.main
+    else:
+        launch = worker.main
+    if failure in ("train_dataset", "eval_dataset"):
+        with pytest.raises(ValueError, match=r"TRL labels mismatch: task \d+"):
+            launch()
+        path = locate(job["key"], tmp_path)
+        assert not invocations and not receipts
+        assert not (path / "checkpoints/final").exists()
+        if provider == "local":
+            assert "TRL labels mismatch" in read(path / "stage-error.json")
+        return
+    if failure == "upload":
         with pytest.raises(TimeoutError):
             worker.main()
         assert not receipts
         return
-    worker.main()
+    launch()
+    path = locate(job["key"], tmp_path)
+    assert invocations == ["train"]
+    assert (path / "checkpoints/final/model.safetensors").is_file()
+    assert read(path / "training/performance.json")["steps"] == 10
+    assert [
+        (e.get("loss"), e.get("eval_loss")) for e in events(path) if e.get("step") == 2
+    ] == [(0.5, None), (None, 0.0)]
+    if provider == "local":
+        assert loads == [(local.model.name, local.model.revision)]
+        assert not receipts
+        return
     assert loads == [
         (recipe.model.name, recipe.model.revision),
         (job["repo"], "c" * 40),
