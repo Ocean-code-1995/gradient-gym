@@ -23,6 +23,8 @@ def test_baseline_cache_requires_all_protocol_keys():
         for i in range(2)
     ]
     assert valid_baseline(rows, info)
+    for key in ("scoring_policy", "seed_policy"):
+        assert not valid_baseline(rows, dict(info, **{key: "changed"}))
     assert not valid_baseline(rows, dict(info, seed=1))
     assert not valid_baseline(rows[:1], info)
     assert not valid_baseline(rows[:1] * 2, info)
@@ -44,3 +46,15 @@ def test_reject_context_in_loss():
     expected = [{"task_id": 1, "input_ids": [1, 2], "labels": [-100, 2]}]
     with pytest.raises(ValueError, match="TRL labels"):
         check_parity([dict(expected[0], labels=[1, 2])], expected, None)
+
+
+def test_protocol_tracks_nested_helpers(tmp_path):
+    from gradient_gym.evaluation.protocol import evaluator_digest
+
+    nested = tmp_path / "policies"
+    nested.mkdir()
+    before = evaluator_digest(tmp_path)
+    (nested / "seeds.py").write_text("version = 1")
+    first = evaluator_digest(tmp_path)
+    (nested / "seeds.py").write_text("version = 2")
+    assert before != first != evaluator_digest(tmp_path)

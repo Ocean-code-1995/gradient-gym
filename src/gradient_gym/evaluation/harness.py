@@ -12,6 +12,8 @@ from gradient_gym.artifacts.layout import (
 from gradient_gym.artifacts.storage import Row, digest, emit, read, save
 from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.evaluation.sandbox import isolated
+from gradient_gym.evaluation.scoring import TaskTests, select_tests
+from gradient_gym.evaluation.seeds import attempt_seed
 from gradient_gym.models.loading import load_model
 from gradient_gym.pipeline.control import check_cancel
 from gradient_gym.pipeline.preparation import verified
@@ -55,10 +57,10 @@ def generate(model: Any, tok: Any, messages: list[Row], tools: list[Row]) -> str
 
 
 def attempt(
-    problem: Row, tools: list[Row], model: Any, tok: Any, image: str
+    problem: Row, tests: TaskTests, tools: list[Row], model: Any, tok: Any, image: str
 ) -> tuple[int, str]:
     """Execute only structured tool calls in a fresh isolated interpreter."""
-    prompt = PROMPT_V1.format(text=problem["text"], example=problem["test_list"][0])
+    prompt = PROMPT_V1.format(text=problem["text"], example=tests.example)
     messages: list[Row] = [{"role": "user", "content": prompt}]
     error = ""
     with isolated(image) as session:
@@ -93,7 +95,7 @@ def attempt(
                     if not ok:
                         error = "tool error"
                     messages.append({"role": "tool", "content": out or "OK"})
-            count = sum(session.execute(test)[0] for test in problem["test_list"])
+            count = sum(session.execute(test)[0] for test in tests.scored)
             return count, error
         except TimeoutError:
             return 0, "timeout"
@@ -106,19 +108,20 @@ def evaluate(path: Path, folder: Path, role: str, job: Path) -> None:
     protocol = read(folder / "protocol.json")
     recipe = Recipe.model_validate(read(file(path, "resolved.json")))
     data = verified(path)
+    tasks = [(problem, select_tests(problem)) for problem in data["tasks"]]
     model, tok = load_model(recipe, path, role, job)
     model.eval()
     rows = []
-    for problem in data["tasks"]:
+    for problem, tests in tasks:
         for i in range(protocol["attempts"]):
             check_cancel(job)
-            seed = (recipe.experiment.seed + problem["task_id"] * 101 + i) % 2**32
+            seed = attempt_seed(protocol["seed"], problem["task_id"], i)
             set_seed(seed)
             start = time.monotonic()
             count, error = attempt(
-                problem, data["tools"], model, tok, protocol["image"]
+                problem, tests, data["tools"], model, tok, protocol["image"]
             )
-            total = len(problem["test_list"])
+            total = len(tests.scored)
             rows.append(
                 {
                     "role": role,

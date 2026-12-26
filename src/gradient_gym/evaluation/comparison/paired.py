@@ -5,9 +5,14 @@ from random import Random
 from statistics import fmean
 
 from gradient_gym.artifacts.storage import Row, digest, read, save
+from gradient_gym.evaluation.scoring import SCORING_POLICY
+from gradient_gym.evaluation.seeds import attempt_seed
+
+BOOTSTRAP_SEED = 0
+DEFAULT_DRAWS = 5000
 
 
-def compare(rows: list[Row], protocol: Row, draws_count: int = 5000) -> Row:
+def compare(rows: list[Row], protocol: Row, draws_count: int = DEFAULT_DRAWS) -> Row:
     """Compute mean fractional-test gain and 95% paired interval in points."""
     if draws_count not in (5000, 10000):
         raise ValueError("Use 5000 or 10000 bootstrap draws")
@@ -26,7 +31,7 @@ def compare(rows: list[Row], protocol: Row, draws_count: int = 5000) -> Row:
         if totals.setdefault(r["task_id"], r["total"]) != r["total"]:
             raise ValueError("Different test sets for the same task")
         if "seed" in protocol:
-            expected = (protocol["seed"] + r["task_id"] * 101 + r["attempt"]) % 2**32
+            expected = attempt_seed(protocol["seed"], r["task_id"], r["attempt"])
             if r.get("seed") != expected:
                 raise ValueError("Attempt seed mismatch")
         key = (r["role"], r["task_id"], r["attempt"])
@@ -50,13 +55,16 @@ def compare(rows: list[Row], protocol: Row, draws_count: int = 5000) -> Row:
             raise ValueError("Mismatched attempts") from exc
         per.append({"task_id": task, "base": a, "sft": b, "gain": b - a})
     diffs = [p["gain"] for p in per]
-    rng = Random(0)
+    rng = Random(BOOTSTRAP_SEED)
     draws = sorted(fmean(rng.choices(diffs, k=len(ids))) for _ in range(draws_count))
     lo, hi = draws[draws_count // 40], draws[-draws_count // 40 - 1]
     verdict = "improved" if lo > 0 else "regressed" if hi < 0 else "inconclusive"
     if protocol["profile"] != "development":
         verdict = "diagnostic only"
     return {
+        "origin": "synthetic" if protocol["profile"] == "smoke" else "paired",
+        "bootstrap_draws": draws_count,
+        "bootstrap_seed": BOOTSTRAP_SEED,
         "base": fmean(p["base"] for p in per),
         "sft": fmean(p["sft"] for p in per),
         "gain_pp": 100 * fmean(diffs),
@@ -81,13 +89,18 @@ def persist(folder: Path, rows: list[Row], protocol: Row) -> Row:
     report = replay(folder)
     save(folder / "comparison.json", report)
     lo, hi = report["interval_pp"]
+    metric = (
+        "Mean fraction of all tests passed (including the shown example)"
+        if protocol.get("scoring_policy") == SCORING_POLICY
+        else "Mean fraction of tests passed"
+    )
     atomic_text(
         folder / "report.md",
         f"""# {protocol["profile"]} · {report["verdict"]}
 
-{report["scope"]}. Mean fraction of tests passed, {len(protocol["ids"])} tasks × {protocol["attempts"]} attempts.
+{report["scope"]}. {metric}. Tasks: {len(protocol["ids"])} · attempts per task: {protocol["attempts"]}.
 
-Base {report["base"]:.2%} → SFT {report["sft"]:.2%}. Gain {report["gain_pp"]:+.2f} pp; paired 95% CI [{lo:.2f}, {hi:.2f}] pp (5,000 draws).
+Base {report["base"]:.2%} → SFT {report["sft"]:.2%}. Gain {report["gain_pp"]:+.2f} pp; paired 95% CI [{lo:.2f}, {hi:.2f}] pp ({report["bootstrap_draws"]:,} draws, seed {report["bootstrap_seed"]}).
 
 Better / worse / tied: {report["better"]} / {report["worse"]} / {report["tied"]}.
 """,
@@ -95,7 +108,7 @@ Better / worse / tied: {report["better"]} / {report["worse"]} / {report["tied"]}
     return report
 
 
-def replay(folder: Path, draws_count: int = 5000) -> Row:
+def replay(folder: Path, draws_count: int = DEFAULT_DRAWS) -> Row:
     """Recompute statistics without inference."""
     import pyarrow.parquet as pq
 

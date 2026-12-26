@@ -7,6 +7,22 @@ import subprocess
 import urllib.request
 from pathlib import Path
 
+COURSE_COMMAND_V1 = [
+    "uv",
+    "run",
+    "--no-project",
+    "evaluate.py",
+    "--models",
+    "/models/base",
+    "/models/sft",
+    "--tokenizer",
+    "/models/base",
+    "--num-problems",
+    "257",
+    "--num-samples",
+    "3",
+]
+
 
 def publish(result: dict[str, object]) -> None:
     """Publish an immutable receipt before its completion digest."""
@@ -36,21 +52,7 @@ def main() -> None:
         if hashlib.sha256(code).hexdigest() != job["course_sha"]:
             raise ValueError("Evaluator checksum mismatch")
         Path("evaluate.py").write_bytes(code)
-        command = [
-            "uv",
-            "run",
-            "--no-project",
-            "evaluate.py",
-            "--models",
-            "/models/base",
-            "/models/sft",
-            "--tokenizer",
-            "/models/base",
-            "--num-problems",
-            "257",
-            "--num-samples",
-            "3",
-        ]
+        command = COURSE_COMMAND_V1
         logs = []
         with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as proc:
             assert proc.stdout

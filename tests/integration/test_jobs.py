@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gradient_gym.api.app import build
-from gradient_gym.artifacts.layout import locate
+from gradient_gym.artifacts.layout import evaluation_dir, locate
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import events, read, save
 from gradient_gym.config.models.recipe import load_recipe
@@ -198,7 +198,8 @@ def test_fail_closed(tmp_path, request_job, field):
     assert not api.writes and not api.jobs
 
 
-def test_backfill_and_evaluate(tmp_path, request_job):
+@pytest.mark.parametrize("known", [True, False])
+def test_backfill_and_evaluate(tmp_path, request_job, known):
     api = Fake()
     plan, _ = review(api, tmp_path, request_job)
     key = submit_remote(api, tmp_path, request_job, plan["approval"])
@@ -262,10 +263,27 @@ def test_backfill_and_evaluate(tmp_path, request_job):
         v.read_only for v in api.jobs[-1].options["volumes"] if v.type == "model"
     )
     api.jobs[-1].status.stage = "COMPLETED"
+    if not known:
+        saved = locate(ev, tmp_path) / "remote.json"
+        save(saved, dict(read(saved), course_sha="0" * 64))
     api.outputs = {
         "key": ev,
         "events": [],
-        "command": ["uv"],
+        "command": [
+            "uv",
+            "run",
+            "--no-project",
+            "evaluate.py",
+            "--models",
+            "/models/base",
+            "/models/sft",
+            "--tokenizer",
+            "/models/base",
+            "--num-problems",
+            "257",
+            "--num-samples",
+            "3",
+        ],
         "logs": [
             "[eval] RESULT /models/base: mean fraction of hidden tests passed = 0.5000",
             "[eval] RESULT /models/sft: mean fraction of hidden tests passed = 0.5000",
@@ -274,6 +292,14 @@ def test_backfill_and_evaluate(tmp_path, request_job):
     }
     assert sync(api, locate(ev, tmp_path))["comparison"].startswith("[compare]")
     assert load_manifest(locate(ev, tmp_path)).status == "succeeded"
+    folder = evaluation_dir(path, ev)
+    meta = load_manifest(folder).metadata
+    assert meta["origin"] == "course"
+    assert not (folder / "attempts.parquet").exists()
+    if known:
+        assert meta["bootstrap_draws"] == 5000 and meta["bootstrap_seed"] == 0
+    else:
+        assert "bootstrap_draws" not in meta and "bootstrap_seed" not in meta
 
 
 def test_api_quote(tmp_path, request_job, monkeypatch):

@@ -60,6 +60,17 @@ def test_portable_evaluation(tmp_path, monkeypatch):
     initial = analyze(copy, keys)
     again = analyze(copy, keys, 10000)
     assert initial["id"] != again["id"]
+    metadata = read(source / "manifest.json")["metadata"]
+    assert metadata["origin"] == "synthetic"
+    assert metadata["bootstrap_draws"] == 5000
+    assert metadata["bootstrap_seed"] == 0
+    analysis = read(copy / again["path"] / "manifest.json")["metadata"]
+    assert (analysis["origin"], analysis["draws"], analysis["seed"]) == (
+        "replay",
+        10000,
+        0,
+    )
+    assert read(evaluation_path(path) / "manifest.json")["metadata"] == metadata
     assert (copy / initial["path"] / "report.md").read_text() == initial["report"]
     assert pq.read_table(copy / again["path"] / "results.parquet").num_rows == 2
     with pytest.raises(ValueError, match="one evaluation"):
@@ -84,3 +95,89 @@ def test_only_dated_runs_and_evaluations_are_visible(tmp_path):
     with pytest.raises(FileNotFoundError):
         evaluation_dir(writer.path, key)
     assert (flat / "request.json").read_text() == "{}"
+
+
+def test_baseline_has_no_bootstrap(tmp_path):
+    with ExperimentWriter("baseline", root_dir=tmp_path) as writer:
+        folder = evaluation_dir(writer.path, writer.run_id, True)
+        save(folder / "protocol.json", {"profile": "quick"})
+        save(folder / "base.json", [])
+        seal_evaluation(writer.path, folder)
+        meta = read(folder / "manifest.json")["metadata"]
+        assert "bootstrap_draws" not in meta and "bootstrap_seed" not in meta
+        assert meta["origin"] == "baseline"
+
+
+def test_legacy_replay_preserves_source(tmp_path):
+    from gradient_gym.artifacts.analytics import parquet
+
+    spec = {"profile": "development", "ids": [11], "attempts": 1, "seed": 0}
+    old_digest = "1e48d2fadffd9bd060ebf07530dafb59ebc056fbe144a228b8426eb5815ea8a9"
+    rows = [
+        {
+            "task_id": 11,
+            "attempt": 0,
+            "seed": 1111,
+            "role": role,
+            "passed": passed,
+            "total": 3,
+            "protocol": old_digest,
+        }
+        for role, passed in [("base", 1), ("sft", 2)]
+    ]
+    save(tmp_path / "protocol.json", spec)
+    parquet(tmp_path / "attempts.parquet", rows)
+    save(tmp_path / "comparison.json", {"base": 1 / 3, "sft": 2 / 3, "protocol": spec})
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    result = replay(tmp_path, 10000)
+    assert (result["base"], result["sft"], result["protocol"]) == (1 / 3, 2 / 3, spec)
+    assert result["bootstrap_draws"] == 10000 and result["bootstrap_seed"] == 0
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_local_protocol_and_report(tmp_path, monkeypatch):
+    from gradient_gym.artifacts.storage import digest
+    from gradient_gym.evaluation.protocol import protocol
+
+    monkeypatch.setattr(
+        "gradient_gym.execution.devices.select_device", lambda *_: "test"
+    )
+    monkeypatch.setattr(
+        "gradient_gym.execution.capabilities.describe", lambda *_: "test"
+    )
+    monkeypatch.setattr("gradient_gym.evaluation.sandbox.image_id", lambda: "fake")
+    cfg = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
+    data = {
+        "tasks": [{"task_id": 11, "test_list": ["shown", "other", "last"]}],
+        "tools": [],
+    }
+    spec = protocol(cfg, data, "quick")
+    assert spec["seed_policy"] == "task-101-attempt-u32-v1"
+    assert spec["scoring_policy"] == "mbpp-all-tests-including-example-v1"
+    rows = [
+        {
+            "task_id": 11,
+            "role": role,
+            "attempt": 0,
+            "total": 3,
+            "passed": 1,
+            "seed": (spec["seed"] + 1111) % 2**32,
+            "protocol": digest(spec),
+        }
+        for role in ("base", "sft")
+    ]
+    with ExperimentWriter("local", root_dir=tmp_path) as writer:
+        key = writer.log_evaluation({"protocol": spec, "attempts": rows})
+        folder = evaluation_dir(writer.path, key)
+        meta = read(folder / "manifest.json")["metadata"]
+        assert meta == {
+            "origin": "paired",
+            "protocol": digest(spec),
+            "bootstrap_draws": 5000,
+            "bootstrap_seed": 0,
+        }
+        assert "including the shown example" in (folder / "report.md").read_text()
+        assert replay(folder)["base"] == 1 / 3
+    data["tasks"].append({"task_id": 12, "test_list": []})
+    with pytest.raises(ValueError, match="Task 12"):
+        protocol(cfg, data, "quick")

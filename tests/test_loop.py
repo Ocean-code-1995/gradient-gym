@@ -136,3 +136,61 @@ def test_origin_and_validation():
         == 200
     )
     assert client.post("/api/check", headers=headers, json={}).status_code == 422
+
+
+def test_all_tests_include_shown_example(monkeypatch):
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+
+    from gradient_gym.evaluation import harness
+    from gradient_gym.evaluation.scoring import select_tests
+
+    task = {
+        "task_id": 11,
+        "text": "Example",
+        "test_setup_code": "",
+        "test_list": ["shown", "unseen-a", "unseen-b"],
+    }
+    session = Mock()
+    session.execute.side_effect = lambda code: (code in {"pass", "shown"}, "")
+    monkeypatch.setattr(harness, "isolated", lambda _: nullcontext(session))
+    generate = Mock(return_value="done")
+    monkeypatch.setattr(harness, "generate", generate)
+    tests = select_tests(task)
+    passed, error = harness.attempt(task, tests, [], None, None, "fake")
+    assert not error and (passed, len(tests.scored)) == (1, 3)
+    assert generate.call_args.args[2][0]["content"] == harness.PROMPT_V1.format(
+        text="Example", example="shown"
+    )
+    assert [call.args[0] for call in session.execute.call_args_list] == [
+        "pass",
+        "shown",
+        "unseen-a",
+        "unseen-b",
+    ]
+    with pytest.raises(ValueError, match="11"):
+        select_tests(dict(task, test_list=[]))
+
+
+def test_seed_sequence_and_protocol_mismatch():
+    from gradient_gym.evaluation.seeds import attempt_seed
+
+    assert [attempt_seed(0, 11, i) for i in range(3)] == [1111, 1112, 1113]
+    assert attempt_seed(2**32 - 1, 1, 1) == 101
+    spec = {"profile": "quick", "ids": [11], "attempts": 1, "seed": 0}
+    rows = [
+        {
+            "role": role,
+            "task_id": 11,
+            "seed": 1111,
+            "attempt": 0,
+            "total": 3,
+            "passed": 1,
+            "protocol": digest(spec),
+        }
+        for role in ("base", "sft")
+    ]
+    with pytest.raises(ValueError, match="seed"):
+        compare([rows[0], dict(rows[1], seed=0)], spec)
+    with pytest.raises(ValueError, match="incompatible"):
+        compare(rows, dict(spec, scoring_policy="different"))

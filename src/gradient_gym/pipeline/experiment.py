@@ -2,11 +2,9 @@
 
 import fcntl
 import os
-import platform
 import subprocess
 import sys
 import time
-from importlib.metadata import version
 from pathlib import Path
 
 from gradient_gym.artifacts.layout import (
@@ -28,6 +26,8 @@ from gradient_gym.artifacts.storage import (
 )
 from gradient_gym.config.models.recipe import Profile, Recipe
 from gradient_gym.evaluation.comparison.paired import persist
+from gradient_gym.evaluation.protocol import protocol
+from gradient_gym.evaluation.seeds import attempt_seed
 from gradient_gym.pipeline.control import check_cancel
 from gradient_gym.pipeline.preparation import prepare, verified
 
@@ -133,45 +133,6 @@ def stage(path: Path, source: Path, name: str) -> None:
     emit(path, name, stage_seconds=time.monotonic() - started)
 
 
-def protocol(source: Path, profile: str) -> Row:
-    """Fingerprint all shared comparison inputs, including tool runtime."""
-    import torch
-
-    from gradient_gym.evaluation.harness import GENERATION, PROMPT_V1, TURNS
-    from gradient_gym.evaluation.sandbox import image_id
-    from gradient_gym.execution.hardware import describe, select_device
-
-    config = Recipe.model_validate(read(file(source, "resolved.json")))
-    device = select_device(config.execution, torch)
-    data = verified(source)
-    return {
-        "profile": profile,
-        "model": config.model.model_dump(),
-        "ids": [p["task_id"] for p in data["tasks"]],
-        "tasks": digest(data["tasks"]),
-        "tools": digest(data["tools"]),
-        "seed": config.experiment.seed,
-        "image": image_id(),
-        "tokenizer": config.model.revision,
-        "device": str(device),
-        "hardware": describe(device, torch),
-        "platform": platform.platform(),
-        "attempts": 1 if profile == "quick" else 3,
-        "prompt": digest(PROMPT_V1),
-        "generation": GENERATION,
-        "turns": TURNS,
-        "versions": {
-            p: version(p) for p in ("transformers", "torch", "trl", "datasets")
-        },
-        "harness": digest(
-            [
-                p.read_text()
-                for p in sorted((Path(__file__).parents[1] / "evaluation").glob("*.py"))
-            ]
-        ),
-    }
-
-
 def valid_baseline(rows: list[Row], info: Row) -> bool:
     """Verify a complete, one-to-one join before reusing baseline scores."""
     expected = {(task, i) for task in info["ids"] for i in range(info["attempts"])}
@@ -186,7 +147,7 @@ def valid_baseline(rows: list[Row], info: Row) -> bool:
             or row["protocol"] != fingerprint
         ):
             return False
-        if row["seed"] != (info["seed"] + task * 101 + i) % 2**32:
+        if row["seed"] != attempt_seed(info["seed"], task, i):
             return False
         if (
             row["total"] <= 0
@@ -243,7 +204,8 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
             "Development evaluation needs validation IDs; use a grouped split"
         )
     folder = evaluation_dir(source, identity(path), True)
-    info = protocol(source, profile)
+    resolved = Recipe.model_validate(read(file(source, "resolved.json")))
+    info = protocol(resolved, verified(source), profile)
     save(folder / "protocol.json", info)
     save(
         path / "evaluation.json",
