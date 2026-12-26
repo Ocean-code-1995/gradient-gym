@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="250" viewBox="0 0 800 250" role="img" aria-labelledby="title desc">
+<title id="title">Change in task success · 400 simulated tasks</title>
+<desc id="desc">The 95% paired bootstrap intervals for two gains of four percentage points are 1.25 to 6.75 and minus 2 to 10.</desc>
+<rect width="800" height="250" rx="12" fill="#ffffff"/>
+<g font-family="Arial, sans-serif" fill="#16293a" font-size="16">
+<text x="24" y="32" font-size="20" font-weight="bold">Change in task success · 400 simulated tasks</text>
+<path d="M200 52V190 M480 52V190 M620 52V190 M760 52V190" stroke="#dae2e8"/>
+<path d="M340 52V190" stroke="#435365" stroke-dasharray="5 4"/>
+<text x="24" y="100">24 wins · 8 losses</text>
+<text x="24" y="170">88 wins · 72 losses</text>
+<g text-anchor="middle">
+<text x="480" y="78">+4 [1.25, 6.75]</text>
+<text x="480" y="148">+4 [−2, 10]</text>
+<path d="M383.75 95H576.25 M270 165H690" stroke="#1563bc" stroke-width="4"/>
+<g fill="#1563bc"><circle cx="480" cy="95" r="7"/><circle cx="480" cy="165" r="7"/></g>
+<text x="200" y="209">−4</text><text x="340" y="209">0</text><text x="480" y="209">4</text><text x="620" y="209">8</text><text x="760" y="209">12</text>
+<text x="480" y="236">Percentage points · 95% paired bootstrap intervals</text>
+</g></g></svg>
