@@ -7,8 +7,10 @@ from statistics import fmean
 from gradient_gym.artifacts.storage import Row, digest, read, save
 
 
-def compare(rows: list[Row], protocol: Row) -> Row:
+def compare(rows: list[Row], protocol: Row, draws_count: int = 5000) -> Row:
     """Compute mean fractional-test gain and 95% paired interval in points."""
+    if draws_count not in (5000, 10000):
+        raise ValueError("Use 5000 or 10000 bootstrap draws")
     ids = sorted(protocol["ids"])
     repeats = protocol["attempts"]
     if not ids or repeats < 1 or len(set(ids)) != len(ids):
@@ -49,8 +51,8 @@ def compare(rows: list[Row], protocol: Row) -> Row:
         per.append({"task_id": task, "base": a, "sft": b, "gain": b - a})
     diffs = [p["gain"] for p in per]
     rng = Random(0)
-    draws = sorted(fmean(rng.choices(diffs, k=len(ids))) for _ in range(5000))
-    lo, hi = draws[125], draws[4874]
+    draws = sorted(fmean(rng.choices(diffs, k=len(ids))) for _ in range(draws_count))
+    lo, hi = draws[draws_count // 40], draws[-draws_count // 40 - 1]
     verdict = "improved" if lo > 0 else "regressed" if hi < 0 else "inconclusive"
     if protocol["profile"] != "development":
         verdict = "diagnostic only"
@@ -71,30 +73,34 @@ def compare(rows: list[Row], protocol: Row) -> Row:
 
 def persist(folder: Path, rows: list[Row], protocol: Row) -> Row:
     """Persist measured attempts and regenerate the user-facing reports from disk."""
-    import pyarrow as pa
-    import pyarrow.parquet as pq
+    from gradient_gym.artifacts.analytics import parquet
+    from gradient_gym.artifacts.storage import atomic_text
 
     save(folder / "protocol.json", protocol)
-    pq.write_table(pa.Table.from_pylist(rows), folder / "attempts.parquet")
+    parquet(folder / "attempts.parquet", rows)
     report = replay(folder)
     save(folder / "comparison.json", report)
     lo, hi = report["interval_pp"]
-    (folder / "report.md").write_text(f"""# {protocol["profile"]} · {report["verdict"]}
+    atomic_text(
+        folder / "report.md",
+        f"""# {protocol["profile"]} · {report["verdict"]}
 
 {report["scope"]}. Mean fraction of tests passed, {len(protocol["ids"])} tasks × {protocol["attempts"]} attempts.
 
 Base {report["base"]:.2%} → SFT {report["sft"]:.2%}. Gain {report["gain_pp"]:+.2f} pp; paired 95% CI [{lo:.2f}, {hi:.2f}] pp (5,000 draws).
 
 Better / worse / tied: {report["better"]} / {report["worse"]} / {report["tied"]}.
-""")
+""",
+    )
     return report
 
 
-def replay(folder: Path) -> Row:
+def replay(folder: Path, draws_count: int = 5000) -> Row:
     """Recompute statistics without inference."""
     import pyarrow.parquet as pq
 
     return compare(
         pq.read_table(folder / "attempts.parquet").to_pylist(),
         read(folder / "protocol.json"),
+        draws_count,
     )

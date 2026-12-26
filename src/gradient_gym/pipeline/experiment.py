@@ -9,6 +9,12 @@ import time
 from importlib.metadata import version
 from pathlib import Path
 
+from gradient_gym.artifacts.layout import (
+    evaluation_dir,
+    file,
+    identity,
+    locate,
+)
 from gradient_gym.artifacts.storage import (
     ROOT,
     Row,
@@ -26,40 +32,71 @@ from gradient_gym.pipeline.preparation import prepare, verified
 
 
 def submit(
-    recipe: Recipe, profile: Profile, action: str, key: str, source: str | None = None
+    recipe: Recipe,
+    profile: Profile,
+    action: str,
+    key: str,
+    source: str | None = None,
+    root_override: Path | None = None,
 ) -> Path:
     """Create a job once per key. The worker survives browser closure."""
     if source and profile == "smoke":
         raise ValueError("Synthetic replays have no trained candidate to evaluate")
-    path = run_path(key)
+    root = (
+        root_override
+        or Path(recipe.artifacts.output_dir or ROOT).expanduser().resolve()
+    )
+    recipe = recipe.model_copy(deep=True)
+    recipe.artifacts.output_dir = None
     args = {
         "recipe": recipe.model_dump(),
         "profile": profile,
         "action": action,
         "source": source,
     }
+    from gradient_gym.artifacts.storage import redact
+    from gradient_gym.artifacts.writer import ExperimentWriter
+
+    if redact(args) != args:
+        raise ValueError("Remove credentials from experiment metadata")
+    exp = recipe.experiment
     try:
-        path.mkdir(parents=True)
+        writer = ExperimentWriter(
+            exp.name,
+            exp.run_name or action,
+            root_dir=root,
+            seed=exp.seed,
+            tags=exp.tags,
+            key=key,
+            parent_run=source,
+        )
+        path = writer.path
     except FileExistsError:
+        path = locate(key, root)
         if read(path / "request.json") != args:
             raise ValueError("Request ID reused for a different operation") from None
         return path
     save(path / "request.json", args)
     emit(path, "queue", status="queued", profile=profile)
-    with (path / "worker.log").open("w") as log:
-        proc = subprocess.Popen(
-            [sys.executable, "-m", "gradient_gym.pipeline.worker", key],
-            start_new_session=True,
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=log,
-            env={
-                **os.environ,
-                "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1",
-                "TOKENIZERS_PARALLELISM": "false",
-            },
-        )
-    save(path / "pid.json", proc.pid)
+    try:
+        with file(path, "worker.log").open("w") as log:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "gradient_gym.pipeline.worker", key],
+                start_new_session=True,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=log,
+                env={
+                    **os.environ,
+                    "GG_HOME": str(root),
+                    "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1",
+                    "TOKENIZERS_PARALLELISM": "false",
+                },
+            )
+    except OSError as exc:
+        writer.finish("failed", error=str(exc))
+        raise
+    save(file(path, "pid.json"), proc.pid)
     return path
 
 
@@ -72,9 +109,9 @@ def stage(path: Path, source: Path, folder: Path, name: str) -> None:
             sys.executable,
             "-m",
             "gradient_gym.pipeline.worker",
-            path.name,
-            source.name,
-            folder.name,
+            identity(path),
+            identity(source),
+            identity(source if (source / "manifest.json").exists() else path),
             name,
         ],
         check=False,
@@ -97,7 +134,7 @@ def protocol(source: Path, profile: str) -> Row:
     from gradient_gym.evaluation.sandbox import image_id
     from gradient_gym.execution.hardware import describe, select_device
 
-    config = Recipe.model_validate(read(source / "resolved.json"))
+    config = Recipe.model_validate(read(file(source, "resolved.json")))
     device = select_device(config.execution, torch)
     data = verified(source)
     return {
@@ -166,7 +203,7 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
     source = run_path(request["source"]) if request["source"] else path
     previous = source
     if source != path:
-        if request["action"] != "resume" and not (source / "candidate").is_dir():
+        if request["action"] != "resume" and not (file(source, "candidate")).is_dir():
             raise ValueError("No completed candidate")
         for f in (
             "resolved.json",
@@ -174,7 +211,8 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
             "prepared.json",
             "split-manifest.json",
         ):
-            shutil.copyfile(source / f, path / f)
+            file(path, f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(file(source, f), file(path, f))
         if request["action"] == "resume":
             source = path
     else:
@@ -197,11 +235,15 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
         raise ValueError(
             "Development evaluation needs validation IDs; use a grouped split"
         )
-    folder = source / "evaluations" / path.name
+    owner = source if (source / "manifest.json").exists() else path
+    folder = evaluation_dir(owner, identity(path), True)
     info = protocol(source, profile)
     save(folder / "protocol.json", info)
-    save(path / "evaluation.json", {"run": source.name, "evaluation": path.name})
-    original = previous / "evaluations" / previous.name
+    save(
+        path / "evaluation.json",
+        {"run": identity(owner), "evaluation": identity(path)},
+    )
+    original = evaluation_dir(previous, identity(previous))
     if (
         previous != path
         and (original / "base.json").exists()
@@ -212,21 +254,23 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
         if not valid_baseline(rows, info):
             raise ValueError("Incomplete baseline")
         save(folder / "base.json", rows)
-        emit(path, "base", reused=previous.name, baseline_digest=digest(rows))
+        emit(path, "base", reused=identity(previous), baseline_digest=digest(rows))
     else:
         stage(path, source, folder, "base")
     if request["action"] == "baseline":
-        return {"baseline": path.name}
+        return {"baseline": identity(path)}
     if source == path:
         stage(path, source, folder, "training")
-    identity = read(source / "training.json")["candidate_digest"]
-    if candidate_digest(source / "candidate") != identity:
+    checkpoint_hash = read(file(source, "training.json"))["candidate_digest"]
+    if candidate_digest(file(source, "candidate")) != checkpoint_hash:
         raise ValueError("Saved candidate changed; refusing comparison")
-    save(folder / "candidate.json", {"run": source.name, "digest": identity})
+    save(
+        folder / "candidate.json", {"run": identity(source), "digest": checkpoint_hash}
+    )
     stage(path, source, folder, "sft")
     emit(path, "comparison")
     persist(folder, read(folder / "base.json") + read(folder / "sft.json"), info)
-    return {"evaluation": path.name}
+    return {"evaluation": identity(path)}
 
 
 def smoke(path: Path) -> Row:
@@ -251,16 +295,35 @@ def smoke(path: Path) -> Row:
         for k, values in [("base", [1, 3, 2]), ("sft", [3, 2, 2])]
         for i, n in enumerate(values, 1)
     ]
-    persist(path / "evaluations" / path.name, rows, info)
-    save(path / "evaluation.json", {"run": path.name, "evaluation": path.name})
-    return {"evaluation": path.name}
+    persist(evaluation_dir(path, identity(path), True), rows, info)
+    save(
+        path / "evaluation.json", {"run": identity(path), "evaluation": identity(path)}
+    )
+    return {"evaluation": identity(path)}
 
 
 def execute(path: Path) -> None:
     """Serialize local jobs and record terminal state even on exceptions."""
+    from gradient_gym.artifacts.analytics import seal_evaluation
+    from gradient_gym.artifacts.writer import ExperimentWriter
+
+    writer = ExperimentWriter.attach(path)
     request = read(path / "request.json")
     recipe = Recipe.model_validate(request["recipe"])
     try:
+        writer.start()
+        writer.log_config(request["recipe"])
+        save(
+            path / "config/overrides.json",
+            {
+                "profile": request["profile"],
+                "action": request["action"],
+                "max_steps": 10 if request["profile"] == "quick" else None,
+                "eval_steps": 2
+                if request["profile"] == "quick"
+                else recipe.training.eval_steps,
+            },
+        )
         with (ROOT / ".worker.lock").open("a") as lock:
             if request["profile"] != "smoke":
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -270,14 +333,18 @@ def execute(path: Path) -> None:
                 if request["profile"] == "smoke"
                 else run_real(path, request, recipe)
             )
-        emit(path, "complete", status="succeeded", **result)
+        if (path / "evaluation.json").exists():
+            parent = run_path(read(path / "evaluation.json")["run"])
+            if (parent / "manifest.json").exists():
+                seal_evaluation(parent, evaluation_dir(parent, identity(path)))
+        writer.finish("succeeded", **result)
     except InterruptedError:
-        emit(path, "cancelled", status="cancelled")
+        writer.finish("cancelled")
     except Exception as exc:
         msg = (
             "Local worker busy; retry when idle"
             if isinstance(exc, BlockingIOError)
             else str(exc)
         )
-        emit(path, "error", status="failed", error=msg[:900])
+        writer.finish("failed", error=msg[:900])
         raise

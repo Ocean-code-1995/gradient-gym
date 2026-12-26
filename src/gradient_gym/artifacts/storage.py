@@ -126,7 +126,7 @@ def emit(path: Path, stage: str, **values: Any) -> None:
         journal(path)
 
 
-def events(path: Path, after: int = 0) -> list[Row]:
+def events(path: Path, after: int = 0, *, internal: bool = False) -> list[Row]:
     """Replay committed observations after a cursor."""
     journal = path / "logs/events.jsonl"
     target = file(path, "events.sqlite")
@@ -142,7 +142,7 @@ def events(path: Path, after: int = 0) -> list[Row]:
         return []
     db = sqlite3.connect(target.as_uri() + "?mode=ro", uri=True)
     try:
-        return [
+        rows = [
             dict(id=i, **json.loads(p))
             for i, p in db.execute(
                 "SELECT id,payload FROM events WHERE id>? ORDER BY id", (after,)
@@ -150,6 +150,13 @@ def events(path: Path, after: int = 0) -> list[Row]:
         ]
     finally:
         db.close()
+    if internal or not (path / "manifest.json").exists():
+        return rows
+    return [
+        r
+        for r in rows
+        if r.get("status") not in {"succeeded", "failed", "cancelled", "interrupted"}
+    ]
 
 
 def candidate_digest(folder: Path) -> str:

@@ -3,6 +3,8 @@
 import asyncio
 import json
 import secrets
+import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -11,7 +13,9 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from gradient_gym.artifacts.storage import Row, events, read, run_path
+from gradient_gym.artifacts.layout import ROOT, component, file, locate, slug, stamp
+from gradient_gym.artifacts.reader import ExperimentReader
+from gradient_gym.artifacts.storage import Row, events, read
 from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
 from gradient_gym.execution.hardware import probe
 from gradient_gym.pipeline.experiment import submit
@@ -37,11 +41,32 @@ class Job(BaseModel):
     source: str | None = None
 
 
-def build(port: int) -> FastAPI:
+def build(port: int, extra_root: Path | None = None) -> FastAPI:
     """Serve the built frontend from the API origin only."""
     app = FastAPI(docs_url=None, redoc_url=None)
     host = f"127.0.0.1:{port}"
     token = secrets.token_hex(32)
+
+    roots = {"default": ROOT}
+    if extra_root:
+        roots["custom"] = extra_root.expanduser().resolve()
+
+    def selected(root: str) -> Path:
+        if root not in roots:
+            raise HTTPException(400, "Select a configured output root")
+        return roots[root]
+
+    def resolve(key: str, root: str) -> Path:
+        try:
+            return locate(key, selected(root))
+        except (ValueError, OSError) as exc:
+            raise HTTPException(404, "Run unavailable in this root") from exc
+
+    def safe(recipe: Recipe) -> None:
+        if recipe.artifacts.output_dir is not None:
+            raise HTTPException(
+                400, "Select a configured root instead of entering a path"
+            )
 
     @app.middleware("http")
     async def gate(request: Request, call_next):
@@ -61,18 +86,44 @@ def build(port: int) -> FastAPI:
     def session() -> Row:
         return {
             "token": token,
+            "roots": {
+                k: ("Local runs" if k == "default" else f"Custom · {v.name}")
+                for k, v in roots.items()
+            },
             "recipe": load_recipe(
                 Path("configs/experiments/mbpp-sft.yaml")
             ).model_dump(),
         }
 
     @app.get("/api/runs")
-    def runs() -> list[Row]:
-        return history()
+    def runs(root: str = "default") -> list[Row]:
+        return history(selected(root))
 
     @app.post("/api/check")
     def check(recipe: Recipe) -> Row:
+        safe(recipe)
         return recipe.model_dump()
+
+    @app.post("/api/preview")
+    def preview(job: Job, root: str = "default") -> Row:
+        safe(job.recipe)
+        try:
+            dest = selected(root)
+            exp = job.recipe.experiment
+            relative = f"{slug(exp.name)}/runs/{stamp(datetime.now(UTC), exp.run_name or job.action, job.key)}"
+            component(dest, relative)
+            while not dest.exists():
+                dest = dest.parent
+            return {"path": relative, "free": shutil.disk_usage(dest).free}
+        except (OSError, ValueError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/runs/{key}/verify")
+    def verify(key: str, root: str = "default") -> Row:
+        try:
+            return {"errors": ExperimentReader(selected(root)).verify(key)}
+        except (ValueError, OSError) as exc:
+            raise HTTPException(400, "No valid sealed inventory") from exc
 
     @app.post("/api/doctor")
     def doctor(recipe: Recipe) -> Row:
@@ -82,53 +133,57 @@ def build(port: int) -> FastAPI:
             raise HTTPException(400, str(e)) from e
 
     @app.post("/api/runs")
-    def start(job: Job) -> Row:
+    def start(job: Job, root: str = "default") -> Row:
+        safe(job.recipe)
         try:
             if job.action in ("evaluate", "fresh", "resume"):
                 if not job.source:
                     raise ValueError("Choose a saved run")
-                path = run_path(job.source)
+                path = resolve(job.source, root)
                 prior = read(path / "request.json")
                 if (
                     not (
-                        path
-                        / ("prepared.json" if job.action == "resume" else "candidate")
+                        file(
+                            path,
+                            "prepared.json" if job.action == "resume" else "candidate",
+                        )
                     ).exists()
                     or prior["profile"] != job.profile
-                    or prior["recipe"] != job.recipe.model_dump()
+                    or Recipe.model_validate(prior["recipe"]) != job.recipe
                 ):
                     raise ValueError("Saved candidate or settings mismatch")
             elif job.source or job.profile == "smoke" and job.action != "run":
                 raise ValueError("Invalid request")
-            return {
-                "id": submit(
-                    job.recipe, job.profile, job.action, job.key, job.source
-                ).name
-            }
+            submit(
+                job.recipe, job.profile, job.action, job.key, job.source, selected(root)
+            )
+            return {"id": job.key}
         except (ValueError, OSError) as e:
             raise HTTPException(400, str(e)) from e
 
     @app.get("/api/runs/{key}")
-    def detail(key: str) -> Row:
-        return details(run_path(key))
+    def detail(key: str, root: str = "default") -> Row:
+        return details(resolve(key, root))
 
     @app.post("/api/runs/{key}/cancel")
-    def stop(key: str) -> None:
-        cancel(run_path(key))
+    def stop(key: str, root: str = "default") -> None:
+        cancel(resolve(key, root))
 
     @app.get("/api/runs/{key}/inspect")
-    def sample(key: str, count: int = 1) -> list[Row]:
-        return inspect(run_path(key), min(10, max(count, 1)))
+    def sample(key: str, count: int = 1, root: str = "default") -> list[Row]:
+        return inspect(resolve(key, root), min(10, max(count, 1)))
 
     @app.get("/api/runs/{key}/report")
-    def report(key: str) -> FileResponse:
+    def report(key: str, root: str = "default") -> FileResponse:
         return FileResponse(
-            evaluation_path(run_path(key)) / "report.md", filename="comparison.md"
+            evaluation_path(resolve(key, root)) / "report.md", filename="comparison.md"
         )
 
     @app.get("/api/runs/{key}/stream")
-    async def stream(key: str, request: Request, after: int = 0) -> StreamingResponse:
-        path = run_path(key)
+    async def stream(
+        key: str, request: Request, after: int = 0, root: str = "default"
+    ) -> StreamingResponse:
+        path = resolve(key, root)
 
         async def generate():
             cursor = max(int(request.headers.get("last-event-id", "0")), after)

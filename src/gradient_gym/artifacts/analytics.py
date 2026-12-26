@@ -27,7 +27,7 @@ def parquet(path: Path, rows: list[Row]) -> None:
 
 def journal(path: Path) -> list[Row]:
     """Export ordered committed observations."""
-    rows = events(path)
+    rows = events(path, internal=True)
     atomic_text(
         path / "logs/events.jsonl",
         "".join(json.dumps(row, allow_nan=False) + "\n" for row in rows),
@@ -103,6 +103,11 @@ def seal_evaluation(path: Path, folder: Path) -> None:
 
 def export(path: Path, record: Manifest, rows: list[Row]) -> None:
     """Build derived metadata from observed events and actual outputs."""
+    errors = [r for r in rows if r.get("error")]
+    if errors:
+        atomic_text(
+            path / "logs/errors.jsonl", "".join(json.dumps(r) + "\n" for r in errors)
+        )
     points = metrics(rows)
     if points:
         parquet(path / "training/metrics.parquet", points)

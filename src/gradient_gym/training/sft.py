@@ -5,6 +5,9 @@ import time
 from pathlib import Path
 from typing import Any
 
+from gradient_gym.artifacts.layout import (
+    file,
+)
 from gradient_gym.artifacts.storage import Row, candidate_digest, emit, read, save
 from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.execution.hardware import check_placement
@@ -117,7 +120,7 @@ def train(path: Path, quick: bool) -> None:
     import torch
     from transformers import set_seed
 
-    recipe = Recipe.model_validate(read(path / "resolved.json"))
+    recipe = Recipe.model_validate(read(file(path, "resolved.json")))
     set_seed(recipe.experiment.seed)
     data = verified(path)
     model, tok = load_model(recipe, path, "training")
@@ -150,6 +153,20 @@ def train(path: Path, quick: bool) -> None:
         torch.mps.empty_cache()
     emit(path, "training", detail="Native label parity and longest batch verified")
     probe = model.model.layers[0].self_attn.q_proj.weight
+    save(
+        path / "training/parameters.json",
+        {
+            "trainable": [n for n, p in model.named_parameters() if p.requires_grad],
+            "trainable_count": sum(
+                p.numel() for p in model.parameters() if p.requires_grad
+            ),
+            "frozen_count": sum(
+                p.numel() for p in model.parameters() if not p.requires_grad
+            ),
+            "dtype": str(model.dtype),
+            "cuda": torch.version.cuda,
+        },
+    )
     original = probe.detach().clone()
     start = time.monotonic()
     output = trainer.train()
@@ -170,9 +187,10 @@ def train(path: Path, quick: bool) -> None:
     model.save_pretrained(temp, safe_serialization=True)
     tok.save_pretrained(temp)
     identity = candidate_digest(temp)
-    temp.rename(path / "candidate")
+    file(path, "candidate").parent.mkdir(parents=True, exist_ok=True)
+    temp.rename(file(path, "candidate"))
     save(
-        path / "training.json",
+        file(path, "training.json"),
         {
             "candidate_digest": identity,
             "seconds": time.monotonic() - start,

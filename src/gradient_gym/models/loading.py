@@ -3,6 +3,9 @@
 from pathlib import Path
 from typing import Any
 
+from gradient_gym.artifacts.layout import (
+    file,
+)
 from gradient_gym.artifacts.storage import emit
 from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.execution.hardware import check_placement, describe, select_device
@@ -34,7 +37,7 @@ def load_model(
     )
     cfg = recipe.model
     tok = AutoTokenizer.from_pretrained(cfg.name, revision=cfg.revision)
-    src = path / "candidate" if role == "sft" else cfg.name
+    src = file(path, "candidate") if role == "sft" else cfg.name
     model = AutoModelForCausalLM.from_pretrained(
         src,
         revision=cfg.revision if role != "sft" else None,

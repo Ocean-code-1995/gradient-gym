@@ -66,6 +66,10 @@ class ExperimentWriter:
                         "created_at": stamp.isoformat(),
                     },
                 )
+                atomic_text(
+                    base / "README.md",
+                    f"# {redact(experiment)}\n\nRuns and comparisons are grouped by UTC creation date.\n",
+                )
             group = read(info)
             if group["name"] != redact(experiment):
                 raise ValueError("Experiment slug already in use")
@@ -229,7 +233,7 @@ class ExperimentWriter:
         record.completed_at = datetime.now(UTC)
         record.duration_seconds = time.monotonic() - self.clock
         record = Manifest.model_validate({**record.model_dump(), "status": status})
-        current = events(path)
+        current = events(path, internal=True)
         if not current or current[-1].get("status") != status:
             emit(
                 path,
