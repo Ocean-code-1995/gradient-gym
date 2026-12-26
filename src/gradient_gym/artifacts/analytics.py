@@ -101,15 +101,7 @@ def export(path: Path, record: Manifest, rows: list[Row]) -> None:
         )
     training = file(path, "training.json")
     if training.exists():
-        perf = read(training)
-        record.metadata["performance"] = perf
-        save(
-            path / "checkpoints/manifest.json",
-            {
-                "digest": perf.get("candidate_digest"),
-                "retained": file(path, "candidate").is_dir(),
-            },
-        )
+        record.metadata["performance"] = read(training)
     times: Row = {}
     for row in rows:
         stage = times.setdefault(row["stage"], {"first_event": row["time"]})

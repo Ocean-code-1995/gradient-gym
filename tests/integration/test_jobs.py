@@ -253,6 +253,12 @@ def test_backfill_and_evaluate(tmp_path, request_job, known):
     }
     info = sync(api, path)
     assert load_manifest(path).status == "succeeded"
+    checkpoint = read(path / "checkpoints/manifest.json")
+    assert not checkpoint["retained"]
+    assert checkpoint["remote_reference"] == {
+        "repository": info["repo"],
+        "revision": "b" * 40,
+    }
     assert len(events(path)) == 17 and len(api.jobs) == 1
     assert not (tmp_path / "downloads").exists()
     assert (download(api, path) / "config.json").read_bytes() == b"{}"

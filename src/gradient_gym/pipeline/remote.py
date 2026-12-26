@@ -187,7 +187,16 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
                     )
                     return plan
                 save(remote, plan)
-                writer.finish("succeeded")
+                if plan["stage"] == "training":
+                    writer.finish(
+                        "succeeded",
+                        remote_checkpoint={
+                            "repository": plan["repo"],
+                            "revision": plan["revision"],
+                        },
+                    )
+                else:
+                    writer.finish("succeeded")
             elif state == "CANCELED":
                 writer.finish("cancelled")
             else:

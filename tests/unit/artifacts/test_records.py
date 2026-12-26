@@ -115,8 +115,16 @@ def test_retention_and_schema(tmp_path):
         )
         save(file(w.path, "prepared.json"), {})
         save(file(w.path, "candidate") / "model.json", {})
+        save(
+            w.path / "checkpoints/manifest.json",
+            {"digest": "fixture", "retained": True},
+        )
     assert not file(w.path, "prepared.json").exists()
     assert not file(w.path, "candidate").exists()
+    assert read(w.path / "checkpoints/manifest.json") == {
+        "digest": "fixture",
+        "retained": False,
+    }
     manifest = w.path / "manifest.json"
     save(manifest, {**read(manifest), "schema_version": "99"})
     with pytest.raises(ValueError, match="Unsupported"):

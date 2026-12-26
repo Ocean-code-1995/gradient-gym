@@ -1,5 +1,6 @@
 """Single-owner lifecycle for local experiment records."""
 
+import fcntl
 import os
 import shutil
 import time
@@ -13,6 +14,8 @@ import yaml
 
 from .analytics import export, seal_evaluation
 from .events import emit, events, refresh_journal
+from .events.store import TERMINAL
+from .finalization import prepare_manifest
 from .fingerprints import candidate_digest
 from .layout import (
     ROOT,
@@ -198,62 +201,31 @@ class ExperimentWriter:
     def finish(self, status: str, **values: Any) -> None:
         """Apply retention only to generated files and publish manifest last."""
         path = self.path
-        record = load_manifest(path)
-        if record.status == status:
-            return
-        self._open()
-        if status not in {"succeeded", "failed", "cancelled", "interrupted"}:
+        if status not in TERMINAL:
             raise ValueError("Invalid terminal state")
-        req = read(path / "request.json") if (path / "request.json").exists() else {}
-        recipe = req.get("recipe", {})
-        keep = recipe.get("artifacts", {}).get("save", {})
-        if not keep.get("prepared_dataset", True) and req.get("action") != "prepare":
-            file(path, "prepared.json").unlink(missing_ok=True)
-        if not keep.get("checkpoints", True) and file(path, "candidate").is_dir():
-            shutil.rmtree(file(path, "candidate"))
-        resolved = file(path, "resolved.json")
-        if resolved.exists():
-            cfg = redact(read(resolved))
-            atomic_text(path / "config/resolved.yaml", yaml.safe_dump(cfg))
-            record.metadata.update(
-                {
-                    k: cfg[k]
-                    for k in ("model", "training", "data", "execution")
-                    if k in cfg
-                }
-            )
-        record.metadata.update(
-            redact(
-                {
-                    "action": req.get("action", "import"),
-                    "profile": req.get("profile"),
-                    "retention": keep,
-                    **values,
-                }
-            )
-        )
-        record.completed_at = datetime.now(UTC)
-        record.duration_seconds = (
-            None
-            if status == "interrupted" or not self.clock
-            else time.monotonic() - self.clock
-        )
-        record = Manifest.model_validate({**record.model_dump(), "status": status})
+        if load_manifest(path).status == status:
+            return
+        with component(path, ".live/finish.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if load_manifest(path).status != status:
+                self._publish(status, values)
+
+    def _publish(self, status: str, values: Row) -> None:
+        path = self.path
+        record = self._open()
         current = events(path, internal=True)
-        if (
-            current
-            and current[-1].get("status")
-            in {"succeeded", "cancelled", "failed", "interrupted"}
-            and current[-1]["status"] != status
-        ):
-            raise ValueError("Pending publication; retry with original status")
-        if not current or current[-1].get("status") != status:
+        if current and current[-1].get("status") in TERMINAL:
+            if current[-1]["status"] != status:
+                raise ValueError("Pending publication; retry with original status")
+            values = _terminal_values(current[-1])
+        else:
             emit(
                 path,
                 {"succeeded": "complete", "failed": "error"}.get(status, status),
                 status=status,
                 **values,
             )
+        record = prepare_manifest(path, record, status, values, self.clock)
         rows = refresh_journal(path, final=True)
         export(path, record, rows)
         record.artifacts = inventory(path)
@@ -271,6 +243,14 @@ def write_experiment(
         if evaluation is not None:
             writer.log_evaluation(evaluation)
     return writer.run_id
+
+
+def _terminal_values(row: Row) -> Row:
+    return {
+        k: v
+        for k, v in row.items()
+        if k not in {"id", "time", "version", "stage", "run_id", "status"}
+    }
 
 
 def recover(path: Path) -> str:
@@ -293,15 +273,8 @@ def recover(path: Path) -> str:
         status = last.get("status")
         writer = ExperimentWriter.attach(path)
         writer.clock = 0
-        if status in {"succeeded", "failed", "cancelled", "interrupted"}:
-            writer.finish(
-                status,
-                **{
-                    k: v
-                    for k, v in last.items()
-                    if k not in {"id", "time", "version", "stage", "run_id", "status"}
-                },
-            )
+        if status in TERMINAL:
+            writer.finish(status)
         else:
             status = "interrupted"
             writer.finish(status, error="Worker exited before finalization")

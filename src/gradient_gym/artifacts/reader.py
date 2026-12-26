@@ -111,7 +111,7 @@ class ExperimentReader:
         """Project live metrics or return a sealed table in its recorded schema."""
         path = locate(run_id, self.root)
         f = component(path, "training/metrics.parquet")
-        if f.exists():
+        if load_manifest(path).status != "running" and f.exists():
             return pq.read_table(f)
         return metric_table(events(path))
 
