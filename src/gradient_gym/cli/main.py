@@ -98,6 +98,7 @@ def main() -> None:
     from gradient_gym.artifacts import ExperimentReader
     from gradient_gym.artifacts.layout import ROOT
 
+    commands.add_parser("recover").add_argument("id")
     commands.add_parser("verify").add_argument("id")
     for command in commands.choices.values():
         command.add_argument("--output-dir", type=Path)
@@ -108,7 +109,11 @@ def main() -> None:
         return locate(key, root)
 
     try:
-        if args.action == "verify":
+        if args.action == "recover":
+            from gradient_gym.artifacts.writer import recover
+
+            print(recover(resolve(args.id)))
+        elif args.action == "verify":
             errors = ExperimentReader(root).verify(args.id)
             if errors:
                 raise ValueError(f"Damaged artifacts: {errors}")

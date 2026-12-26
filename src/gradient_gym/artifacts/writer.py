@@ -1,5 +1,6 @@
 """Single-owner lifecycle for local experiment records."""
 
+import os
 import shutil
 import time
 import uuid
@@ -231,9 +232,20 @@ class ExperimentWriter:
             )
         )
         record.completed_at = datetime.now(UTC)
-        record.duration_seconds = time.monotonic() - self.clock
+        record.duration_seconds = (
+            None
+            if status == "interrupted" or not self.clock
+            else time.monotonic() - self.clock
+        )
         record = Manifest.model_validate({**record.model_dump(), "status": status})
         current = events(path, internal=True)
+        if (
+            current
+            and current[-1].get("status")
+            in {"succeeded", "cancelled", "failed", "interrupted"}
+            and current[-1]["status"] != status
+        ):
+            raise ValueError("Pending publication; retry with original status")
         if not current or current[-1].get("status") != status:
             emit(
                 path,
@@ -258,3 +270,38 @@ def write_experiment(
         if evaluation is not None:
             writer.log_evaluation(evaluation)
     return writer.run_id
+
+
+def recover(path: Path) -> str:
+    """Retry publication after the local process group has exited."""
+    record = load_manifest(path)
+    if record.status != "running":
+        return record.status
+    with exclusive(path.parents[3]):
+        pid = read(file(path, "pid.json"))
+        if type(pid) is not int or pid <= 1:
+            raise ValueError("Invalid worker identity")
+        try:
+            os.killpg(pid, 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise ValueError("Worker or a stage is still running")
+        rows = events(path, internal=True)
+        last = rows[-1] if rows else {}
+        status = last.get("status")
+        writer = ExperimentWriter.attach(path)
+        writer.clock = 0
+        if status in {"succeeded", "failed", "cancelled", "interrupted"}:
+            writer.finish(
+                status,
+                **{
+                    k: v
+                    for k, v in last.items()
+                    if k not in {"id", "time", "version", "stage", "run_id", "status"}
+                },
+            )
+        else:
+            status = "interrupted"
+            writer.finish(status, error="Worker exited before finalization")
+        return str(status)

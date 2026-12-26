@@ -94,6 +94,22 @@ class ExperimentReader:
         """Check sealed artifacts and child evaluations."""
         path = locate(run_id, self.root)
         errors = verify(path)
+        reference = component(path, "evaluation.json")
+        if reference.exists():
+            try:
+                ref = read(reference)
+                folder = evaluation_dir(
+                    locate(ref["run"], self.root), ref["evaluation"]
+                )
+                linked = load_manifest(folder)
+                if linked.run_id != ref["run"] or linked.evaluation_id != identity(
+                    path
+                ):
+                    errors.append("evaluation identity mismatch")
+                if ref["run"] != identity(path):
+                    errors.extend("evaluation/" + name for name in verify(folder))
+            except (ValueError, OSError, KeyError):
+                errors.append("missing or invalid evaluation")
         for f in path.glob("evaluations/*/*/manifest.json"):
             child = component(path, str(f.relative_to(path))).parent
             if load_manifest(child).run_id != identity(path):

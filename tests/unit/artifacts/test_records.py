@@ -62,3 +62,59 @@ def test_unsafe(tmp_path):
     for name in ("../outside", "link/child", "/abs"):
         with pytest.raises(ValueError):
             component(tmp_path, name)
+
+
+def test_retry_publication(tmp_path, monkeypatch):
+    from gradient_gym.artifacts import writer
+    from gradient_gym.artifacts.storage import save
+
+    w = ExperimentWriter("retry", root_dir=tmp_path)
+    w.log_metrics("training", 1, loss=0.5)
+    save(w.path / ".live/pid.json", 12345)
+
+    def disk_full(*_):
+        raise OSError("full")
+
+    def gone(*_):
+        raise ProcessLookupError()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(writer, "export", disk_full)
+        with pytest.raises(OSError):
+            w.finish("succeeded")
+    assert len(events(w.path)) == 1
+    monkeypatch.setattr(writer.os, "killpg", lambda *_: None)
+    with pytest.raises(ValueError, match="still running"):
+        writer.recover(w.path)
+    monkeypatch.setattr(writer.os, "killpg", gone)
+    assert writer.recover(w.path) == "succeeded"
+    assert writer.recover(w.path) == "succeeded"
+    assert len(events(w.path)) == 2
+    interrupted = ExperimentWriter("retry", root_dir=tmp_path)
+    save(interrupted.path / ".live/pid.json", 12345)
+    assert writer.recover(interrupted.path) == "interrupted"
+
+
+def test_retention_and_schema(tmp_path):
+    from gradient_gym.artifacts.layout import file
+    from gradient_gym.artifacts.storage import read, save
+
+    with ExperimentWriter("retention", root_dir=tmp_path) as w:
+        save(
+            w.path / "request.json",
+            {
+                "recipe": {
+                    "artifacts": {
+                        "save": {"prepared_dataset": False, "checkpoints": False}
+                    }
+                }
+            },
+        )
+        save(file(w.path, "prepared.json"), {})
+        save(file(w.path, "candidate") / "model.json", {})
+    assert not file(w.path, "prepared.json").exists()
+    assert not file(w.path, "candidate").exists()
+    manifest = w.path / "manifest.json"
+    save(manifest, {**read(manifest), "schema_version": "99"})
+    with pytest.raises(ValueError, match="Unsupported"):
+        ExperimentReader(tmp_path).get_run(w.run_id)

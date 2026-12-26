@@ -337,7 +337,6 @@ def execute(path: Path) -> None:
             parent = run_path(read(path / "evaluation.json")["run"])
             if (parent / "manifest.json").exists():
                 seal_evaluation(parent, evaluation_dir(parent, identity(path)))
-        writer.finish("succeeded", **result)
     except InterruptedError:
         writer.finish("cancelled")
     except Exception as exc:
@@ -346,5 +345,10 @@ def execute(path: Path) -> None:
             if isinstance(exc, BlockingIOError)
             else str(exc)
         )
-        writer.finish("failed", error=msg[:900])
+        try:
+            writer.finish("failed", error=msg[:900])
+        except Exception as failure:
+            exc.add_note(f"Finalization failed: {failure}")
         raise
+    else:
+        writer.finish("succeeded", **result)
