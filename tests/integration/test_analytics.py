@@ -67,3 +67,20 @@ def test_portable_evaluation(tmp_path, monkeypatch):
     (evaluation_path(path) / "attempts.parquet").write_bytes(b"damaged")
     with pytest.raises(ValueError, match="Damaged"):
         analyze(copy, keys)
+
+
+def test_flat_config_is_upgraded_only_in_memory(tmp_path):
+    legacy = tmp_path / uuid4().hex
+    legacy.mkdir()
+    cfg = load_recipe(Path("configs/experiments/mbpp-sft.yaml")).model_dump()
+    del cfg["artifacts"]
+    del cfg["experiment"]["tags"]
+    del cfg["experiment"]["run_name"]
+    save(legacy / "request.json", {"recipe": cfg, "profile": "quick", "action": "run"})
+    save(legacy / "resolved.json", cfg)
+    before = {p: p.read_bytes() for p in legacy.iterdir()}
+    detail = details(legacy)
+    assert detail["legacy"]
+    assert detail["resolved"]["experiment"]["tags"] == []
+    assert detail["recipe"]["artifacts"]["save"]["prepared_dataset"]
+    assert before == {p: p.read_bytes() for p in legacy.iterdir()}

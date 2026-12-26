@@ -53,6 +53,7 @@ def metrics(rows: list[Row]) -> list[Row]:
                 "loss",
                 "stage",
                 "learning_rate",
+                "gradient_norm",
                 "grad_norm",
                 "epoch",
                 "train_samples_per_second",
@@ -114,6 +115,7 @@ def export(path: Path, record: Manifest, rows: list[Row]) -> None:
     hardware = path / "environment/hardware.json"
     measured = [r for r in rows if "device" in r]
     if measured:
+        record.metadata["device"] = measured[-1]["device"]
         save(
             hardware,
             {**(read(hardware) if hardware.exists() else {}), "observations": measured},

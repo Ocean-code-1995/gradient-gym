@@ -18,10 +18,10 @@ TERMINAL = {"succeeded", "failed", "cancelled", "interrupted"}
 def summary(path: Path) -> Row:
     """Reconstruct state from committed events."""
     req = read(path / "request.json")
-    history = events(path)
+    manifest = read(path / "manifest.json") if (path / "manifest.json").exists() else {}
+    history = [] if manifest and manifest["status"] != "running" else events(path)
     last = history[-1] if history else {}
     status = last.get("status", "running")
-    manifest = read(path / "manifest.json") if (path / "manifest.json").exists() else {}
     if manifest:
         status = manifest["status"] if manifest["status"] != "running" else "running"
     score = protocol = None
@@ -36,7 +36,10 @@ def summary(path: Path) -> Row:
         "score": score,
         "protocol": protocol,
         "seconds": manifest.get("metadata", {}).get("performance", {}).get("seconds"),
-        "device": next((r["device"] for r in history if "device" in r), None),
+        "device": next(
+            (r["device"] for r in history if "device" in r),
+            manifest.get("metadata", {}).get("device"),
+        ),
         "created": manifest.get("created_at")
         or (history[0]["time"] if history else ""),
         "label": manifest.get("run_name", req["action"]),
@@ -49,12 +52,12 @@ def summary(path: Path) -> Row:
         "profile": req["profile"],
         "name": req["recipe"]["experiment"]["name"],
         "status": status,
-        "stage": last.get("stage", "queued"),
-        "time": last.get("time", ""),
+        "stage": last.get("stage", "queued" if status == "running" else status),
+        "time": last.get("time", manifest.get("completed_at") or ""),
         "candidate": (file(path, "candidate")).is_dir()
         and (file(path, "training.json")).exists(),
         "prepared": (file(path, "prepared.json")).exists(),
-        "error": last.get("error"),
+        "error": last.get("error", manifest.get("metadata", {}).get("error")),
     }
 
 
@@ -71,7 +74,9 @@ def evaluation_path(path: Path) -> Path:
     """Resolve the immutable evaluation identity."""
     ref = read(path / "evaluation.json")
     root = path.parents[3] if (path / "manifest.json").exists() else path.parent
-    return evaluation_dir(locate(ref["run"], root), identity(path))
+    key = identity(path)
+    owner = path if ref["run"] == key else locate(ref["run"], root)
+    return evaluation_dir(owner, key)
 
 
 def details(path: Path) -> Row:
@@ -92,7 +97,9 @@ def details(path: Path) -> Row:
     if (file(path, "training.json")).exists():
         row["training"] = read(file(path, "training.json"))
     if (file(path, "resolved.json")).exists():
-        row["resolved"] = read(file(path, "resolved.json"))
+        row["resolved"] = Recipe.model_validate(
+            read(file(path, "resolved.json"))
+        ).model_dump()
     row["events"] = events(path)
     row["recipe"] = Recipe.model_validate(
         read(path / "request.json")["recipe"]
