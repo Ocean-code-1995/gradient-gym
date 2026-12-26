@@ -14,7 +14,7 @@ from gradient_gym.models.loading import load_model
 from gradient_gym.pipeline.control import check_cancel
 from gradient_gym.pipeline.preparation import verified
 
-from .base import RunContext, TrainingResult, TrainingStage
+from .base import RunContext, TrainingMethod, TrainingResult
 
 if TYPE_CHECKING:
     from trl import SFTConfig, SFTTrainer
@@ -62,8 +62,8 @@ def callback(path: Path) -> Any:
     return Metrics()
 
 
-class SFTStage(TrainingStage):
-    """Run one native TRL supervised fine-tuning stage."""
+class SupervisedFineTuning(TrainingMethod):
+    """Implement supervised fine-tuning with TRL’s native trainer."""
 
     def _configure_sft(self, context: RunContext, *, has_validation: bool) -> SFTConfig:
         """Build native options without initializing a model or trainer."""

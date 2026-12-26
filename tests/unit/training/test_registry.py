@@ -9,7 +9,7 @@ import pytest
 from gradient_gym.cli import main
 from gradient_gym.config.models.recipe import load_recipe
 from gradient_gym.pipeline.quotes import Request, review
-from gradient_gym.training.registry import resolve_training_stage
+from gradient_gym.training.registry import resolve_training_method
 
 
 def test_lazy_resolution():
@@ -19,8 +19,11 @@ def test_lazy_resolution():
             "-c",
             """
 import sys
-from gradient_gym.training.registry import resolve_training_stage
-assert type(resolve_training_stage('sft')).__name__ == 'SFTStage'
+from gradient_gym.training.registry import resolve_training_method
+from gradient_gym.training.base import TrainingMethod
+method = resolve_training_method('sft')
+assert isinstance(method, TrainingMethod)
+assert type(method).__name__ == 'SupervisedFineTuning'
 assert not {'torch', 'trl', 'transformers', 'datasets', 'huggingface_hub'} & sys.modules.keys()
 """,
         ],
@@ -36,7 +39,7 @@ def test_unsupported_method_before_provider_access(tmp_path):
     with pytest.raises(ValueError, match=r"training\.method.*dpo.*sft"):
         review(object(), tmp_path, request)
     with pytest.raises(ValueError, match=r"training\.method.*dpo.*sft"):
-        resolve_training_stage("dpo")
+        resolve_training_method("dpo")
     assert not list(tmp_path.iterdir())
 
 

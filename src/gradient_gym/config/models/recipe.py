@@ -111,7 +111,7 @@ class Training(Contract):
     @field_validator("method")
     @classmethod
     def registered_method(cls, method: str) -> str:
-        """Reject unknown stages before checking their loss compatibility."""
+        """Reject unknown methods before checking their loss compatibility."""
         validate_training_method(method)
         return method
 

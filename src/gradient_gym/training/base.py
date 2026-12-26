@@ -29,8 +29,8 @@ class TrainingResult:
     performance_path: Path
 
 
-class TrainingStage(ABC):
-    """One optimization stage, independent of launch provider."""
+class TrainingMethod(ABC):
+    """A training algorithm, independent of launch provider."""
 
     @abstractmethod
     def train(self, context: RunContext) -> TrainingResult:

@@ -400,7 +400,7 @@ I agree with your architectural direction here.
 I would introduce a small number of interfaces where you genuinely expect interchangeable implementations.
 
 ```python
-class Trainer(ABC):
+class TrainingMethod(ABC):
 
     @abstractmethod
     def train(self, context: RunContext) -> TrainingResult:
@@ -427,12 +427,12 @@ class ParameterSelector(ABC):
         ...
 ```
 
-The YAML configuration would resolve implementations through a registry.
+The YAML configuration would resolve implementations through a registry. These examples show the intended mappings; the live training registry uses lazy factories and currently supports only `sft`.
 
 ```python
-TRAINERS = {
-    "sft": SFTTrainer,
-    "dpo": DPOTrainer,
+TRAINING_METHODS = {
+    "sft": SupervisedFineTuning,
+    "dpo": DirectPreferenceOptimization,  # planned
 }
 
 SELECTORS = {
