@@ -67,15 +67,28 @@ def metrics(rows: list[Row]) -> list[Row]:
     return result
 
 
-def seal_evaluation(path: Path, folder: Path) -> None:
+def seal_evaluation(
+    path: Path,
+    folder: Path,
+    *,
+    origin: str | None = None,
+    bootstrap: tuple[int, int] | None = None,
+) -> None:
     """Publish a child inventory without changing the parent."""
     if (folder / "manifest.json").exists():
         return
     meta = read(folder / "identity.json")
     parent = load_manifest(path)
     info = read(folder / "protocol.json")
+    if origin is None:
+        origin = "baseline" if (folder / "base.json").exists() else "unknown"
     if (folder / "comparison.json").exists():
         result = read(folder / "comparison.json")
+        if result["protocol"] != info:
+            raise ValueError("Comparison protocol does not match evaluation")
+        origin = result.get("origin", "paired")
+        if "bootstrap_draws" in result and "bootstrap_seed" in result:
+            bootstrap = result["bootstrap_draws"], result["bootstrap_seed"]
         parquet(
             folder / "task_scores.parquet",
             [
@@ -83,6 +96,9 @@ def seal_evaluation(path: Path, folder: Path) -> None:
                 for row in result["tasks"]
             ],
         )
+    metadata: Row = {"protocol": digest(info), "origin": origin}
+    if bootstrap is not None:
+        metadata["bootstrap_draws"], metadata["bootstrap_seed"] = bootstrap
     record = Manifest(
         run_id=parent.run_id,
         experiment_id=parent.experiment_id,
@@ -93,11 +109,7 @@ def seal_evaluation(path: Path, folder: Path) -> None:
         completed_at=datetime.now(UTC),
         status="succeeded",
         artifacts=inventory(folder),
-        metadata={
-            "protocol": digest(info),
-            "bootstrap_draws": 5000,
-            "bootstrap_seed": 0,
-        },
+        metadata=metadata,
     )
     save(folder / "manifest.json", record.model_dump(mode="json"))
 

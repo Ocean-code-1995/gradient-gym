@@ -14,12 +14,12 @@ from gradient_gym.artifacts.manifest import (
 )
 from gradient_gym.artifacts.reader import verify
 from gradient_gym.artifacts.storage import Row, atomic_text, digest, save
-from gradient_gym.evaluation.comparison.paired import replay
+from gradient_gym.evaluation.comparison.paired import DEFAULT_DRAWS, replay
 
 from .history import evaluation_path
 
 
-def analyze(root: Path, keys: list[str], draws: int = 5000) -> Row:
+def analyze(root: Path, keys: list[str], draws: int = DEFAULT_DRAWS) -> Row:
     """Publish a fresh analysis for one or more matched evaluation jobs."""
     if not 1 <= len(keys) <= 32:
         raise ValueError("Choose 1–32 completed evaluations")
@@ -69,10 +69,11 @@ def analyze(root: Path, keys: list[str], draws: int = 5000) -> Row:
     key = uuid.uuid4().hex
     dest = reserve(component(job.parents[2], "comparisons"), now, "paired", key)
     profile = result["protocol"]["profile"]
+    seed = result["bootstrap_seed"]
     lines = [
         f"# {profile} · paired comparisons",
         "",
-        f"{draws:,} bootstrap draws · seed 0 · task uncertainty conditional on each checkpoint pair. Not a test between runs.",
+        f"{draws:,} bootstrap draws · seed {seed} · task uncertainty conditional on each checkpoint pair. Not a test between runs.",
         "",
         "Evaluation | Base | SFT | Gain (pp) | 95% CI (pp) | Verdict",
         "---|---:|---:|---:|---|---",
@@ -85,7 +86,8 @@ def analyze(root: Path, keys: list[str], draws: int = 5000) -> Row:
     report = "\n".join(lines) + "\n"
     metadata = {
         "draws": draws,
-        "seed": 0,
+        "seed": seed,
+        "origin": "replay",
         "protocol": signature[1],
         "profile": profile,
         "analysis_sha256": fingerprint(

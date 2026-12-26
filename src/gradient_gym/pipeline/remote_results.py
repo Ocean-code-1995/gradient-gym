@@ -21,6 +21,7 @@ from gradient_gym.artifacts.storage import (
     redact,
     save,
 )
+from gradient_gym.execution.launch import COURSE_COMMAND_V1
 from gradient_gym.execution.providers.huggingface import private_model
 
 from .quotes import pinned
@@ -138,21 +139,41 @@ def course_report(path: Path, plan: Row, data: Row) -> None:
     counts = re.search(r"better/worse/tied (\d+)/(\d+)/(\d+)", compare)
     if not counts or sum(map(int, counts.groups())) != 257:
         raise ValueError("Incomplete course result")
+    # This digest, not the moving deployment default, identifies the audited script.
+    known = (
+        plan["course_sha"]
+        == "f252460c40be0232f70cbb84737aa8d7066d2ccc63fbae640cf001beab63d403"
+        and plan["course_revision"] == "65b2aa74e5b3e6bb1abaea2228ee7cdb3220a4c1"
+        and data["command"] == COURSE_COMMAND_V1
+    )
     owner = locate(plan["source"], path.parents[3])
     folder = evaluation_dir(owner, identity(path), True)
     save(
         folder / "protocol.json",
         {k: plan[k] for k in ("course_revision", "course_sha", "revision", "repo")}
-        | {"command": data["command"], "attempts": 3, "tasks": 257},
+        | {"command": data["command"], "tasks": 257}
+        | (
+            {"attempts": 3, "scoring_policy": "mbpp-all-tests-including-example-v1"}
+            if known
+            else {}
+        ),
     )
     save(folder / "course.json", logs)
     atomic_text(
         folder / "report.md",
-        "# Fundamentals · 257 tasks × 3 samples\n\n"
+        "# Fundamentals · 257 tasks"
+        + (
+            " × 3 samples\n\nAll tests count, including the shown example."
+            if known
+            else ""
+        )
+        + "\n\n"
         + "\n".join("    " + line for line in logs)
         + "\n",
     )
-    seal_evaluation(owner, folder)
+    seal_evaluation(
+        owner, folder, origin="course", bootstrap=(5000, 0) if known else None
+    )
     save(
         path / "evaluation.json", {"run": identity(owner), "evaluation": identity(path)}
     )

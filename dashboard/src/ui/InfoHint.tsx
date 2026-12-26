@@ -10,7 +10,7 @@ const hints = {
   profile:
     "Smoke uses synthetic examples. Quick runs ten real steps. Development uses all training groups and the configured validation split (39 tasks by default).",
   compare:
-    "Mean fraction of tests passed per task. Resample paired task differences 5,000 times. The interval is conditional on these weights.",
+    "Local MBPP scores include the shown example. The interval resamples paired task differences and is conditional on these weights.",
   weights: "All model weights are updated. No LoRA or silent CPU fallback.",
   sample:
     "A label of −100 means this token provides context but does not contribute to the loss.",
