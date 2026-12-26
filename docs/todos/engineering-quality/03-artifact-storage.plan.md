@@ -1,6 +1,6 @@
 # Plan 03 (PRs 03a and 03b) — Artifact storage and sparse metrics
 
-**Draft** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**03a awaiting acceptance · 03b pending** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 01. Land after 02 and preserve its metadata.
 
@@ -40,9 +40,9 @@ Separate the reproducible reader bug from lifecycle changes. Reverting the event
 
 Branch: `fix/sparse-metrics`
 
-- [ ] Keep existing event storage and writer lifecycle. Share only the metric projection and Arrow construction between live reads and new exports.
-- [ ] Compare live and sealed schemas on empty, all-null, late zero and combined train/validation fixtures. Read an old export unchanged. Manually inspect both series before and after sealing.
-- [ ] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
+- [x] Keep existing event storage and writer lifecycle. Share only the metric projection and Arrow construction between live reads and new exports.
+- [x] Compare live and sealed schemas on empty, all-null, late zero and combined train/validation fixtures. Read an old export unchanged. Manually inspect both series before and after sealing.
+- [x] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
 
 ### 03b — Event persistence and publication
 
@@ -64,7 +64,9 @@ The checks below detail the two scopes above, not a third PR.
 - **Automated:** Extend `tests/unit/artifacts/test_records.py` and `tests/integration/test_analytics.py` to compare Arrow schemas and values before/after sealing; inject failed writes, retries and duplicate events. Check imports in both directions.
 - **Manual:** Use a temporary synthetic run, read metrics before and after closing the writer, then verify its manifest. Expect the late column, null versus zero, and exactly one event per identity.
 
-**03a evidence:** Not run. Human acceptance pending.
+**03a evidence:** Reproduced three failures on `1404c36`: empty schema, null-only column types and missing late grad_norm. Offline `make check` passed (68 tests, lint, format, types, lock) and `make web` passed (4 tests, TypeScript and build). Existing Transformers and build warnings remain. Simulated Jobs backfill and failed-run sealing passed. No real training, live provider or browser session.
+
+**Manual verification:** In a temporary ExperimentWriter, log training step 1 with loss 0.2, then step 2 with loss 0.1, eval_loss 0.0 and grad_norm 0. Read with ExperimentReader before and after closing. Both tables returned training 0.2, validation 0.0 and training 0.1 in order, with grad_norm [null, 0, 0]. Schema metadata matched and verify returned no errors. Old exports retain their recorded schema; new attempt IDs are text. Human acceptance pending.
 
 **03b evidence:** Not run. Human acceptance pending.
 
