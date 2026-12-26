@@ -2,7 +2,14 @@
 
 **Depends on [Checkpoint 1.1](experiment-artifacts.plan.md).** Reuse the writer, reader, UTC date layout, event identities and versioned manifests. Resolve IDs and paths once on the coordinator. Sync committed event ranges and verified artifacts, not live SQLite files. Publish immutable remote objects before their completion manifest; retries must not duplicate records.
 
-**Status: Draft.** Design direction agreed. This is a plan, not a working remote backend. Implementation, paid tests, uploads and public release require separate approval. After verification and user acceptance, write `docs/handbook/huggingface-jobs.md`.
+**Status: implementation approved; paid validation and user acceptance pending.** No live jobs, uploads or publication during offline verification.
+
+### Implementation decisions
+
+- Personal namespace only. Local HF login controls Jobs. Training requires a separate fine-grained `GG_HF_MODEL_TOKEN` scoped to a manually created empty private model repository. Probe and evaluation receive no secrets. Require readable credit balance and expiring confirmation per attempt.
+- Use private per-attempt buckets for a read-only hashed bundle and durable event/report output. Retain for recovery; storage may incur charges. Poll from an open dashboard or CLI and backfill on return.
+- Pin the Jobs UV Python 3.12 image by digest and supply CUDA via locked Linux PyTorch wheels. Run the pinned course script separately with inline dependencies. Verify compatibility in paid probes.
+- Quick and development train only. Explicit Fundamentals scoring is distinct from local development scoring. Keep handbook gated on acceptance.
 
 [Roadmap](README.md) · [Local Quick guide](../handbook/mbpp-sft.md) · [Checkpoint 1](certificate-1-checkpoint-1.plan.md) · [Architecture](../architecture.md) · [Dashboard](dashboard-ui.plan.md)
 
@@ -86,7 +93,7 @@ Build the first remote adapter against [the Runpod comparison requirements](runp
 
 ## Configuration and cost review
 
-Proposed overlay on [the reference recipe](../../configs/experiments/mbpp-sft.yaml), not accepted by the current schema. Keep preset defaults editable. Show resolved values and CLI equivalent before confirmation.
+Overlay on [the reference recipe](../../configs/experiments/mbpp-sft.yaml). Keep preset defaults editable. Show resolved values and CLI equivalent before confirmation.
 
 ```yaml
 execution:
