@@ -26,6 +26,10 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 [Training methods plan](training-methods.plan.md) · Awaiting acceptance. Local and Hugging Face workers share method selection. SFT configuration and trainer initialization are separate; DPO remains future work.
 
+## Checkpoint 1.2.1 — Engineering quality
+
+[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. Engineering standards awaiting acceptance.
+
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
 [Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.
