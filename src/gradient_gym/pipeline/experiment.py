@@ -41,6 +41,8 @@ def submit(
     root_override: Path | None = None,
 ) -> Path:
     """Create a job once per key. The worker survives browser closure."""
+    if recipe.execution.provider != "local":
+        raise ValueError("Use gradient-gym jobs review before remote execution")
     if source and profile == "smoke":
         raise ValueError("Synthetic replays have no trained candidate to evaluate")
     root = (
