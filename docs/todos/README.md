@@ -24,7 +24,7 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 ## After Checkpoint 1.2 — Training stage refactor
 
-[Training stages plan](training-stages.plan.md) · In progress. Share method selection across local and Hugging Face workers and separate SFT configuration from trainer initialization before adding DPO.
+[Training stages plan](training-stages.plan.md) · Awaiting acceptance. Local and Hugging Face workers share method selection. SFT configuration and trainer initialization are separate; DPO remains future work.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
