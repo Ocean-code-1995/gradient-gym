@@ -21,6 +21,8 @@ def main() -> None:
     secret = os.environ.pop("GG_UPLOAD", None)
     if job["stage"] == "evaluation":
         for name, expected in job["files"].items():
+            if Path(name).name != name:
+                raise ValueError("Invalid model filename")
             with (Path("/models/sft") / name).open("rb") as src:
                 if hashlib.file_digest(src, "sha256").hexdigest() != expected:
                     raise ValueError("Candidate checksum mismatch")

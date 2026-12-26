@@ -22,7 +22,7 @@ def upload(path: Path, job: Row, secret: str) -> Row:
     """Check empty destination, immutable upload and a fresh safe reload."""
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    api = HfApi(token=secret)
+    api = HfApi(token=secret, endpoint="https://huggingface.co")
     repo = job["repo"]
     folder = file(path, "candidate")
     files = {
@@ -87,7 +87,9 @@ def main() -> None:
     )
     if job["stage"] == "training":
         profile = job["profile"]
-        prepare(path, cfg, profile)
+        report = prepare(path, cfg, profile)
+        if report["release_changed"]:
+            raise ValueError("Course dataset changed; review the pinned release")
         train(path, profile == "quick")
         result.update(upload(path, job, secret))
         result["metadata"] = {

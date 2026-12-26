@@ -57,6 +57,12 @@ def validate(req: Request) -> None:
         and not cfg.data.split.validation
     ):
         raise ValueError("Quick requires a validation split")
+    if cfg.data.split.test:
+        raise ValueError("Reserve no local test groups for the course preset")
+    if req.stage == "training" and cfg.artifacts.save.prepared_dataset:
+        raise ValueError(
+            "Set artifacts.save.prepared_dataset: false. Prepared traces stay on the worker."
+        )
     if req.stage == "training" and not cfg.artifacts.save.checkpoints:
         raise ValueError("Enable private checkpoint retention")
     if req.stage == "evaluation":
@@ -140,7 +146,13 @@ def review(api: Any, root: Path, req: Request) -> tuple[Row, bytes]:
         raise ValueError("Run hf auth login first")
     if data["credits"] is None:
         raise ValueError("Read billing permission required to verify credits")
-    list(api.list_jobs(namespace=account, labels={"gradient-gym": req.key}))
+    if any(
+        (job.labels or {}).get("gradient-gym") == req.key
+        for job in api.list_jobs(namespace=account, labels={"gradient-gym": req.key})
+    ):
+        raise ValueError(
+            "Request already exists on Hugging Face. Sync the original run."
+        )
     offer = next((o for o in data["offers"] if o["sku"] == spec.hardware), None)
     if (
         not offer

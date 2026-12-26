@@ -300,3 +300,77 @@ def test_corrupt_receipt(tmp_path, request_job):
     api.jobs[0].status.stage = "COMPLETED"
     sync(api, path)
     assert load_manifest(path).status == "failed"
+
+
+def test_cli_review_and_decline(tmp_path, monkeypatch, request_job, capsys):
+    import sys
+
+    from gradient_gym.cli import jobs
+
+    api = Fake()
+    monkeypatch.setattr(jobs, "client", lambda: api)
+    monkeypatch.setattr(jobs, "load_recipe", lambda _: request_job.recipe)
+    monkeypatch.setattr(
+        sys, "argv", ["jobs", "review", "fixture.yaml", "--output-dir", str(tmp_path)]
+    )
+    jobs.main()
+    output = capsys.readouterr().out
+    assert (
+        "a100-large" in output and "exposure" in output and "dummy-output" not in output
+    )
+    sys.argv[1] = "start"
+    monkeypatch.setattr("builtins.input", lambda _: "decline")
+    with pytest.raises(SystemExit):
+        jobs.main()
+    assert not api.writes and not api.jobs and not list(tmp_path.iterdir())
+
+
+def test_no_implicit_write_access(tmp_path, request_job, monkeypatch):
+    api = Fake()
+    monkeypatch.setenv("GG_HF_MODEL_TOKEN", "dummy-control")
+    with pytest.raises(ValueError, match="distinct"):
+        review(api, tmp_path, request_job)
+    request_job.recipe.experiment.description = "hf_" + "z" * 30
+    with pytest.raises(ValueError, match="secrets"):
+        review(api, tmp_path, request_job)
+    assert not api.writes
+
+
+def test_cancel_race_and_restart(tmp_path, request_job):
+    api = Fake()
+    request_job.stage = "probe"
+    plan, _ = review(api, tmp_path, request_job)
+    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    path = locate(key, tmp_path)
+    assert api.jobs[0].options["secrets"] is None
+    assert sync(api, path, cancel=True)["cancel_pending"]
+    api.jobs[0].status.stage = "COMPLETED"
+    api.outputs = {
+        "events": [
+            {
+                "id": 1,
+                "run_id": key,
+                "stage": "probe",
+                "version": 1,
+                "device": "A100",
+                "time": "2026-01-01T00:00:00Z",
+            }
+        ],
+        "probe": {"Verified placement": "cuda:0"},
+        "key": key,
+    }
+    assert not sync(api, path)["cancel_pending"]
+    assert load_manifest(path).status == "succeeded"
+    assert sync(api, path)["state"] == "COMPLETED"
+    assert len(api.jobs) == 1
+
+
+def test_forbid_mixed_and_cpu(request_job):
+    from gradient_gym.config.models.execution import Execution
+
+    for overrides in [
+        {"device": "cpu", "require_gpu": False},
+        {"training": {"provider": "local", "hardware": "a100-large", "timeout": "5m"}},
+    ]:
+        with pytest.raises(ValueError):
+            Execution(provider="huggingface", **overrides)

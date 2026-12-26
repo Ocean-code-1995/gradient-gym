@@ -128,6 +128,7 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
             plan["cancel_pending"] = False
         save(remote, plan)
         lines = []
+        log_error = False
         try:
             for line in api.fetch_job_logs(**args, follow=False):
                 if "GG_EVENT " in line:
@@ -136,14 +137,17 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
                     except ValueError:
                         continue
         except Exception:
-            pass
-        if terminal and state != "COMPLETED":
+            log_error = True
+        if (terminal and state != "COMPLETED") or log_error:
             from .remote_results import backfill
 
             try:
                 lines.extend(backfill(api, plan))
             except Exception:
-                pass
+                if not terminal:
+                    raise ValueError(
+                        "Live logs unavailable; reconnect to backfill"
+                    ) from None
         ingest(path, lines)
         if terminal:
             writer = ExperimentWriter.attach(path)

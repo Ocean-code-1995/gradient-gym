@@ -98,11 +98,17 @@ def main() -> None:
             for row in events(path, cursor):
                 out.print(row)
                 cursor = row["id"]
+            if load_manifest(path).status in {"failed", "cancelled"}:
+                parser.error("Job did not succeed")
             if args.operation != "watch" or load_manifest(path).status != "running":
                 break
             time.sleep(5)
     except ValueError as exc:
-        parser.error(str(exc))
+        parser.error(
+            str(exc)
+            if type(exc) is ValueError
+            else "Invalid configuration or provider response"
+        )
     except Exception as exc:
         parser.error(
             f"{type(exc).__name__}: check login, permissions and run ID. Inspect Jobs before retrying."
