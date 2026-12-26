@@ -1,0 +1,265 @@
+@import "./themes.css";
+* {
+  box-sizing: border-box;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font:
+    14px "Geist Variable",
+    sans-serif;
+}
+h1,
+h2,
+header,
+button,
+.group,
+.metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+h1 {
+  font-size: 24px;
+  margin: 32px 0;
+}
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+svg,
+b,
+a {
+  color: var(--mint);
+}
+header,
+.metrics {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 100vh;
+}
+aside {
+  background: var(--side);
+  border-right: 1px solid var(--edge);
+  padding: 22px 16px;
+  overflow: auto;
+}
+small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  margin: 30px 8px 12px;
+}
+main {
+  width: 100%;
+  max-width: 1180px;
+  padding: 18px 32px;
+  margin: auto;
+  margin-top: 0;
+}
+section {
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 16px 24px;
+  margin-bottom: 18px;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  border-radius: 7px;
+  border: 1px solid var(--edge);
+  background: var(--bg);
+  color: inherit;
+  padding: 9px 13px;
+  max-width: 100%;
+}
+button {
+  display: inline-flex;
+  cursor: pointer;
+  margin: 3px;
+  transition: background 120ms;
+  text-transform: capitalize;
+}
+button:hover,
+.selected {
+  background: var(--hover);
+  color: var(--mint);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+button.primary {
+  background: var(--mint);
+  color: var(--ink);
+  font-weight: 600;
+}
+.primary svg {
+  color: inherit;
+}
+.primary:hover {
+  filter: brightness(1.08);
+}
+.entry {
+  display: block;
+  text-align: left;
+  border: 0;
+  width: 100%;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.entry.selected,
+.entry:hover {
+  background: var(--panel);
+}
+.entry span {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+p,
+small,
+.entry span,
+label,
+main > header,
+.metrics,
+code {
+  color: var(--sub);
+}
+.grid,
+.metrics {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  margin: 24px 0;
+}
+.metrics {
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+}
+.metrics strong {
+  display: block;
+  font-size: clamp(15px, 2vw, 23px);
+  color: var(--text);
+  font-weight: 500;
+}
+pre,
+code,
+strong,
+textarea,
+td {
+  font-family: "Geist Mono Variable", monospace;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+input,
+label select,
+textarea {
+  width: 100%;
+  margin-top: 7px;
+  color: var(--text);
+}
+textarea,
+pre {
+  height: 250px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+details {
+  border-top: 1px solid var(--edge);
+  margin-top: 20px;
+  padding: 16px 0;
+}
+summary {
+  cursor: pointer;
+}
+progress {
+  width: 100%;
+  accent-color: var(--mint);
+}
+table {
+  width: 100%;
+  text-align: left;
+}
+td,
+th {
+  padding: 9px;
+  border-bottom: 1px solid var(--edge);
+}
+.val {
+  color: var(--val);
+}
+[role="alert"] {
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+.hint {
+  position: relative;
+}
+.hint button {
+  background: none;
+  border: none;
+  padding: 4px;
+  margin: 0;
+}
+.hint svg {
+  color: var(--sub);
+}
+.hint span {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 26px;
+  z-index: 4;
+  padding: 14px;
+  font: 14px "Geist Variable";
+  background: var(--hover);
+  color: var(--text);
+  width: min(260px, 60vw);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.hint button:not([data-closed]):is(:focus, :hover) + span,
+.hint span.show {
+  display: block;
+}
+:focus-visible {
+  outline: 2px solid var(--mint);
+}
+@media (max-width: 740px) {
+  .layout {
+    display: block;
+  }
+  aside {
+    max-height: 175px;
+  }
+  main,
+  section {
+    padding: 12px;
+  }
+  table {
+    font-size: 12px;
+  }
+  td,
+  th {
+    padding: 3px;
+  }
+  .group {
+    flex-wrap: wrap;
+  }
+  .hint span {
+    left: -110px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
