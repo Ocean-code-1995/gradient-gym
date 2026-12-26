@@ -1,6 +1,5 @@
 """Single-stage CUDA worker; never delegates to another job."""
 
-import json
 import os
 from pathlib import Path
 
@@ -13,6 +12,7 @@ from gradient_gym.artifacts.storage import Row, emit, events, read
 from gradient_gym.config.models.execution import Execution
 from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.execution.diagnostics import probe
+from gradient_gym.execution.launch import publish
 from gradient_gym.execution.providers.huggingface import private_model
 from gradient_gym.pipeline.preparation import prepare
 from gradient_gym.training.sft import train
@@ -61,6 +61,8 @@ def main() -> None:
     job = read(Path("job.json"))
     cfg = Recipe.model_validate(job["recipe"])
     cfg.execution = Execution(device="cuda")
+    if job["stage"] == "training" and not secret:
+        raise ValueError("Missing output credential")
     if (
         not torch.cuda.is_available()
         or torch.cuda.device_count() != 1
@@ -69,11 +71,12 @@ def main() -> None:
         raise RuntimeError("One BF16 CUDA GPU required")
     writer = ExperimentWriter(cfg.experiment.name, key=job["key"])
     path = writer.path
-    os.environ["GG_EVENT_STREAM"] = "1"
+    os.environ["GG_EVENT_STREAM"] = "/output"
     result: Row = {
         "key": writer.run_id,
         "probe": probe(cfg.execution),
         "trl": trl.__version__,
+        "cuda": torch.version.cuda,
     }
     emit(
         path,
@@ -99,7 +102,7 @@ def main() -> None:
             )
         }
     result["events"] = events(path)
-    Path("/output/result.json").write_text(json.dumps(result, allow_nan=False))
+    publish(result)
 
 
 if __name__ == "__main__":

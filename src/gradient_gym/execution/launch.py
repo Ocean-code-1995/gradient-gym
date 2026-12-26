@@ -8,15 +8,20 @@ import urllib.request
 from pathlib import Path
 
 
+def publish(result: dict[str, object]) -> None:
+    """Publish an immutable receipt before its completion digest."""
+    data = json.dumps(result, allow_nan=False).encode()
+    Path("/output/result.json").write_bytes(data)
+    Path("/output/result.sha256").write_text(hashlib.sha256(data).hexdigest())
+
+
 def main() -> None:
     """Run in a clean working directory on the remote host."""
     job = json.loads(Path("job.json").read_text())
     secret = os.environ.pop("GG_UPLOAD", None)
     if job["stage"] == "evaluation":
-        from pathlib import Path as LocalPath
-
         for name, expected in job["files"].items():
-            with (LocalPath("/models/sft") / name).open("rb") as src:
+            with (Path("/models/sft") / name).open("rb") as src:
                 if hashlib.file_digest(src, "sha256").hexdigest() != expected:
                     raise ValueError("Candidate checksum mismatch")
         url = (
@@ -53,11 +58,7 @@ def main() -> None:
                     logs.append(line.rstrip())
             if proc.wait():
                 raise RuntimeError("Course evaluator failed")
-        Path("/output/result.json").write_text(
-            json.dumps(
-                {"key": job["key"], "command": command, "logs": logs, "events": []}
-            )
-        )
+        publish({"key": job["key"], "command": command, "logs": logs, "events": []})
     else:
         subprocess.run(
             [

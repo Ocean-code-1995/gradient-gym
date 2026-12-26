@@ -6,6 +6,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from huggingface_hub.errors import EntryNotFoundError
+
 from gradient_gym.artifacts import ExperimentWriter
 from gradient_gym.artifacts.layout import component, locate
 from gradient_gym.artifacts.manifest import load_manifest
@@ -114,6 +116,9 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
         if (job.labels or {}).get("gradient-gym") != record.run_id:
             raise ValueError("Provider identity mismatch")
         state = job.status.stage
+        if getattr(job, "started_at", None):
+            end = job.finished_at.timestamp() if job.finished_at else time.time()
+            plan["elapsed_seconds"] = max(0, int(end - job.started_at.timestamp()))
         terminal = state in {"COMPLETED", "CANCELED", "DELETED", "ERROR"}
         plan.update(state=state, observed=int(time.time()), released=terminal)
         if cancel and not terminal and not plan["cancel_pending"]:
@@ -132,6 +137,13 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
                         continue
         except Exception:
             pass
+        if terminal and state != "COMPLETED":
+            from .remote_results import backfill
+
+            try:
+                lines.extend(backfill(api, plan))
+            except Exception:
+                pass
         ingest(path, lines)
         if terminal:
             writer = ExperimentWriter.attach(path)
@@ -139,7 +151,13 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
             if state == "COMPLETED":
                 try:
                     complete(api, path, plan)
-                except (KeyError, ValueError, FileNotFoundError) as exc:
+                except (
+                    KeyError,
+                    TypeError,
+                    ValueError,
+                    FileNotFoundError,
+                    EntryNotFoundError,
+                ) as exc:
                     writer.finish(
                         "failed",
                         error="Provider completed but outputs are incomplete or invalid: "

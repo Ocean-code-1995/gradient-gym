@@ -122,6 +122,7 @@ class Fake:
 
     def download_bucket_files(self, bucket, files, **kw):
         save(files[0][1], self.outputs)
+        files[1][1].write_text(hashlib.sha256(files[0][1].read_bytes()).hexdigest())
 
     def hf_hub_download(self, filename, local_dir, **kw):
         path = Path(local_dir) / filename
@@ -242,6 +243,12 @@ def test_backfill_and_evaluate(tmp_path, request_job):
             ]
         },
     }
+    api.outputs["metadata"]["training/performance.json"] = {
+        "weight_update": True,
+        "steps": 10,
+        "seconds": 60,
+        "parameters": 1700000000,
+    }
     info = sync(api, path)
     assert load_manifest(path).status == "succeeded"
     assert len(events(path)) == 17 and len(api.jobs) == 1
@@ -260,7 +267,9 @@ def test_backfill_and_evaluate(tmp_path, request_job):
         "events": [],
         "command": ["uv"],
         "logs": [
-            "[compare] /models/sft - /models/base: +0.0 problems better/worse/tied 1/2/254"
+            "[eval] RESULT /models/base: mean fraction of hidden tests passed = 0.5000",
+            "[eval] RESULT /models/sft: mean fraction of hidden tests passed = 0.5000",
+            "[compare] /models/sft - /models/base: +0.0 problems better/worse/tied 1/2/254",
         ],
     }
     assert sync(api, locate(ev, tmp_path))["comparison"].startswith("[compare]")

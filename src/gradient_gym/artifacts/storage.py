@@ -117,8 +117,10 @@ def emit(path: Path, stage: str, **values: Any) -> None:
             (json.dumps(payload, allow_nan=False),),
         )
     db.close()
-    if os.getenv("GG_EVENT_STREAM") == "1":
-        print("GG_EVENT " + json.dumps({"id": cursor.lastrowid, **payload}), flush=True)
+    if os.getenv("GG_EVENT_STREAM") == "/output":
+        encoded = json.dumps({"id": cursor.lastrowid, **payload})
+        print("GG_EVENT " + encoded, flush=True)
+        Path(f"/output/event-{cursor.lastrowid:08d}.json").write_text(encoded)
     if cursor.lastrowid and cursor.lastrowid % 25 == 0:
         from .analytics import journal
 

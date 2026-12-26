@@ -123,6 +123,16 @@ def course_report(path: Path, plan: Row, data: Row) -> None:
         )
         else ""
     )
+    scores = {
+        name: float(score)
+        for name, score in re.findall(
+            r"\[eval\] RESULT /models/(base|sft): mean fraction of hidden tests passed = ([0-9.]+)",
+            "\n".join(logs),
+        )
+    }
+    if set(scores) != {"base", "sft"} or not all(0 <= v <= 1 for v in scores.values()):
+        raise ValueError("Missing official scores")
+    plan["scores"] = scores
     counts = re.search(r"better/worse/tied (\d+)/(\d+)/(\d+)", compare)
     if not counts or sum(map(int, counts.groups())) != 257:
         raise ValueError("Incomplete course result")
@@ -155,9 +165,14 @@ def complete(api: Any, path: Path, plan: Row) -> None:
         target = Path(tmp) / "result.json"
         api.download_bucket_files(
             plan["bucket"],
-            [("output/result.json", target)],
+            [
+                ("output/result.json", target),
+                ("output/result.sha256", Path(tmp) / "sha256"),
+            ],
             raise_on_missing_files=True,
         )
+        if fingerprint(target) != (Path(tmp) / "sha256").read_text().strip():
+            raise ValueError("Receipt checksum mismatch")
         data = redact(read(target))
     if data["key"] != identity(path):
         raise ValueError("Wrong attempt")
@@ -168,7 +183,10 @@ def complete(api: Any, path: Path, plan: Row) -> None:
         return
     if not rows or not data["probe"]["Verified placement"].startswith("cuda"):
         raise ValueError("No verified CUDA")
-    save(path / "environment/worker.json", data["probe"])
+    save(
+        path / "environment/worker.json",
+        {**data["probe"], "trl": data.get("trl"), "cuda": data.get("cuda")},
+    )
     if plan["stage"] == "training":
         if plan["profile"] == "quick":
             for field, steps in [
@@ -177,6 +195,14 @@ def complete(api: Any, path: Path, plan: Row) -> None:
             ]:
                 if [r["step"] for r in rows if field in r] != list(steps):
                     raise ValueError("Incomplete Quick measurements")
+        perf = data["metadata"]["training/performance.json"]
+        if (
+            not perf["weight_update"]
+            or perf["steps"] <= 0
+            or perf["seconds"] < 0
+            or perf["parameters"] <= 0
+        ):
+            raise ValueError("Unverified training")
         plan.update(revision=data["revision"], files=data["files"])
         plan["size"] = validate_files(api, plan)
         for name in (
@@ -215,3 +241,22 @@ def download(api: Any, path: Path) -> Path:
                 raise ValueError("Checkpoint checksum mismatch")
         Path(tmp).rename(dest)
     return dest
+
+
+def backfill(api: Any, plan: Row) -> list[Row]:
+    """Retrieve flushed observations after log expiry or an interrupted worker."""
+    if not api.bucket_info(plan["bucket"]).private:
+        raise ValueError("Expected private bucket")
+    with tempfile.TemporaryDirectory() as tmp:
+        items = [
+            (item.path, Path(tmp) / Path(item.path).name)
+            for item in api.list_bucket_tree(
+                plan["bucket"], prefix="output/", recursive=True
+            )
+            if re.fullmatch(r"output/event-\d{8}\.json", item.path)
+        ]
+        if items:
+            api.download_bucket_files(
+                plan["bucket"], items, raise_on_missing_files=True
+            )
+        return [read(local) for _, local in sorted(items)]
