@@ -22,6 +22,10 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 [Remote execution plan](huggingface-jobs.plan.md) · Implemented and tested offline; paid CUDA and course acceptance pending. Select GPUs and monitor remote losses from the local dashboard or CLI. The plan owns deployment, cost approval, recovery and official paired evaluation. This is separate from the local checkpoint.
 
+## After Checkpoint 1.2 — Training stage refactor
+
+[Training stages plan](training-stages.plan.md) · In progress. Share method selection across local and Hugging Face workers and separate SFT configuration from trainer initialization before adding DPO.
+
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
 [Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.
