@@ -1,6 +1,6 @@
 # Plan 03 (PRs 03a and 03b) — Artifact storage and sparse metrics
 
-**03a awaiting acceptance · 03b pending** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**03a merged · 03b awaiting acceptance** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 01. Land after 02 and preserve its metadata.
 
@@ -48,9 +48,9 @@ Branch: `fix/sparse-metrics`
 
 Branch: `refactor/artifact-storage`
 
-- [ ] Move journal, notifications and lifecycle helpers behind the existing reader/writer API. Preserve the 03a projection and existing SQLite and manifest formats.
-- [ ] Inject failures around journal refresh, retries and publication; verify 24/25/26 events, deduplication, retention, remote backfill and manifest-last visibility. Inspect a recovered synthetic run.
-- [ ] Record offline checks, manual results and limitations separately for this PR. Re-run the first PR’s fixtures before closing the plan.
+- [x] Move journal, notifications and lifecycle helpers behind the existing reader/writer API. Preserve the 03a projection and existing SQLite and manifest formats.
+- [x] Inject failures around journal refresh, retries and publication; verify 24/25/26 events, deduplication, retention, remote backfill and manifest-last visibility. Inspect a recovered synthetic run.
+- [x] Record offline checks, manual results and limitations separately for this PR. Re-run the first PR’s fixtures before closing the plan.
 
 ## Combined acceptance reference
 
@@ -68,6 +68,8 @@ The checks below detail the two scopes above, not a third PR.
 
 **Manual verification:** In a temporary ExperimentWriter, log training step 1 with loss 0.2, then step 2 with loss 0.1, eval_loss 0.0 and grad_norm 0. Read with ExperimentReader before and after closing. Both tables returned training 0.2, validation 0.0 and training 0.1 in order, with grad_norm [null, 0, 0]. Schema metadata matched and verify returned no errors. Old exports retain their recorded schema; new attempt IDs are text. Human acceptance pending.
 
-**03b evidence:** Not run. Human acceptance pending.
+**03b evidence:** Started from `5ab09f9`. Reproduced a late append after an interrupted export before the fix. Offline `make check` passed (73 tests including 03a, lint, formatting, mypy and lock check). `make web` passed (4 tests, type checking and production build). Existing Transformers deprecation and frontend build warnings remain. Tests cover refresh at 24/25/26, failed atomic replacement, redaction, duplicate and conflicting events, worker files and stdout, remote backfill, local retention, pinned remote references and visibility during manifest failure.
+
+**Recovery walkthrough:** In temporary storage, write 26 synthetic measurements, interrupt export after the terminal commit and simulate an exited worker. The reader saw running status and 26 events. Two recovery calls returned succeeded; the sealed journal contained the 26 measurements and one terminal event with the original values. Metric tables matched including metadata and verification returned no errors. No live GPU, provider mount or browser session. Human acceptance pending.
 
 **After acceptance:** Document live and sealed reads in `docs/handbook/experiment-artifacts.md`.

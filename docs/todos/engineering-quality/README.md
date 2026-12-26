@@ -1,6 +1,6 @@
 # Checkpoint 1.2.1 — Engineering quality
 
-**Phase 5 · 01 and 02 merged · 03a awaiting acceptance.** PR numbers here are proposed work items, not GitHub issue or PR numbers.
+**Phase 5 · 01–03a merged · 03b awaiting acceptance.** PR numbers here are proposed work items, not GitHub issue or PR numbers.
 
 [Roadmap](../README.md) · [Architecture](../../architecture.md) · [Training methods](../training-methods.plan.md) · [Next: Runpod](../runpod.plan.md)
 
@@ -16,7 +16,7 @@ The goal is to make experiments easier to trust and the code easier to extend wi
 
 ## Phase 4 — Readiness decision
 
-**Approved for sequential offline implementation.** 03a covers sparse metric fidelity only. Keep nine design plans and deliver them in **14 PRs**. The split criterion is independent verification and rollback, not file length. The first change in each pair fixes a specific behavior; the second preserves that fix while moving responsibilities. Do not combine pairs across ownership boundaries.
+**Approved for sequential offline implementation.** 03b covers event persistence and publication. Keep nine design plans and deliver them in **14 PRs**. The split criterion is independent verification and rollback, not file length. The first change in each pair fixes a specific behavior; the second preserves that fix while moving responsibilities. Do not combine pairs across ownership boundaries.
 
 **Branch policy:** Branch from freshly fetched main for each PR. PR 01 starts at `a407c78` with the outstanding plans committed separately. Reassess affected paths if the base moves.
 
