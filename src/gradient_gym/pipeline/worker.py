@@ -19,9 +19,9 @@ def main() -> None:
     source = run_path(sys.argv[2])
     try:
         if sys.argv[3] == "training":
-            from gradient_gym.training.sft import train
+            from gradient_gym.pipeline.training import run_training
 
-            train(path, read(path / "request.json")["profile"] == "quick")
+            run_training(path, read(path / "request.json")["profile"] == "quick")
         else:
             from gradient_gym.evaluation.harness import evaluate
 

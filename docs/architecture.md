@@ -97,7 +97,11 @@ See the [first checkpoint plan](todos/certificate-1-checkpoint-1.plan.md) for th
 
 ## Training and extension points
 
-Resolve short names through explicit registries. Start with a trainer, an evaluator and a selector interface as described in [section 7](todos/overall-plan.md#7-abstract-classes-and-interchangeable-modules). Keep task-specific evaluators and private loaders in separate packages.
+Name the abstract interface `TrainingMethod` and spell out concrete algorithms, such as `SupervisedFineTuning`. Keep established abbreviations for modules (`sft.py`), YAML values (`sft`) and private helpers (`_configure_sft`, `_initialize_sft_trainer`). A **stage** is a step in the pipeline; a **method** is the algorithm it runs. Reserve `SFTTrainer` for TRL.
+
+Both workers call [run_training](../src/gradient_gym/pipeline/training.py) with a prepared run directory. The [registry](../src/gradient_gym/training/registry.py) validates `training.method` and uses `resolve_training_method()` to lazily select the implementation. Only `sft` is registered. [SupervisedFineTuning](../src/gradient_gym/training/sft.py) configures TRL separately from trainer initialization and returns the saved model and performance paths. The coordinator owns retention and upload. See the [training methods plan](todos/training-methods.plan.md) for verification.
+
+Resolve short names through explicit registries. Use a training method, an evaluator and a selector interface as described in [section 7](todos/overall-plan.md#7-abstract-classes-and-interchangeable-modules). Keep task-specific evaluators and private loaders in separate packages.
 
 For SFT → DPO, initialize the trainable policy from the SFT result. Keep the SFT reference frozen for standard DPO, including adapter state. Store base and adapter revisions together. Record selected module names and actual trainable parameter counts so Spectrum can be compared with a matched random control.
 

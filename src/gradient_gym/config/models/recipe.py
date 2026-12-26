@@ -5,10 +5,11 @@ from pathlib import Path
 from typing import Literal, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from gradient_gym.config.models.execution import Execution
 from gradient_gym.losses.registry import validate_loss
+from gradient_gym.training.registry import validate_training_method
 
 Profile = Literal["smoke", "quick", "development"]
 
@@ -106,6 +107,13 @@ class Training(Contract):
     scheduler: Scheduler = Scheduler(warmup_ratio=0.05)
     batch: Batch = Batch(per_device=1, gradient_accumulation_steps=16)
     eval_steps: int | None = Field(None, gt=0)
+
+    @field_validator("method")
+    @classmethod
+    def registered_method(cls, method: str) -> str:
+        """Reject unknown methods before checking their loss compatibility."""
+        validate_training_method(method)
+        return method
 
     @model_validator(mode="after")
     def objective(self) -> Self:

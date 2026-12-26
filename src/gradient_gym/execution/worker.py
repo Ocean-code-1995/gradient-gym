@@ -6,7 +6,6 @@ from pathlib import Path
 from huggingface_hub import HfApi
 
 from gradient_gym.artifacts import ExperimentWriter
-from gradient_gym.artifacts.layout import file
 from gradient_gym.artifacts.manifest import fingerprint
 from gradient_gym.artifacts.storage import Row, emit, events, read
 from gradient_gym.config.models.execution import Execution
@@ -15,16 +14,15 @@ from gradient_gym.execution.diagnostics import probe
 from gradient_gym.execution.launch import publish
 from gradient_gym.execution.providers.huggingface import private_model
 from gradient_gym.pipeline.preparation import prepare
-from gradient_gym.training.sft import train
+from gradient_gym.pipeline.training import run_training
 
 
-def upload(path: Path, job: Row, secret: str) -> Row:
+def upload(folder: Path, job: Row, secret: str) -> Row:
     """Check empty destination, immutable upload and a fresh safe reload."""
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     api = HfApi(token=secret, endpoint="https://huggingface.co")
     repo = job["repo"]
-    folder = file(path, "candidate")
     files = {
         f.name: fingerprint(f)
         for f in folder.iterdir()
@@ -92,12 +90,12 @@ def main() -> None:
         report = prepare(path, cfg, profile)
         if report["release_changed"]:
             raise ValueError("Course dataset changed; review the pinned release")
-        train(path, profile == "quick", worker_cuda=True)
-        result.update(upload(path, job, secret))
+        trained = run_training(path, profile == "quick", worker_cuda=True)
+        result.update(upload(trained.model_dir, job, secret))
         result["metadata"] = {
             name: read(path / name)
             for name in (
-                "training/performance.json",
+                trained.performance_path.relative_to(path).as_posix(),
                 "training/parameters.json",
                 "data/split.json",
                 "data/quality.json",

@@ -4,6 +4,7 @@ import argparse
 import time
 from pathlib import Path
 
+from pydantic import ValidationError
 from rich.console import Console
 
 from gradient_gym.artifacts.layout import ROOT, locate
@@ -103,6 +104,11 @@ def main() -> None:
             if args.operation != "watch" or load_manifest(path).status != "running":
                 break
             time.sleep(5)
+    except ValidationError as exc:
+        for error in exc.errors(include_input=False):
+            if error["loc"] == ("training", "method"):
+                parser.error(error["msg"])
+        parser.error("Invalid configuration or provider response")
     except ValueError as exc:
         parser.error(
             str(exc)
