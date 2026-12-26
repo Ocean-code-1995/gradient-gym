@@ -3,6 +3,7 @@
 import shutil
 from datetime import datetime
 
+import pyarrow as pa
 import pytest
 
 from gradient_gym.artifacts import ExperimentReader, ExperimentWriter, write_experiment
@@ -127,3 +128,27 @@ def test_output_is_directory(tmp_path):
     f.touch()
     with pytest.raises(ValueError, match="writable"):
         check_destination(f)
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_metric_schema_survives_empty_and_null_histories(tmp_path, empty):
+    reader = ExperimentReader(tmp_path)
+    with ExperimentWriter("sparse", root_dir=tmp_path) as writer:
+        if not empty:
+            writer.log_metrics("training", 1, loss=None, grad_norm=None)
+        live = reader.read_metrics(writer.run_id)
+    sealed = reader.read_metrics(writer.run_id)
+    assert live.equals(sealed, check_metadata=True)
+    assert live.schema.metadata == {b"schema_version": b"1.0"}
+    assert live.schema.field("step").type == pa.int64()
+    for name in (
+        "loss",
+        "grad_norm",
+        "gradient_norm",
+        "epoch",
+        "learning_rate",
+        "train_samples_per_second",
+    ):
+        assert live.schema.field(name).type == pa.float64()
+        assert live[name].to_pylist() == ([] if empty else [None])
+    assert reader.verify(writer.run_id) == []

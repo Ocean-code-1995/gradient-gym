@@ -181,3 +181,59 @@ def test_local_protocol_and_report(tmp_path, monkeypatch):
     data["tasks"].append({"task_id": 12, "test_list": []})
     with pytest.raises(ValueError, match="Task 12"):
         protocol(cfg, data, "quick")
+
+
+def test_sparse_metrics_match_live_and_portable_reads(tmp_path):
+    import pyarrow.parquet as pq
+
+    reader = ExperimentReader(tmp_path)
+    with ExperimentWriter("metrics", root_dir=tmp_path) as w:
+        w.log_metrics("training", 1, loss=0.2)
+        initial = reader.read_metrics(w.run_id)
+        w.log_metrics("training", 2, loss=0.1, grad_norm=0, learning_rate=0.0)
+        w.log_metrics("training", 2, eval_loss=0.0)
+        for _ in range(2):
+            w.log_metrics(
+                "training",
+                4,
+                loss=0.0,
+                eval_loss=0.3,
+                gradient_norm=1.5,
+                attempt=w.run_id,
+                event_id=4,
+            )
+        live = reader.read_metrics(w.run_id)
+    path = w.path / "training/metrics.parquet"
+    assert initial.schema.equals(live.schema, check_metadata=True)
+    assert live["grad_norm"].to_pylist() == [None, 0.0, None, None, None]
+    assert live["learning_rate"].to_pylist() == [None, 0.0, None, None, None]
+    assert live["gradient_norm"].to_pylist()[-1] == 1.5
+    assert live["attempt"].to_pylist()[-2:] == [w.run_id, w.run_id]
+    assert live["id"].to_pylist() == [1, 2, 3, 4, 4]
+    assert live["step"].to_pylist() == [1, 2, 2, 4, 4]
+    assert live["stage"].to_pylist() == [
+        "training",
+        "training",
+        "validation",
+        "validation",
+        "training",
+    ]
+    assert live["loss"].to_pylist() == [0.2, 0.1, 0.0, 0.3, 0.0]
+    assert live.equals(pq.read_table(path), check_metadata=True)
+    assert live.equals(reader.read_metrics(w.run_id), check_metadata=True)
+    assert reader.verify(w.run_id) == []
+
+
+def test_read_historical_metrics_without_normalizing(tmp_path):
+    from gradient_gym.artifacts.analytics import parquet
+
+    with ExperimentWriter("legacy", root_dir=tmp_path) as w:
+        path = w.path / "training/metrics.parquet"
+        parquet(path, [{"step": 1, "gradient_norm": 2.0}])
+    before = path.read_bytes()
+    reader = ExperimentReader(tmp_path)
+    assert reader.read_metrics(w.run_id).to_pylist() == [
+        {"step": 1, "gradient_norm": 2.0}
+    ]
+    assert path.read_bytes() == before
+    assert reader.verify(w.run_id) == []
