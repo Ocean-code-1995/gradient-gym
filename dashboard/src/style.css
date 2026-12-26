@@ -290,3 +290,25 @@ h2,
 header {
   overflow-wrap: anywhere;
 }
+
+.compute fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.compute select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.compute .grid > * {
+  min-width: 0;
+}
+.compute .quote {
+  margin-top: 20px;
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+}
+.compute summary {
+  overflow-wrap: anywhere;
+}

@@ -87,7 +87,27 @@ const report = z.object({
   tasks: z.array(z.object({ task_id: num, base: num, sft: num, gain: num })),
   protocol: z.object({ attempts: num }),
 });
+const remote = z.object({
+  account: str,
+  job_id: str.nullable(),
+  state: str,
+  cancel_pending: z.boolean(),
+  released: z.boolean(),
+  observed: num.optional(),
+  repo: str.nullable(),
+  revision: str.optional(),
+  stage: z.enum(["training", "evaluation", "probe"]),
+  sku: str,
+  gpu: str,
+  minutes: num,
+  hourly: num,
+  exposure: num,
+  comparison: str.optional(),
+  size: num.optional(),
+  bucket: str,
+});
 const run = job.extend({
+  remote: remote.optional(),
   recipe,
   events: z.array(event),
   resolved: recipe.optional(),

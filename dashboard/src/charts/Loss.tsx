@@ -84,7 +84,7 @@ export function Loss({
   return (
     <div
       ref={ref}
-      style={{ height: 270 }}
+      style={{ height: 270, overflow: "hidden", width: "100%" }}
       role="img"
       aria-label="Training loss and measured validation points by step. Values in event history."
     />
