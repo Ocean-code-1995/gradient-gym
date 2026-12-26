@@ -6,7 +6,7 @@ Gradient Gym is a Python-first post-training library in early development. Check
 
 Keep plans in docs/todos/. Present new features and substantial changes for explicit approval before implementation. Verify the outcome and ask for user acceptance before converting the plan into [handbook documentation](docs/handbook/README.md). Do not infer acceptance from passing tests. Read-only reviews and mechanical fixes do not need new plans.
 
-Use focused offline checks with synthetic data. Inspect Makefile for actual coverage: make check runs lint, types, offline tests and lock verification; make web builds the UI. Neither runs real training. Do not initiate remote jobs, paid runs, publication or Git writes without corresponding authorization. Keep credentials, private data and generated checkpoints out of Git. Preserve unrelated edits.
+Use focused offline checks with synthetic data. Inspect Makefile for actual coverage: `make check` covers Python lint, formatting, types, tests and offline lock verification. The configured pre-commit hook runs that target only. `make web` separately installs locked dashboard dependencies, runs tests, type-checks and builds. PR CI runs both targets. Neither runs real training. Do not initiate remote jobs, paid runs, publication or Git writes without corresponding authorization. Keep credentials, private data and generated checkpoints out of Git. Preserve unrelated edits.
 
 ## Repository skills
 

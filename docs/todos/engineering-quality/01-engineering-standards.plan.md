@@ -1,6 +1,6 @@
 # PR 01 — Engineering standards
 
-**In progress** · [Checkpoint 1.2.1](README.md) · `chore/engineering-standards`
+**Awaiting acceptance** · [Checkpoint 1.2.1](README.md) · `chore/engineering-standards`
 
 **Depends on:** Phase 5 approved by the maintainer, starting with PR 01. No code prerequisites.
 
@@ -36,14 +36,16 @@ Keep standards together: this is documentation only. Use one worked Python and R
 
 ## Implementation and acceptance
 
-1. [ ] Compare existing guidance with [checkpoint conventions](../certificate-1-checkpoint-1.architecture.md#engineering-conventions); remove contradictions and cross-link shared rules.
-2. [ ] Use ~300 module lines, ~50 function lines and ~150 React component lines as review prompts. Require a reason to split or retain, not line-count failures.
-3. [ ] Specify descriptive algorithm names, typed boundaries, narrow SDK adapters and one owner for business policy. Require a concrete second use or testing need before adding abstractions.
-4. [ ] List rules PR 08 can enforce mechanically versus judgments reviewers must make.
-5. [ ] Correct dashboard and check descriptions. Pair the import examples with tests/unit/training/test_registry.py so lightweight discovery remains explicit.
-6. [ ] **Automated:** Check skill links, file paths, front matter and `git diff --check`; confirm the diff contains no runtime changes.
-7. [ ] **Manual:** Apply the rubric to [SFT](../../../src/gradient_gym/training/sft.py) and [Compute](../../../dashboard/src/features/Compute.tsx). Explain why SFT can stay cohesive while quote management can move.
+1. [x] Compare existing guidance with [checkpoint conventions](../certificate-1-checkpoint-1.architecture.md#engineering-conventions); remove contradictions and cross-link shared rules.
+2. [x] Use ~300 module lines, ~50 function lines and ~150 React component lines as review prompts. Require a reason to split or retain, not line-count failures.
+3. [x] Specify descriptive algorithm names, typed boundaries, narrow SDK adapters and one owner for business policy. Require a concrete second use or testing need before adding abstractions.
+4. [x] List rules PR 08 can enforce mechanically versus judgments reviewers must make.
+5. [x] Correct dashboard and check descriptions. Pair the import examples with tests/unit/training/test_registry.py so lightweight discovery remains explicit.
+6. [x] **Automated:** Check skill links, file paths, front matter and `git diff --check`; confirm the diff contains no runtime changes.
+7. [x] **Manual:** Apply the rubric to [SFT](../../../src/gradient_gym/training/sft.py) and [Compute](../../../dashboard/src/features/Compute.tsx). Explain why SFT can stay cohesive while quote management can move.
 
-**Implementation evidence:** Not run. Record commands, results and limitations here during implementation. Human acceptance pending.
+**Implementation evidence:** Offline `make check` passed (Ruff, formatting, mypy, 57 tests, lock verification; three Transformers deprecation warnings). Parsed 12 skill headers and checked 113 local links across AGENTS.md, skills and these plans. `git diff --check` passed. Documentation only; no browser, training or paid run.
+
+**Review walkthrough:** Compare the Python example with the SFT helpers above: the configuration can be tested independently while construction belongs to the same algorithm. In Compute, trace review → expiry → approval. Its timer and stale-response checks can be tested independently of machine selection. These are review examples, not runtime changes. Human acceptance pending.
 
 **After acceptance:** Keep contributor guidance in the skills; link its index from `docs/handbook/engineering-quality.md` only if useful.
