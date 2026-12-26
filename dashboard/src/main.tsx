@@ -100,13 +100,17 @@ function App() {
         const key = crypto.randomUUID().replaceAll("-", "");
         const info = await api(
           "preview",
-          z.object({ path: z.string(), free: z.number() }),
+          z.object({ path: z.string(), free: z.number(), warning: z.string() }),
           { recipe: resolved, profile: mode, key, action, source },
           token,
         );
         setReview({
           preview:
-            info.path + " · " + (info.free / 2 ** 30).toFixed(1) + " GiB free",
+            info.path +
+            " · " +
+            (info.free / 2 ** 30).toFixed(1) +
+            " GiB free " +
+            info.warning,
           cfg: resolved,
           action,
           mode,
@@ -260,6 +264,30 @@ function App() {
                 </span>
                 {run.source && (
                   <button onClick={() => open(run.source!)}>Source run</button>
+                )}
+                {current.active && !run.legacy && (
+                  <button
+                    disabled={busy}
+                    onClick={async () => {
+                      wait(true);
+                      try {
+                        await api(
+                          "runs/" + run.id + "/recover",
+                          z.object({ status: z.string() }),
+                          {},
+                          token,
+                        );
+                        warn("");
+                        await current.refetch();
+                      } catch (e) {
+                        warn(String(e));
+                      } finally {
+                        wait(false);
+                      }
+                    }}
+                  >
+                    Recover stopped worker
+                  </button>
                 )}
                 <Verify key={id} id={id} legacy={run.legacy} />
               </header>

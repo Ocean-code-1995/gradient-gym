@@ -4,6 +4,8 @@ import fcntl
 import json
 import os
 import re
+import shutil
+import subprocess
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -136,3 +138,38 @@ def evaluation_dir(
         json.dumps({"id": key, "created_at": (now or datetime.now(UTC)).isoformat()})
     )
     return child
+
+
+def check_destination(root: Path) -> tuple[int, str]:
+    """Check the nearest existing directory and warn about unignored outputs."""
+    dest = root
+    while not dest.exists():
+        dest = dest.parent
+    if not dest.is_dir() or not os.access(dest, os.W_OK | os.X_OK):
+        raise ValueError("Output directory is not writable")
+    free = shutil.disk_usage(dest).free
+    if not free:
+        raise ValueError("Output filesystem is full")
+    warning = ""
+    if any((p / ".git").exists() for p in [dest, *dest.parents]):
+        try:
+            ignored = (
+                subprocess.run(
+                    [
+                        "git",
+                        "check-ignore",
+                        "-q",
+                        "--",
+                        str(root / "example/runs/manifest.json"),
+                    ],
+                    cwd=dest,
+                    timeout=3,
+                    check=False,
+                ).returncode
+                == 0
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            ignored = False
+        if not ignored:
+            warning = "Output may be tracked by Git. Choose an ignored directory."
+    return free, warning

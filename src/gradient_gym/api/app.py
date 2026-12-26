@@ -3,7 +3,6 @@
 import asyncio
 import json
 import secrets
-import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -13,7 +12,15 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from gradient_gym.artifacts.layout import ROOT, component, file, locate, slug, stamp
+from gradient_gym.artifacts.layout import (
+    ROOT,
+    check_destination,
+    component,
+    file,
+    locate,
+    slug,
+    stamp,
+)
 from gradient_gym.artifacts.reader import ExperimentReader
 from gradient_gym.artifacts.storage import Row, events, read
 from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
@@ -120,9 +127,8 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
             exp = job.recipe.experiment
             relative = f"{slug(exp.name)}/runs/{stamp(datetime.now(UTC), exp.run_name or job.action, job.key)}"
             component(dest, relative)
-            while not dest.exists():
-                dest = dest.parent
-            return {"path": relative, "free": shutil.disk_usage(dest).free}
+            free, warning = check_destination(dest)
+            return {"path": relative, "free": free, "warning": warning}
         except (OSError, ValueError) as exc:
             raise HTTPException(400, str(exc)) from exc
 
@@ -180,6 +186,18 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
     def detail(key: str, root: str = "default") -> Row:
         return details(resolve(key, root))
 
+    @app.post("/api/runs/{key}/recover")
+    def recover_run(key: str, root: str = "default") -> Row:
+        from gradient_gym.artifacts.writer import recover
+
+        try:
+            return {"status": recover(resolve(key, root))}
+        except (ValueError, OSError) as exc:
+            raise HTTPException(
+                400,
+                "Cannot recover: worker is active or local process information is missing",
+            ) from exc
+
     @app.post("/api/runs/{key}/cancel")
     def stop(key: str, root: str = "default") -> None:
         cancel(resolve(key, root))
@@ -191,7 +209,8 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
     @app.get("/api/runs/{key}/report")
     def report(key: str, root: str = "default") -> FileResponse:
         return FileResponse(
-            evaluation_path(resolve(key, root)) / "report.md", filename="comparison.md"
+            component(evaluation_path(resolve(key, root)), "report.md"),
+            filename="comparison.md",
         )
 
     @app.get("/api/runs/{key}/stream")

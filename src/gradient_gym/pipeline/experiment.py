@@ -10,6 +10,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from gradient_gym.artifacts.layout import (
+    check_destination,
     evaluation_dir,
     file,
     identity,
@@ -46,6 +47,9 @@ def submit(
         root_override
         or Path(recipe.artifacts.output_dir or ROOT).expanduser().resolve()
     )
+    _, warning = check_destination(root)
+    if warning:
+        print(warning, file=sys.stderr)
     recipe = recipe.model_copy(deep=True)
     recipe.artifacts.output_dir = None
     args = {
@@ -104,6 +108,7 @@ def stage(path: Path, source: Path, folder: Path, name: str) -> None:
     """Use a fresh process per stage to release accelerator allocations."""
     check_cancel(path)
     emit(path, name, status="running")
+    started = time.monotonic()
     result = subprocess.run(
         [
             sys.executable,
@@ -124,6 +129,7 @@ def stage(path: Path, source: Path, folder: Path, name: str) -> None:
             else "Worker exited; check memory and worker.log"
         )
         raise RuntimeError(f"{name}: {detail}")
+    emit(path, name, stage_seconds=time.monotonic() - started)
 
 
 def protocol(source: Path, profile: str) -> Row:

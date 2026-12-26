@@ -118,3 +118,12 @@ def test_retention_and_schema(tmp_path):
     save(manifest, {**read(manifest), "schema_version": "99"})
     with pytest.raises(ValueError, match="Unsupported"):
         ExperimentReader(tmp_path).get_run(w.run_id)
+
+
+def test_output_is_directory(tmp_path):
+    from gradient_gym.artifacts.layout import check_destination
+
+    f = tmp_path / "file"
+    f.touch()
+    with pytest.raises(ValueError, match="writable"):
+        check_destination(f)
