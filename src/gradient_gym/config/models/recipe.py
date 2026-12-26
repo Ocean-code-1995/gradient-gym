@@ -23,6 +23,10 @@ class Experiment(Contract):
     """Stable experiment identity."""
 
     name: str
+    run_name: str | None = None
+    description: str = ""
+    hypothesis: str = ""
+    tags: list[str] = Field(default_factory=list)
     seed: int = Field(42, ge=0, lt=2**32)
 
 
@@ -111,9 +115,25 @@ class Training(Contract):
         return self
 
 
+class Retention(Contract):
+    """Retention for generated files, never external sources."""
+
+    checkpoints: bool = True
+    prepared_dataset: bool = True
+    raw_predictions: Literal[False] = False
+
+
+class Artifacts(Contract):
+    """Storage overrides for trusted CLI callers."""
+
+    output_dir: str | None = None
+    save: Retention = Field(default_factory=Retention)
+
+
 class Recipe(Contract):
     """Shared API and CLI configuration."""
 
+    artifacts: Artifacts = Field(default_factory=Artifacts)
     experiment: Experiment
     data: Data
     training: Training
