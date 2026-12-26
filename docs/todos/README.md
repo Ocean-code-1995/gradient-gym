@@ -28,7 +28,7 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 ## Checkpoint 1.2.1 — Engineering quality
 
-[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. Engineering standards merged; evaluation integrity awaiting acceptance.
+[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. Evaluation integrity merged; sparse metric fidelity awaiting acceptance.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 

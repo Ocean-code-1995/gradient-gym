@@ -6,9 +6,9 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from .analytics import metrics
 from .layout import ROOT, component, discover, evaluation_dir, identity, locate
 from .manifest import fingerprint, load_manifest
+from .metrics import metric_table
 from .storage import Row, events, read
 
 
@@ -107,12 +107,12 @@ class ExperimentReader:
         return errors
 
     def read_metrics(self, run_id: str) -> pa.Table:
-        """Return sparse metrics as an Arrow table."""
+        """Project live metrics or return a sealed table in its recorded schema."""
         path = locate(run_id, self.root)
         f = component(path, "training/metrics.parquet")
         if f.exists():
             return pq.read_table(f)
-        return pa.Table.from_pylist(metrics(events(path)))
+        return metric_table(events(path))
 
     def read_task_scores(self, run_id: str, evaluation_id: str) -> pa.Table:
         """Read the recorded per-task outcomes."""

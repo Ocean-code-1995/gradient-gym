@@ -10,17 +10,22 @@ import pyarrow.parquet as pq
 
 from .layout import file
 from .manifest import Manifest, inventory, load_manifest
+from .metrics import metric_table
 from .storage import Row, atomic_text, digest, events, read, save
 
 
 def parquet(path: Path, rows: list[Row]) -> None:
     """Verify row count before replacing a complete table."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix("." + uuid.uuid4().hex)
     fields = sorted({k for row in rows for k in row})
     table = pa.Table.from_pylist([{k: row.get(k) for k in fields} for row in rows])
-    pq.write_table(table.replace_schema_metadata({"schema_version": "1.0"}), temp)
-    if pq.read_metadata(temp).num_rows != len(rows):
+    _write_table(path, table.replace_schema_metadata({"schema_version": "1.0"}))
+
+
+def _write_table(path: Path, table: pa.Table) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix("." + uuid.uuid4().hex)
+    pq.write_table(table, temp)
+    if pq.read_metadata(temp).num_rows != table.num_rows:
         raise ValueError("Incomplete analytical export")
     temp.replace(path)
 
@@ -33,38 +38,6 @@ def journal(path: Path) -> list[Row]:
         "".join(json.dumps(row, allow_nan=False) + "\n" for row in rows),
     )
     return rows
-
-
-def metrics(rows: list[Row]) -> list[Row]:
-    """Keep sparse measurements including same-step validation."""
-    result = []
-    for row in rows:
-        if "step" not in row:
-            continue
-        point = {
-            k: v
-            for k, v in row.items()
-            if k
-            in {
-                "run_id",
-                "id",
-                "step",
-                "time",
-                "loss",
-                "stage",
-                "learning_rate",
-                "gradient_norm",
-                "grad_norm",
-                "epoch",
-                "train_samples_per_second",
-                "attempt",
-            }
-        }
-        if "eval_loss" in row:
-            result.append(dict(point, loss=row["eval_loss"], stage="validation"))
-        if "loss" in row or "eval_loss" not in row:
-            result.append(point)
-    return result
 
 
 def seal_evaluation(
@@ -121,9 +94,9 @@ def export(path: Path, record: Manifest, rows: list[Row]) -> None:
         atomic_text(
             path / "logs/errors.jsonl", "".join(json.dumps(r) + "\n" for r in errors)
         )
-    points = metrics(rows)
-    if points:
-        parquet(path / "training/metrics.parquet", points)
+    points = metric_table(rows)
+    if points.num_rows:
+        _write_table(path / "training/metrics.parquet", points)
     hardware = path / "environment/hardware.json"
     measured = [r for r in rows if "device" in r]
     if measured:
