@@ -181,6 +181,7 @@ def train(path: Path, quick: bool) -> None:
         or not torch.isfinite(probe).all()
     ):
         raise ValueError("No finite weight update verified")
+    train_seconds = time.monotonic() - start
     check_cancel(path)
     model.config.use_cache = True
     temp = path / "candidate.partial"
@@ -193,7 +194,11 @@ def train(path: Path, quick: bool) -> None:
         file(path, "training.json"),
         {
             "candidate_digest": identity,
-            "seconds": time.monotonic() - start,
+            "seconds": train_seconds,
+            "save_seconds": time.monotonic() - start - train_seconds,
+            "throughput_samples_per_second": output.metrics.get(
+                "train_samples_per_second"
+            ),
             "steps": output.global_step,
             "loss": output.training_loss,
             "weight_update": True,

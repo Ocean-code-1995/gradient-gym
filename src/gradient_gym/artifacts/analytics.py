@@ -135,6 +135,8 @@ def export(path: Path, record: Manifest, rows: list[Row]) -> None:
     for row in rows:
         stage = times.setdefault(row["stage"], {"first_event": row["time"]})
         stage["last_event"] = row["time"]
+        if "stage_seconds" in row:
+            stage["elapsed_seconds"] = row["stage_seconds"]
     record.metadata["stages"] = times
     save(path / "summary.json", record.model_dump(mode="json", exclude={"artifacts"}))
     atomic_text(
