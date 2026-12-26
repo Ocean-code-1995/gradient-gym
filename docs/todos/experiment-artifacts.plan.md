@@ -1,6 +1,6 @@
 # Checkpoint 1.1 · Experiment persistence, lineage and analytics
 
-**In progress — implementation approved, acceptance pending.** [Roadmap](README.md) · [Architecture](../architecture.md) · [Local workflow](../handbook/mbpp-sft.md) · [Next: 1.2 Hugging Face Jobs](huggingface-jobs.plan.md)
+**Implemented locally — offline checks passed, acceptance pending.** [Roadmap](README.md) · [Architecture](../architecture.md) · [Local workflow](../handbook/mbpp-sft.md) · [Next: 1.2 Hugging Face Jobs](huggingface-jobs.plan.md)
 
 ## What changes
 
@@ -266,12 +266,22 @@ Run detail links back to source, configuration, split, checkpoints, evaluations 
 
 ## Implementation and acceptance checklist
 
-- [ ] **1 · Contracts and layout.** Freeze schema v1, time semantics, path precedence and retention defaults. Test UTC midnight, offset normalization, same-second collisions, traversal, unsafe roots and date range boundaries with a controlled clock.
-- [ ] **2 · Writer.** Implement local store, context manager and one-shot import. Route preparation, trainer callbacks, evaluation and reports through the writer. Test redaction, cancellation, disk failure, interrupted exports, atomic finalization and retries.
+- [x] **1 · Contracts and layout.** Freeze schema v1, time semantics, path precedence and retention defaults. Test UTC midnight, offset normalization, same-second collisions, traversal, unsafe roots and date range boundaries with a controlled clock.
+- [x] **2 · Writer.** Implement local store, context manager and one-shot import. Route preparation, trainer callbacks, evaluation and reports through the writer. Test redaction, cancellation, disk failure, interrupted exports, atomic finalization and retries.
 - [ ] **3 · Reader.** Test old UUID folders, dated folders, corrupt artifacts, unknown versions, orphaned references and portable replay without SQLite. Ensure old runs remain unchanged.
-- [ ] **4 · Analytics.** Verify JSONL ordering, Arrow schemas, Parquet round trips and paired results against the existing fixture. Recompute under a new analysis ID without overwriting previous reports.
+- [x] **4 · Analytics.** Verify JSONL ordering, Arrow schemas, Parquet round trips and paired results against the existing fixture. Recompute under a new analysis ID without overwriting previous reports.
 - [ ] **5 · CLI and UI.** Exercise equivalent root selection, time filters, retention preview, Explorer, comparison and exports. Test reconnect gaps, duplicates, out-of-order events, shared steps, empty states, accessibility and browser resizing. Run Python checks, dashboard build and offline browser fixtures.
-- [ ] **6 · Manual walkthrough.** Create two synthetic runs on one UTC day. Re-evaluate a saved fixture on the next day. Confirm two sibling folders and a separately dated evaluation, unchanged original manifest, one record per event and identical replay after copying without live state. Load a legacy Quick run read-only. Record evidence separately from hardware tests.
+- [x] **6 · Manual walkthrough.** Create two synthetic runs on one UTC day. Re-evaluate a saved fixture on the next day. Confirm two sibling folders and a separately dated evaluation, unchanged original manifest, one record per event and identical replay after copying without live state. Load a legacy Quick run read-only. Record evidence separately from hardware tests.
 - [ ] **7 · Handoff.** Record tested commands, limitations and decisions. After explicit acceptance, publish `docs/handbook/experiment-artifacts.md`, cross-link it and update the roadmap. Hand the verified contracts to 1.2.
 
 **Implementation decisions.** Keep full UUIDs independent of folder names. Default to retaining prepared data for existing inspection and re-evaluation; disabling this removes the generated copy after terminal processing and disables dependent operations. Explicit prepare jobs retain their requested output. No raw model predictions in 1.1. Commit each live observation to SQLite and periodically export ordered events; seal on exit. Keep recoverable operational state separate from portable artifacts. Compare compatible task protocols and export results locally; no DuckDB dependency. Historical imports cannot reconstruct unrecorded provenance. Keep remote adapters outside this checkpoint.
+
+
+## Verification and handoff
+
+- `make check`: 26 tests, lint, formatting, types and offline lock verification passed. `npm --prefix dashboard run build` passed with dependency directive and bundle-size warnings.
+- CLI: ran `gradient-gym run configs/experiments/mbpp-local-quick.yaml --profile smoke --output-dir <temporary-root>`, verified a UI-created run with `gradient-gym verify <id> --output-dir <temporary-root>`, and replayed an existing legacy Quick evaluation read-only.
+- Browser: `gradient-gym dashboard --output-dir <temporary-root>` adds a second approved root. Selected it, launched two named smoke jobs, refreshed during execution and after completion, verified both, filtered history, compared at 10,000 draws and downloaded a separate 5,000-draw Markdown report. Checked light and dark modes, 375 px layout, legacy Quick detail and incompatible experiment exclusion.
+- [Integration fixture](../../tests/integration/test_analytics.py): created same-day siblings and a next-day child from recorded attempts with a controlled clock. Verified unchanged parent, ordered events, replay after copying without live state, distinct comparison IDs and refusal of damaged inputs. [Writer fixtures](../../tests/unit/artifacts/test_records.py) cover failed export, retry, cancellation, interrupted process groups, retention and schema refusal.
+- `gradient-gym compare <evaluation-job-id> [another-id] --draws 10000` publishes a separate report. This is a side-by-side comparison against each run’s base, not a significance test between candidates. `gradient-gym recover <id>` is for the original host only; it checks the local process group before retrying publication or marking interruption. It does not resume training.
+- Limits: synthetic runs exercise persistence, not GPU training, hardware telemetry or fresh inference. Local costs and predicted output size are unknown; no cost scatterplot until measured data exists. The Explorer lists pipeline jobs; use the Python reader for standalone imports and the comparisons folder for earlier exports. Recovery requires original live state. Broader browser fault injection (event gaps and reordering), accessibility audit and orphaned-source testing remain open. Keep the handbook and remote jobs gated on acceptance.
