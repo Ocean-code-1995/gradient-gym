@@ -1,0 +1,73 @@
+# Plan 07 (PRs 07a and 07b) — Dashboard architecture
+
+**Draft** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+
+**Depends on:** 04–06 provide profiles, operations and normalized provider contracts. Follow the [UI plan](../dashboard-ui.plan.md#proposed-module-ownership).
+
+## Problem and example
+
+[App](../../../dashboard/src/main.tsx) owns navigation, forms, validation, history and submission. [Compute](../../../dashboard/src/features/Compute.tsx) combines hardware selection, quote expiry, mutations, monitoring and results. [Transport](../../../dashboard/src/transport.ts) mixes wire schemas and live reconciliation.
+
+```
+Before: App → inline fetch, form state, review, history, recovery
+After:  AppShell → WorkspaceRouter → ExperimentSetup
+        ExperimentSetup → useExperimentDraft + useExperimentSubmission
+```
+
+## Proposed boundaries
+
+Under `dashboard/src/`, keep `main.tsx` for bootstrapping, `app/` for routing and providers, `api/` for the client and Zod contracts. Co-locate hooks and components under `features/{experiments,compute,runs,evaluation,explorer}/`. Keep ECharts lifecycle in `charts/` and accessible controls in `ui/`. Extract one tested boundary at a time; do not scaffold unused folders.
+
+## Phase 2 review · `a407c78`
+
+Tested the actual transport.ts recipe schema used on YAML blur against configs/experiments/*.yaml. Python load_recipe accepted all three. Zod rejected both local recipes for omitted run_name, tags and artifacts, and mbpp-hf.yaml for run_name, tags and save.checkpoints. Those defaults belong to Python. Compute also supplies its own machine and duration defaults.
+
+**Decision:** Parse YAML syntax locally, send the raw mapping to POST /api/check and strictly validate its normalized response. Preserve the output_dir restriction. Keep invalid text and the last valid draft separately within one root; block submission while invalid or pending. Ignore stale validation and preview responses. Preserve imported execution choices. Discard approvals on edits, navigation, expiry or root change. Root changes currently reload the page; warn before discarding edits.
+
+## Phase 3 handoff (combined target)
+
+Consume 05 action eligibility instead of inferring it from candidate/prepared flags. Invalid edits revoke approval immediately, even before blur. Key review responses by root, stage, source, request key and draft generation; discard stale responses and send only the exact request plus opaque approval from 06. On lost response, recover by key instead of issuing another submission. Course evaluation always has a separate review. Test reordered responses and reload with a pending job.
+
+Keep raw stream events distinct from 03 metric rows. Feed a combined loss/eval_loss event through live, reconnect and sealed chart paths; both series must agree including zero and gaps. Do not put split arithmetic or receipt validation in React.
+
+**Out of scope:** Visual redesign, new provider functionality, a global state framework or new paid actions.
+
+## Phase 4 scope
+
+Separate editable setup and paid confirmation from long-lived subscriptions and result views. The existing dashboard has only four component tests.
+
+## Delivery checklists
+
+### 07a — Recipe setup and approval
+
+Branch: `fix/dashboard-review`
+
+- [ ] Normalize the three YAML recipes through Python. Extract draft, preview and quote ownership, consume 05a eligibility and guard edits, expiry and lost responses. Keep the existing monitor and results rendering.
+- [ ] Test invalid edits, stale blur/preview responses, changed offers, root switches and separate evaluation approval. Manually import all presets, edit after review and confirm no stale start can fire.
+- [ ] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
+
+### 07b — Monitoring and results
+
+Branch: `refactor/dashboard-architecture`
+
+- [ ] Extract navigation, subscriptions, recovery, charts and results around the 07a draft boundary. Keep wire contracts stable. Limit explorer changes to shared state ownership.
+- [ ] Test combined loss events, zero, malformed events, reconnects, failed cancellation and run switching. Walk Smoke and fake Jobs at desktop and mobile widths with keyboard and reduced motion; compare live and sealed charts.
+- [ ] Record offline checks, manual results and limitations separately for this PR. Re-run the first PR’s fixtures before closing the plan.
+
+## Combined acceptance reference
+
+The checks below detail the two scopes above, not a third PR.
+
+- Capture the existing smoke, local Quick and simulated remote workflows. Preserve hash links, output-root selection, draft behavior, help and themes.
+- Extract navigation, history, recipe editing and preview/submission. Prevent late requests from replacing newer selections. Render backend defaults and constraints instead of copying policy.
+- Split compute into hardware selection, quote review, monitoring and checkpoint actions. Clear approvals on input changes. Only explicit confirmation may start paid work.
+- Separate run details, statistics and explorer filters. Keep a single stream owner per active run, stable query keys, sparse events and chart cleanup.
+- Import the three actual YAMLs and compare with Python defaults, including HF execution settings. Test out-of-order blur responses, invalid edits, root changes and stale SSE or polling callbacks after switching runs.
+- **Automated:** Run `make web`. Extend [React fixtures](../../../dashboard/src/features/Compute.test.tsx) for invalid YAML, stale previews, run/root switches, reconnection, malformed events, zero metrics, price changes, expiry, failed cancel and separate evaluation approval.
+- **Manual:** Walk through Smoke and fake Jobs at desktop and 375 px widths with keyboard navigation, light/dark themes and reduced motion. Confirm focus, info hints, distinct losses, intact reports and no duplicate submissions after reload.
+
+**07a evidence:** Not run. Human acceptance pending.
+
+**07b evidence:** Not run. Human acceptance pending.
+
+**After acceptance:** Update existing workflow guides only if navigation instructions changed; keep component ownership in `docs/architecture.md`.
