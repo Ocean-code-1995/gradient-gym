@@ -4,7 +4,18 @@ import { useEffect, useState } from "react";
 const num = z.number(),
   str = z.string();
 export const recipe = z.looseObject({
-  experiment: z.looseObject({ name: str }),
+  experiment: z.looseObject({
+    name: str,
+    run_name: str.nullable(),
+    tags: z.array(str),
+    seed: num,
+  }),
+  artifacts: z.looseObject({
+    save: z.looseObject({
+      checkpoints: z.boolean(),
+      prepared_dataset: z.boolean(),
+    }),
+  }),
   model: z.looseObject({ name: str }),
   data: z.looseObject({
     dataset: str,
@@ -18,8 +29,29 @@ export const recipe = z.looseObject({
   }),
 });
 export type Recipe = z.infer<typeof recipe>;
-export const session = z.object({ token: str, recipe });
+export const session = z.object({
+  token: str,
+  recipe,
+  roots: z.record(str, str),
+});
+export const rootID =
+  new URLSearchParams(location.search).get("root") ?? "default";
+export function endpoint(path: string) {
+  const url = new URL("/api/" + path, location.origin);
+  url.searchParams.set("root", rootID);
+  return url.toString();
+}
 const job = z.object({
+  created: str,
+  label: str,
+  method: str,
+  legacy: z.boolean(),
+  tags: z.array(str),
+  source: str.nullable(),
+  protocol: str.nullable(),
+  score: num.nullable(),
+  seconds: num.nullable(),
+  device: str.nullable(),
   id: str,
   status: str,
   stage: str,
@@ -83,7 +115,7 @@ export async function api<T>(
   token = "",
 ): Promise<T> {
   const res = await fetch(
-    "/api/" + url,
+    endpoint(url),
     body === undefined
       ? {}
       : {
@@ -108,11 +140,19 @@ export function useRun(id: string) {
   useEffect(() => {
     setStale(false);
     if (!active) return;
-    const stream = new EventSource("/api/runs/" + id + "/stream");
+    const stream = new EventSource(endpoint("runs/" + id + "/stream"));
     stream.onerror = () => setStale(true);
     stream.onopen = () => setStale(false);
+    let closed = false;
     stream.onmessage = (e) => {
-      const row = event.safeParse(JSON.parse(e.data));
+      if (closed) return;
+      let raw: unknown;
+      try {
+        raw = JSON.parse(e.data);
+      } catch {
+        raw = null;
+      }
+      const row = event.safeParse(raw);
       if (!row.success) {
         setStale(true);
         stream.close();
@@ -120,6 +160,11 @@ export function useRun(id: string) {
       }
       client.setQueryData<Run>(["run", id], (old) => {
         if (!old || old.events.some((x) => x.id === row.data.id)) return old;
+        if (row.data.id !== (old.events.at(-1)?.id ?? 0) + 1) {
+          setStale(true);
+          void client.invalidateQueries({ queryKey: ["run", id] });
+          return old;
+        }
         return {
           ...old,
           stage: row.data.stage,
@@ -131,7 +176,10 @@ export function useRun(id: string) {
         void client.invalidateQueries({ queryKey: ["jobs"] });
       }
     };
-    return () => stream.close();
+    return () => {
+      closed = true;
+      stream.close();
+    };
   }, [id, active, client]);
   return { ...query, stale, active };
 }

@@ -263,3 +263,30 @@ th {
     transition: none !important;
   }
 }
+
+.scroll {
+  overflow: auto;
+  margin: 14px 0;
+}
+.scroll table {
+  min-width: 710px;
+}
+.scroll td {
+  font-size: 12px;
+}
+.scroll p {
+  margin: 4px 0;
+}
+input[type="checkbox"] {
+  width: auto;
+  accent-color: var(--mint);
+}
+meter {
+  display: block;
+  max-width: 100%;
+}
+h1,
+h2,
+header {
+  overflow-wrap: anywhere;
+}
