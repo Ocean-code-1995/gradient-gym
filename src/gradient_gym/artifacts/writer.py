@@ -11,7 +11,9 @@ from typing import Any
 
 import yaml
 
-from .analytics import export, journal, seal_evaluation
+from .analytics import export, seal_evaluation
+from .events import emit, events, refresh_journal
+from .fingerprints import candidate_digest
 from .layout import (
     ROOT,
     component,
@@ -23,7 +25,8 @@ from .layout import (
     slug,
 )
 from .manifest import Manifest, inventory, load_manifest, provenance
-from .storage import Row, atomic_text, emit, events, read, redact, save
+from .redaction import redact
+from .serialization import Row, atomic_text, read, save
 
 
 class ExperimentWriter:
@@ -169,8 +172,6 @@ class ExperimentWriter:
 
     def register_checkpoint(self, checkpoint_path: Path) -> None:
         """Copy a verified checkpoint without taking ownership of its source."""
-        from .storage import candidate_digest
-
         self._open()
         key = candidate_digest(checkpoint_path)
         dest = file(self.path, "candidate")
@@ -253,7 +254,7 @@ class ExperimentWriter:
                 status=status,
                 **values,
             )
-        rows = journal(path)
+        rows = refresh_journal(path, final=True)
         export(path, record, rows)
         record.artifacts = inventory(path)
         save(path / "manifest.json", record.model_dump(mode="json"))

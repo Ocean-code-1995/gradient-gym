@@ -84,6 +84,8 @@ def test_retry_publication(tmp_path, monkeypatch):
         with pytest.raises(OSError):
             w.finish("succeeded")
     assert len(events(w.path)) == 1
+    with pytest.raises(ValueError, match="publication"):
+        w.log_metrics("training", 2, loss=0.25)
     monkeypatch.setattr(writer.os, "killpg", lambda *_: None)
     with pytest.raises(ValueError, match="still running"):
         writer.recover(w.path)
@@ -152,3 +154,109 @@ def test_metric_schema_survives_empty_and_null_histories(tmp_path, empty):
         assert live.schema.field(name).type == pa.float64()
         assert live[name].to_pylist() == ([] if empty else [None])
     assert reader.verify(writer.run_id) == []
+
+
+def test_journal_boundaries_and_final_flush(tmp_path):
+    import json
+
+    with ExperimentWriter("cursor", root_dir=tmp_path) as writer:
+        path = writer.path
+        journal = path / "logs/events.jsonl"
+        for step in range(1, 25):
+            writer.log_metrics("training", step, loss=0)
+        assert not journal.exists()
+        writer.log_metrics("training", 25, loss=0, event_id="last")
+        snapshot = journal.read_bytes()
+        assert len(snapshot.splitlines()) == 25
+        writer.log_metrics("training", 25, loss=0, event_id="last")
+        writer.log_metrics("training", 26, loss=0)
+        assert journal.read_bytes() == snapshot
+        assert [e["id"] for e in events(path, 24)] == [25, 26]
+    rows = [json.loads(line) for line in journal.read_text().splitlines()]
+    assert rows == events(path)
+    assert [r["id"] for r in rows] == list(range(1, 28))
+    assert rows[-1]["status"] == "succeeded"
+    assert ExperimentReader(tmp_path).verify(writer.run_id) == []
+
+
+def test_failed_journal_refresh_keeps_prior_snapshot(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from gradient_gym.artifacts.events import refresh_journal
+
+    writer = ExperimentWriter("snapshot", root_dir=tmp_path)
+    writer.log_metrics("training", 1, loss=1)
+    refresh_journal(writer.path)
+    journal = writer.path / "logs/events.jsonl"
+    snapshot = journal.read_bytes()
+    for step in range(2, 25):
+        writer.log_metrics("training", step, loss=1)
+    replace = Path.replace
+
+    def fail_journal(source, dest):
+        if dest == journal:
+            raise OSError("snapshot failed")
+        return replace(source, dest)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", fail_journal)
+        with pytest.raises(OSError, match="snapshot failed"):
+            writer.log_metrics("training", 25, event_id=25, loss=0)
+    assert journal.read_bytes() == snapshot
+    assert list(journal.parent.iterdir()) == [journal]
+    assert len(events(writer.path)) == 25
+    writer.log_metrics("training", 25, event_id=25, loss=0)
+    writer.finish("succeeded")
+    assert len(events(writer.path)) == 26
+    assert ExperimentReader(tmp_path).verify(writer.run_id) == []
+
+
+def test_worker_output_follows_commit_and_is_redacted(tmp_path, monkeypatch):
+    import json
+
+    from gradient_gym.artifacts.events import publication
+
+    writer = ExperimentWriter("stream", root_dir=tmp_path)
+    monkeypatch.setenv("GG_EVENT_STREAM", "/output")
+    monkeypatch.setattr(publication, "OUTPUT", tmp_path)
+    observed = []
+
+    def inspect(line, *, flush):
+        assert flush
+        assert line.startswith("GG_EVENT ")
+        observed.append(json.loads(line.removeprefix("GG_EVENT ")))
+        assert observed == events(writer.path)
+
+    monkeypatch.setattr(publication, "print", inspect, raising=False)
+    for _ in range(2):
+        writer.log_metrics("training", 2, event_id="a", loss=0, token="private")
+    assert len(observed) == 1
+    assert observed[0]["token"] == "[redacted]"
+    assert json.loads((tmp_path / "event-00000001.json").read_text()) == observed[0]
+    with pytest.raises(ValueError, match="Conflicting"):
+        writer.log_metrics("training", 2, event_id="a", loss=1)
+    assert len(observed) == 1
+
+
+def test_event_dependencies_are_one_way():
+    import ast
+    from pathlib import Path
+
+    from gradient_gym.artifacts import analytics
+    from gradient_gym.artifacts.events import store
+
+    root = Path(store.__file__).parent
+    for path in [*root.glob("*.py"), Path(analytics.__file__)]:
+        forbidden = (
+            {"events", "storage"}
+            if path.stem == "analytics"
+            else {"analytics", "writer", "reader", "storage"}
+        )
+        if path.stem == "store":
+            forbidden.update({"journal", "publication"})
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.ImportFrom):
+                assert not set((node.module or "").split(".")) & forbidden
+            if isinstance(node, ast.Import):
+                for name in node.names:
+                    assert not set(name.name.split(".")) & forbidden

@@ -6,10 +6,11 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from .events import events
 from .layout import ROOT, component, discover, evaluation_dir, identity, locate
 from .manifest import fingerprint, load_manifest
 from .metrics import metric_table
-from .storage import Row, events, read
+from .serialization import Row, read
 
 
 def verify(path: Path) -> list[str]:

@@ -8,10 +8,11 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from .fingerprints import digest
 from .layout import file
 from .manifest import Manifest, inventory, load_manifest
 from .metrics import metric_table
-from .storage import Row, atomic_text, digest, events, read, save
+from .serialization import Row, atomic_text, read, save
 
 
 def parquet(path: Path, rows: list[Row]) -> None:
@@ -24,20 +25,13 @@ def parquet(path: Path, rows: list[Row]) -> None:
 def _write_table(path: Path, table: pa.Table) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix("." + uuid.uuid4().hex)
-    pq.write_table(table, temp)
-    if pq.read_metadata(temp).num_rows != table.num_rows:
-        raise ValueError("Incomplete analytical export")
-    temp.replace(path)
-
-
-def journal(path: Path) -> list[Row]:
-    """Export ordered committed observations."""
-    rows = events(path, internal=True)
-    atomic_text(
-        path / "logs/events.jsonl",
-        "".join(json.dumps(row, allow_nan=False) + "\n" for row in rows),
-    )
-    return rows
+    try:
+        pq.write_table(table, temp)
+        if pq.read_metadata(temp).num_rows != table.num_rows:
+            raise ValueError("Incomplete analytical export")
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def seal_evaluation(

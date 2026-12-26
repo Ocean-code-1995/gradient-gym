@@ -73,15 +73,7 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     monkeypatch.setattr(
         "gradient_gym.models.loading.check_placement", lambda model, device: None
     )
-    # Redirect remote event files to the temporary mount.
-    original = Path.write_text
-
-    def mounted(path, *args, **kwargs):
-        if path.parent == Path("/output"):
-            path = tmp_path / path.name
-        return original(path, *args, **kwargs)
-
-    monkeypatch.setattr(Path, "write_text", mounted)
+    monkeypatch.setattr("gradient_gym.artifacts.events.publication.OUTPUT", tmp_path)
     receipts = []
     monkeypatch.setattr(worker, "publish", receipts.append)
     tool = {
@@ -243,4 +235,7 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     ]
     assert receipts[0]["metadata"]["training/performance.json"]["weight_update"]
     assert receipts[0]["events"][0]["stage"] == "probe"
+    assert [read(p) for p in sorted(tmp_path.glob("event-*.json"))] == receipts[0][
+        "events"
+    ]
     assert read(locate(job["key"], tmp_path) / "config/resolved.json") == job["recipe"]

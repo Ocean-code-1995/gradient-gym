@@ -91,6 +91,11 @@ def locate(key: str, root: Path = ROOT) -> Path:
     return matches[0]
 
 
+def run_path(key: str) -> Path:
+    """Reject arbitrary filesystem paths from adapters."""
+    return locate(key)
+
+
 def file(path: Path, name: str) -> Path:
     """Resolve shared pipeline filenames for either layout."""
     mapping = {
