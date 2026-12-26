@@ -25,7 +25,7 @@ The [UI sub-plan](todos/dashboard-ui.plan.md) defines six views: Overview, Libra
 4. **Display.** The optional React and TypeScript app in `dashboard/` uses Vite, TanStack Query and Apache ECharts. Plot losses against step within each stage, with validation markers only where measured. Mark stale connections separately from stopped jobs. Show missing telemetry as unavailable.
 5. **Compare.** Use the same versioned [statistical results](statistical-evaluation.md) as offline reports. Display comparison eligibility, paired differences and uncertainty scope. Keep different objectives on separate loss axes. Read Spectrum module names, SNR and trainable flags from the selection report. Only display gradients and weight deltas when recorded.
 
-Serve the local dashboard on loopback by default. [Checkpoint 1.2 · Hugging Face Jobs](todos/huggingface-jobs.plan.md) proposes a local monitor that imports redacted remote events into the same history and live stream. Treat the [proposed layout](todos/dashboard-ui.plan.md#proposed-module-ownership) as planned work.
+Serve the local dashboard on loopback by default. [Checkpoint 1.2 · Hugging Face Jobs](todos/huggingface-jobs.plan.md) uses an on-demand local monitor that imports validated remote events into the same history and live stream. The CLI and dashboard share expiring stage approvals and reconcile by request key; neither automatically launches follow-up work. Live CUDA and course validation remain pending. Treat the [proposed layout](todos/dashboard-ui.plan.md#proposed-module-ownership) as planned work.
 
 The [statistical evaluation proposal](statistical-evaluation.md) includes worked examples, research references and sample reports.
 

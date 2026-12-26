@@ -20,7 +20,7 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 ## Checkpoint 1.2 — Shared remote execution and Hugging Face Jobs
 
-[Remote execution plan](huggingface-jobs.plan.md) · Draft. Select GPUs and monitor remote losses from the local dashboard or CLI. The plan owns deployment, cost approval, recovery and official paired evaluation. This is separate from the local checkpoint.
+[Remote execution plan](huggingface-jobs.plan.md) · Implemented and tested offline; paid CUDA and course acceptance pending. Select GPUs and monitor remote losses from the local dashboard or CLI. The plan owns deployment, cost approval, recovery and official paired evaluation. This is separate from the local checkpoint.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
