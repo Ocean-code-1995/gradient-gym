@@ -1,0 +1,293 @@
+"""No credentials, network calls or accelerators. Fake HF control plane."""
+
+import hashlib
+import io
+import json
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace as Obj
+
+import pytest
+from fastapi.testclient import TestClient
+
+from gradient_gym.api.app import build
+from gradient_gym.artifacts.layout import locate
+from gradient_gym.artifacts.manifest import load_manifest
+from gradient_gym.artifacts.storage import events, read, save
+from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.execution.providers import catalogs
+from gradient_gym.pipeline.quotes import Request, review
+from gradient_gym.pipeline.remote import submit_remote, sync
+from gradient_gym.pipeline.remote_results import download
+
+
+class Fake:
+    def __init__(self):
+        self.gpu = Obj(model="A100", manufacturer="Nvidia", quantity="1", vram="80 GB")
+        self.machine = Obj(
+            accelerator=self.gpu,
+            name="a100-large",
+            unit_cost_usd=0.04,
+            unit_label="minute",
+            availability="available",
+            cpu="12",
+            ram="128 GB",
+            ephemeral_storage="100 GB",
+        )
+        self.writes = []
+        self.jobs = []
+        self.balance = 8.0
+        self.logs = []
+        self.outputs = {}
+        self.files = {}
+        self.lost = False
+
+    def list_jobs_hardware(self):
+        return [
+            self.machine,
+            Obj(
+                **{
+                    **vars(self.machine),
+                    "name": "l4x1",
+                    "accelerator": Obj(
+                        **{**vars(self.gpu), "model": "L4", "vram": "24 GB"}
+                    ),
+                }
+            ),
+        ]
+
+    def whoami(self):
+        return {"name": "tester"}
+
+    def get_credits(self, **kw):
+        return Obj(balance_usd=self.balance)
+
+    def list_jobs(self, **kw):
+        return [job for job in self.jobs if job.labels == kw["labels"]]
+
+    def auth_check(self, **kw):
+        assert kw["write"]
+
+    def model_info(self, repo, **kw):
+        return Obj(
+            id=repo,
+            private=True,
+            sha=kw.get("revision")
+            if kw.get("revision") not in ("main", None)
+            else "a" * 40,
+            siblings=[
+                Obj(
+                    rfilename=n,
+                    size=len(v),
+                    lfs=Obj(sha256=hashlib.sha256(v).hexdigest()),
+                )
+                for n, v in self.files.items()
+            ],
+        )
+
+    dataset_info = model_info
+
+    def create_bucket(self, bucket, **kw):
+        assert kw["private"] and not kw["exist_ok"]
+        self.writes.append(bucket)
+
+    def bucket_info(self, bucket):
+        return Obj(private=True)
+
+    def batch_bucket_files(self, bucket, add):
+        self.writes.append(add)
+
+    def run_job(self, **kw):
+        assert kw["attempts"] == 1
+        self.jobs.append(
+            Obj(
+                id=str(len(self.jobs)),
+                labels=kw["labels"],
+                status=Obj(stage="RUNNING"),
+                options=kw,
+            )
+        )
+        if self.lost:
+            raise TimeoutError()
+        return self.jobs[-1]
+
+    def inspect_job(self, job_id, **kw):
+        return self.jobs[int(job_id)]
+
+    def fetch_job_logs(self, **kw):
+        return self.logs
+
+    def cancel_job(self, **kw):
+        self.writes.append("cancel")
+
+    def download_bucket_files(self, bucket, files, **kw):
+        save(files[0][1], self.outputs)
+
+    def hf_hub_download(self, filename, local_dir, **kw):
+        path = Path(local_dir) / filename
+        path.write_bytes(self.files[filename])
+        return path
+
+
+@pytest.fixture
+def request_job(monkeypatch):
+    monkeypatch.setenv("GG_HF_MODEL_TOKEN", "dummy-output")
+    monkeypatch.setattr(
+        "gradient_gym.execution.providers.huggingface.get_token",
+        lambda: "dummy-control",
+    )
+    cfg = load_recipe(Path("configs/experiments/mbpp-hf.yaml"))
+    cfg.artifacts.model.repository = "tester/private"
+    return Request(recipe=cfg, stage="training")
+
+
+def test_quote_and_dispatch(tmp_path, request_job):
+    api = Fake()
+    plan, data = review(api, tmp_path, request_job)
+    assert not api.writes and not api.jobs and not list(tmp_path.iterdir())
+    assert plan["exposure"] == 1.2
+    assert b"dummy-output" not in data
+    assert all(
+        n in ("uv.lock", "pyproject.toml", "job.json", "launch.py")
+        or n.startswith("src/gradient_gym/")
+        and n.endswith(".py")
+        for n in zipfile.ZipFile(io.BytesIO(data)).namelist()
+    )
+    api.machine.unit_cost_usd = 0.05
+    with pytest.raises(ValueError, match="changed"):
+        submit_remote(api, tmp_path, request_job, plan["approval"])
+    assert not api.writes
+    api.machine.unit_cost_usd = 0.04
+    api.lost = True
+    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    path = locate(key, tmp_path)
+    assert read(path / "remote.json")["job_id"] is None
+    assert submit_remote(api, tmp_path, request_job, plan["approval"]) == key
+    assert len(api.jobs) == 1
+    assert sync(api, path, True)["cancel_pending"]
+    api.jobs[0].status.stage = "CANCELED"
+    assert sync(api, path)["released"]
+    assert load_manifest(path).status == "cancelled"
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["balance", "missing", "stock", "vram", "multi", "budget", "stale", "permission"],
+)
+def test_fail_closed(tmp_path, request_job, field):
+    api = Fake()
+    if field == "balance":
+        api.balance = 0
+    if field == "missing":
+        api.machine.unit_cost_usd = None
+    if field == "stock":
+        api.machine.availability = "not_available"
+    if field == "vram":
+        api.gpu.vram = None
+    if field == "multi":
+        api.gpu.quantity = "2"
+    if field == "budget":
+        api.machine.unit_cost_usd = 0.5
+    if field == "stale":
+        request_job.issued -= 400
+    if field == "permission":
+        api.get_credits = None
+    with pytest.raises(ValueError):
+        review(api, tmp_path, request_job)
+    assert not api.writes and not api.jobs
+
+
+def test_backfill_and_evaluate(tmp_path, request_job):
+    api = Fake()
+    plan, _ = review(api, tmp_path, request_job)
+    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    path = locate(key, tmp_path)
+    rows = []
+    for step in range(1, 11):
+        for metric in ["loss", "eval_loss"] if step % 2 == 0 else ["loss"]:
+            rows.append(
+                {
+                    "id": len(rows) + 1,
+                    "version": 1,
+                    "stage": "training",
+                    "run_id": key,
+                    "step": step,
+                    metric: 0.0,
+                    "time": "2026-01-02T00:00:00Z",
+                }
+            )
+    api.logs = ["GG_EVENT invalid"] + [
+        "GG_EVENT " + json.dumps(rows[i]) for i in [2, 0, 0]
+    ]
+    sync(api, path)
+    assert len(events(path)) == 2
+    api.logs = []
+    api.jobs[0].status.stage = "COMPLETED"
+    api.files = {"model.safetensors": b"weights", "config.json": b"{}"}
+    api.outputs = {
+        "key": key,
+        "events": rows,
+        "probe": {"Verified placement": "cuda:0"},
+        "revision": "b" * 40,
+        "files": {n: hashlib.sha256(v).hexdigest() for n, v in api.files.items()},
+        "metadata": {
+            n: {}
+            for n in [
+                "training/performance.json",
+                "training/parameters.json",
+                "data/split.json",
+                "data/quality.json",
+                "data/fingerprints.json",
+                "data/dataset.json",
+            ]
+        },
+    }
+    info = sync(api, path)
+    assert load_manifest(path).status == "succeeded"
+    assert len(events(path)) == 17 and len(api.jobs) == 1
+    assert not (tmp_path / "downloads").exists()
+    assert (download(api, path) / "config.json").read_bytes() == b"{}"
+    evaluation = Request(recipe=info["recipe"], stage="evaluation", source=key)
+    quote, _ = review(api, tmp_path, evaluation)
+    ev = submit_remote(api, tmp_path, evaluation, quote["approval"])
+    assert api.jobs[-1].options["secrets"] is None
+    assert all(
+        v.read_only for v in api.jobs[-1].options["volumes"] if v.type == "model"
+    )
+    api.jobs[-1].status.stage = "COMPLETED"
+    api.outputs = {
+        "key": ev,
+        "events": [],
+        "command": ["uv"],
+        "logs": [
+            "[compare] /models/sft - /models/base: +0.0 problems better/worse/tied 1/2/254"
+        ],
+    }
+    assert sync(api, locate(ev, tmp_path))["comparison"].startswith("[compare]")
+    assert load_manifest(locate(ev, tmp_path)).status == "succeeded"
+
+
+def test_api_quote(tmp_path, request_job, monkeypatch):
+    api = Fake()
+    monkeypatch.setattr("gradient_gym.api.jobs.client", lambda: api)
+    url = "http://127.0.0.1:8765"
+    client = TestClient(build(8765, tmp_path), base_url=url)
+    headers = {"origin": url, "x-gg": client.get("/api/session").json()["token"]}
+    resp = client.post(
+        "/api/jobs/review?root=custom", json=request_job.model_dump(), headers=headers
+    )
+    assert resp.json() == review(api, tmp_path, request_job)[0]
+    assert not api.writes
+    assert client.post("/api/jobs/start", json={}).status_code == 403
+    assert "error" in catalogs({"fake": lambda: 1 / 0, "local": lambda: {}})["fake"]
+
+
+def test_corrupt_receipt(tmp_path, request_job):
+    api = Fake()
+    request_job.stage = "probe"
+    plan, _ = review(api, tmp_path, request_job)
+    assert plan["minutes"] == 5
+    path = locate(submit_remote(api, tmp_path, request_job, plan["approval"]), tmp_path)
+    api.jobs[0].status.stage = "COMPLETED"
+    sync(api, path)
+    assert load_manifest(path).status == "failed"

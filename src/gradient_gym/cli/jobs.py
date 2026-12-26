@@ -1,0 +1,109 @@
+"""Explicit review and one-attempt paid confirmation in the terminal."""
+
+import argparse
+import time
+from pathlib import Path
+
+from rich.console import Console
+
+from gradient_gym.artifacts.layout import ROOT, locate
+from gradient_gym.artifacts.manifest import load_manifest
+from gradient_gym.artifacts.storage import events, read
+from gradient_gym.config.models.recipe import Recipe, load_recipe
+from gradient_gym.execution.providers.huggingface import catalog, client
+from gradient_gym.pipeline.quotes import Request, review
+from gradient_gym.pipeline.remote import submit_remote, sync
+from gradient_gym.pipeline.remote_results import download
+
+
+def main() -> None:
+    """Do not persist, stage or submit when reviewing."""
+    parser = argparse.ArgumentParser(prog="gradient-gym jobs")
+    parser.add_argument(
+        "operation",
+        choices=["catalog", "review", "start", "sync", "watch", "download", "cancel"],
+    )
+    parser.add_argument(
+        "target",
+        nargs="?",
+        help="Recipe for training/probe; run ID for evaluation or monitoring",
+    )
+    parser.add_argument(
+        "--stage", choices=["probe", "training", "evaluation"], default="training"
+    )
+    parser.add_argument("--profile", choices=["quick", "development"], default="quick")
+    parser.add_argument("--output-dir", type=Path, default=ROOT)
+    parser.add_argument("--hardware")
+    parser.add_argument("--timeout")
+    args = parser.parse_args()
+    root = args.output_dir.expanduser().resolve()
+    out = Console(markup=False)
+    api = client()
+    try:
+        if args.operation == "catalog":
+            out.print(catalog(api))
+            return
+        if not args.target:
+            parser.error("Provide a recipe or run ID")
+        if args.operation in ("review", "start"):
+            source = None
+            if args.stage == "evaluation":
+                source = args.target
+                saved = read(locate(source, root) / "request.json")
+                cfg = Recipe.model_validate(saved["recipe"])
+                args.profile = saved["profile"]
+            else:
+                cfg = load_recipe(Path(args.target))
+            if args.hardware or args.timeout:
+                raw = cfg.model_dump()
+                stage = raw["execution"]["evaluation" if source else "training"]
+                if args.hardware:
+                    stage["hardware"] = args.hardware
+                if args.timeout:
+                    stage["timeout"] = args.timeout
+                cfg = Recipe.model_validate(raw)
+            req = Request(
+                recipe=cfg, profile=args.profile, stage=args.stage, source=source
+            )
+            plan, _ = review(api, root, req)
+            out.print(plan)
+            out.print(
+                "One attempt only. Estimate is illustrative. Timeout exposure is not a billing cap. Startup, minute rounding and private storage may add cost."
+            )
+            if args.operation == "start":
+                phrase = "PAY " + req.stage + " " + plan["approval"][:10]
+                if input(f"Type {phrase} to confirm: ") != phrase:
+                    parser.error("No submission")
+                out.print("Run:", submit_remote(api, root, req, plan["approval"]))
+            return
+        path = locate(args.target, root)
+        if args.operation == "download":
+            out.print(download(api, path))
+            return
+        cursor = 0
+        while True:
+            info = sync(api, path, cancel=args.operation == "cancel")
+            out.print(
+                {
+                    k: info.get(k)
+                    for k in (
+                        "job_id",
+                        "state",
+                        "cancel_pending",
+                        "revision",
+                        "comparison",
+                    )
+                }
+            )
+            for row in events(path, cursor):
+                out.print(row)
+                cursor = row["id"]
+            if args.operation != "watch" or load_manifest(path).status != "running":
+                break
+            time.sleep(5)
+    except ValueError as exc:
+        parser.error(str(exc))
+    except Exception as exc:
+        parser.error(
+            f"{type(exc).__name__}: check login, permissions and run ID. Inspect Jobs before retrying."
+        )
