@@ -91,9 +91,7 @@ def emit(path: Path, stage: str, **values: Any) -> None:
         **values,
     )
     payload = redact(payload)
-    if (path / "manifest.json").exists() and read(path / "manifest.json")[
-        "status"
-    ] != "running":
+    if read(path / "manifest.json")["status"] != "running":
         raise ValueError("Run is sealed")
     with connect(path) as db:
         db.execute("BEGIN IMMEDIATE")
@@ -116,11 +114,7 @@ def emit(path: Path, stage: str, **values: Any) -> None:
             (json.dumps(payload, allow_nan=False),),
         )
     db.close()
-    if (
-        cursor.lastrowid
-        and cursor.lastrowid % 25 == 0
-        and (path / "manifest.json").exists()
-    ):
+    if cursor.lastrowid and cursor.lastrowid % 25 == 0:
         from .analytics import journal
 
         journal(path)
@@ -130,9 +124,7 @@ def events(path: Path, after: int = 0, *, internal: bool = False) -> list[Row]:
     """Replay committed observations after a cursor."""
     journal = path / "logs/events.jsonl"
     target = file(path, "events.sqlite")
-    if journal.exists() and (
-        not target.exists() or read(path / "manifest.json")["status"] != "running"
-    ):
+    if read(path / "manifest.json")["status"] != "running":
         return [
             r
             for line in journal.read_text().splitlines()
@@ -150,7 +142,7 @@ def events(path: Path, after: int = 0, *, internal: bool = False) -> list[Row]:
         ]
     finally:
         db.close()
-    if internal or not (path / "manifest.json").exists():
+    if internal:
         return rows
     return [
         r

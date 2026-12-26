@@ -117,9 +117,12 @@ def test_paired(tmp_path):
 
 
 def test_duplicate_steps(tmp_path):
-    emit(tmp_path, "train", step=1, loss=1.0)
-    emit(tmp_path, "train", step=1, eval_loss=0.0)
-    assert len(events(tmp_path)) == 2 and events(tmp_path, 1)[0]["eval_loss"] == 0
+    from gradient_gym.artifacts import ExperimentWriter
+
+    path = ExperimentWriter("metrics", root_dir=tmp_path).path
+    emit(path, "train", step=1, loss=1.0)
+    emit(path, "train", step=1, eval_loss=0.0)
+    assert len(events(path)) == 2 and events(path, 1)[0]["eval_loss"] == 0
 
 
 def test_origin_and_validation():

@@ -9,8 +9,8 @@ from gradient_gym.artifacts.layout import (
     identity,
     locate,
 )
+from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import ROOT, Row, digest, events, read
-from gradient_gym.config.models.recipe import Recipe
 
 TERMINAL = {"succeeded", "failed", "cancelled", "interrupted"}
 
@@ -18,12 +18,10 @@ TERMINAL = {"succeeded", "failed", "cancelled", "interrupted"}
 def summary(path: Path) -> Row:
     """Reconstruct state from committed events."""
     req = read(path / "request.json")
-    manifest = read(path / "manifest.json") if (path / "manifest.json").exists() else {}
-    history = [] if manifest and manifest["status"] != "running" else events(path)
+    manifest = load_manifest(path).model_dump(mode="json")
+    status = manifest["status"]
+    history = events(path) if status == "running" else []
     last = history[-1] if history else {}
-    status = last.get("status", "running")
-    if manifest:
-        status = manifest["status"] if manifest["status"] != "running" else "running"
     score = protocol = None
     if status == "succeeded" and (path / "evaluation.json").exists():
         try:
@@ -40,12 +38,10 @@ def summary(path: Path) -> Row:
             (r["device"] for r in history if "device" in r),
             manifest.get("metadata", {}).get("device"),
         ),
-        "created": manifest.get("created_at")
-        or (history[0]["time"] if history else ""),
-        "label": manifest.get("run_name", req["action"]),
-        "tags": manifest.get("tags", []),
+        "created": manifest["created_at"],
+        "label": manifest["run_name"],
+        "tags": manifest["tags"],
         "method": req["recipe"]["training"]["method"],
-        "legacy": not manifest,
         "source": req.get("source"),
         "id": identity(path),
         "action": req["action"],
@@ -73,7 +69,7 @@ def history(root: Path = ROOT) -> list[Row]:
 def evaluation_path(path: Path) -> Path:
     """Resolve the immutable evaluation identity."""
     ref = read(path / "evaluation.json")
-    root = path.parents[3] if (path / "manifest.json").exists() else path.parent
+    root = path.parents[3]
     key = identity(path)
     owner = path if ref["run"] == key else locate(ref["run"], root)
     return evaluation_dir(owner, key)
@@ -97,13 +93,9 @@ def details(path: Path) -> Row:
     if (file(path, "training.json")).exists():
         row["training"] = read(file(path, "training.json"))
     if (file(path, "resolved.json")).exists():
-        row["resolved"] = Recipe.model_validate(
-            read(file(path, "resolved.json"))
-        ).model_dump()
+        row["resolved"] = read(file(path, "resolved.json"))
     row["events"] = events(path)
-    row["recipe"] = Recipe.model_validate(
-        read(path / "request.json")["recipe"]
-    ).model_dump()
+    row["recipe"] = read(path / "request.json")["recipe"]
     return row
 
 

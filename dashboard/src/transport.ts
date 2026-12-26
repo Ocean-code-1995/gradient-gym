@@ -45,7 +45,6 @@ const job = z.object({
   created: str,
   label: str,
   method: str,
-  legacy: z.boolean(),
   tags: z.array(str),
   source: str.nullable(),
   protocol: str.nullable(),

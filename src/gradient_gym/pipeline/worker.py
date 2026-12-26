@@ -17,16 +17,15 @@ def main() -> None:
         execute(path)
         return
     source = run_path(sys.argv[2])
-    folder = evaluation_dir(run_path(sys.argv[3]), identity(path))
     try:
-        if sys.argv[4] == "training":
+        if sys.argv[3] == "training":
             from gradient_gym.training.sft import train
 
             train(path, read(path / "request.json")["profile"] == "quick")
         else:
             from gradient_gym.evaluation.harness import evaluate
 
-            evaluate(source, folder, sys.argv[4], path)
+            evaluate(source, evaluation_dir(source, identity(path)), sys.argv[3], path)
     except Exception as exc:
         from gradient_gym.artifacts.storage import redact
 

@@ -265,7 +265,7 @@ function App() {
                 {run.source && (
                   <button onClick={() => open(run.source!)}>Source run</button>
                 )}
-                {current.active && !run.legacy && (
+                {current.active && (
                   <button
                     disabled={busy}
                     onClick={async () => {
@@ -289,7 +289,7 @@ function App() {
                     Recover stopped worker
                   </button>
                 )}
-                <Verify key={id} id={id} legacy={run.legacy} />
+                <Verify key={id} id={id} />
               </header>
               <p>
                 Checkpoint: {run.candidate ? "saved" : "not available"} ·

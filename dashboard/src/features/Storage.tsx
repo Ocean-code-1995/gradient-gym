@@ -87,7 +87,7 @@ export function Storage({
     </section>
   );
 }
-export function Verify({ id, legacy }: { id: string; legacy: boolean }) {
+export function Verify({ id }: { id: string }) {
   const q = useQuery({
     queryKey: ["verify", id],
     queryFn: () =>
@@ -95,9 +95,7 @@ export function Verify({ id, legacy }: { id: string; legacy: boolean }) {
     enabled: false,
     retry: false,
   });
-  return legacy ? (
-    <span>Legacy · no inventory</span>
-  ) : (
+  return (
     <span>
       <button disabled={q.isFetching} onClick={() => void q.refetch()}>
         {q.isFetching ? "Checking…" : "Verify"}

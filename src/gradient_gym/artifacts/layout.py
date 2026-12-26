@@ -66,10 +66,8 @@ def exclusive(root: Path) -> Iterator[None]:
 
 
 def identity(path: Path) -> str:
-    """Read the UUID for a dated record or the original flat directory."""
+    """Read the authoritative ID from the versioned manifest."""
     file = component(path, "manifest.json")
-    if not file.exists():
-        return path.name
     data = json.loads(file.read_text())
     if data["schema_version"] != "1.0":
         raise ValueError("Unsupported manifest schema")
@@ -77,14 +75,9 @@ def identity(path: Path) -> str:
 
 
 def discover(root: Path) -> Iterator[Path]:
-    """Find legacy runs and dated records without descending into weights."""
-    for pattern in ("*/request.json", "*/runs/*/*/manifest.json"):
-        for f in root.glob(pattern):
-            if f.parent.parent == root and not re.fullmatch(
-                "[a-f0-9]{32}", f.parent.name
-            ):
-                continue
-            yield component(root, str(f.relative_to(root))).parent
+    """Discover only dated run manifests."""
+    for f in root.glob("*/runs/????-??-??/*/manifest.json"):
+        yield component(root, str(f.relative_to(root))).parent
 
 
 def locate(key: str, root: Path = ROOT) -> Path:
@@ -111,9 +104,7 @@ def file(path: Path, name: str) -> Path:
         "worker.log": ".live/worker.log",
         "pid.json": ".live/pid.json",
     }
-    return component(
-        path, mapping.get(name, name) if (path / "manifest.json").exists() else name
-    )
+    return component(path, mapping[name])
 
 
 def evaluation_dir(
@@ -122,17 +113,14 @@ def evaluation_dir(
     """Resolve child evaluations independently of the parent date."""
     key = uuid.UUID(key).hex
     base = component(path, "evaluations")
-    old = component(base, key)
-    if old.is_dir():
-        return old
-    for f in base.glob("*/*/identity.json"):
+    for f in base.glob("????-??-??/*/identity.json"):
         if (
             json.loads(component(base, str(f.relative_to(base))).read_text())["id"]
             == key
         ):
             return f.parent
     if not create:
-        return old
+        raise FileNotFoundError(f"Evaluation {key} not found")
     child = reserve(base, now or datetime.now(UTC), "mbpp", key)
     (child / "identity.json").write_text(
         json.dumps({"id": key, "created_at": (now or datetime.now(UTC)).isoformat()})

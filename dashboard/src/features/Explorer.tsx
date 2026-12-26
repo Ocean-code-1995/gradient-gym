@@ -176,20 +176,18 @@ export function Explorer({
                     .filter((r) => r.name === name)
                     .map((r) => {
                       const checked = ids.includes(r.id);
-                      const reason = r.legacy
-                        ? "Legacy"
-                        : !r.protocol
-                          ? "No paired result"
-                          : first &&
-                              (r.protocol !== first.protocol ||
-                                first.name !== name)
-                            ? "Different protocol or experiment"
-                            : !checked &&
-                                chosen.some((c) => parent(r) === parent(c))
-                              ? "Run already selected"
-                              : !checked && chosen.length >= 32
-                                ? "Selection full"
-                                : "";
+                      const reason = !r.protocol
+                        ? "No paired result"
+                        : first &&
+                            (r.protocol !== first.protocol ||
+                              first.name !== name)
+                          ? "Different protocol or experiment"
+                          : !checked &&
+                              chosen.some((c) => parent(r) === parent(c))
+                            ? "Run already selected"
+                            : !checked && chosen.length >= 32
+                              ? "Selection full"
+                              : "";
                       return (
                         <tr key={r.id}>
                           <td>
@@ -226,7 +224,7 @@ export function Explorer({
                               : r.seconds.toFixed(1) + "s"}
                           </td>
                           <td>
-                            <Verify id={r.id} legacy={r.legacy} />
+                            <Verify id={r.id} />
                           </td>
                         </tr>
                       );

@@ -13,7 +13,7 @@ from .storage import Row, events, read
 
 
 def verify(path: Path) -> list[str]:
-    """Return paths of missing or modified files. Legacy integrity is unknown."""
+    """Return paths of missing or modified files."""
     record = load_manifest(path)
     if record.status == "running":
         raise ValueError("Run not yet sealed")
@@ -36,29 +36,18 @@ def bound(value: str) -> datetime:
 
 
 class ExperimentReader:
-    """Discover both flat and dated runs within a selected root."""
+    """Discover dated runs within a selected root."""
 
     def __init__(self, root_dir: Path | str = ROOT) -> None:
         self.root = Path(root_dir).expanduser().resolve()
 
     def get_run(self, run_id: str) -> Row:
-        """Return the validated manifest or a read-only legacy projection."""
+        """Return the validated manifest."""
         return self.describe(locate(run_id, self.root))
 
     def describe(self, path: Path) -> Row:
         """Project a known path without rescanning all experiments."""
-        if (path / "manifest.json").exists():
-            return load_manifest(path).model_dump(mode="json")
-        req = read(path / "request.json")
-        rows = events(path)
-        return {
-            "schema_version": "legacy",
-            "experiment": req["recipe"]["experiment"]["name"],
-            "run_id": identity(path),
-            "status": rows[-1].get("status", "running") if rows else "unknown",
-            "created_at": rows[0]["time"] if rows else None,
-            "metadata": req["recipe"],
-        }
+        return load_manifest(path).model_dump(mode="json")
 
     def list_runs(
         self,
@@ -126,9 +115,6 @@ class ExperimentReader:
         return pa.Table.from_pylist(metrics(events(path)))
 
     def read_task_scores(self, run_id: str, evaluation_id: str) -> pa.Table:
-        """Load per-task outcomes, falling back to the original comparison."""
+        """Read the recorded per-task outcomes."""
         folder = evaluation_dir(locate(run_id, self.root), evaluation_id)
-        f = component(folder, "task_scores.parquet")
-        if f.exists():
-            return pq.read_table(f)
-        return pa.Table.from_pylist(read(folder / "comparison.json")["tasks"])
+        return pq.read_table(component(folder, "task_scores.parquet"))

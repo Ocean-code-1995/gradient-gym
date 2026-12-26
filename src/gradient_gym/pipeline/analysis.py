@@ -43,7 +43,7 @@ def analyze(root: Path, keys: list[str], draws: int = 5000) -> Row:
         parents.add(parent)
         if (
             child.evaluation_id != record.run_id
-            or child.run_id not in {record.run_id, parent}
+            or child.run_id != parent
             or child.experiment_id != record.experiment_id
             or verify(folder)
         ):

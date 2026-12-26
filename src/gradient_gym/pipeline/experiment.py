@@ -104,7 +104,7 @@ def submit(
     return path
 
 
-def stage(path: Path, source: Path, folder: Path, name: str) -> None:
+def stage(path: Path, source: Path, name: str) -> None:
     """Use a fresh process per stage to release accelerator allocations."""
     check_cancel(path)
     emit(path, name, status="running")
@@ -116,7 +116,6 @@ def stage(path: Path, source: Path, folder: Path, name: str) -> None:
             "gradient_gym.pipeline.worker",
             identity(path),
             identity(source),
-            identity(source if (source / "manifest.json").exists() else path),
             name,
         ],
         check=False,
@@ -235,23 +234,27 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
         emit(
             path, "training", detail="No validation tasks; training only, no comparison"
         )
-        stage(path, source, path, "training")
+        stage(path, source, "training")
         return {"training_only": True}
     if not verified(source)["tasks"]:
         raise ValueError(
             "Development evaluation needs validation IDs; use a grouped split"
         )
-    owner = source if (source / "manifest.json").exists() else path
-    folder = evaluation_dir(owner, identity(path), True)
+    folder = evaluation_dir(source, identity(path), True)
     info = protocol(source, profile)
     save(folder / "protocol.json", info)
     save(
         path / "evaluation.json",
-        {"run": identity(owner), "evaluation": identity(path)},
+        {"run": identity(source), "evaluation": identity(path)},
     )
-    original = evaluation_dir(previous, identity(previous))
+    original = (
+        evaluation_dir(previous, identity(previous))
+        if (previous / "evaluation.json").exists()
+        else None
+    )
     if (
         previous != path
+        and original is not None
         and (original / "base.json").exists()
         and read(original / "protocol.json") == info
         and request["action"] != "fresh"
@@ -262,18 +265,18 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
         save(folder / "base.json", rows)
         emit(path, "base", reused=identity(previous), baseline_digest=digest(rows))
     else:
-        stage(path, source, folder, "base")
+        stage(path, source, "base")
     if request["action"] == "baseline":
         return {"baseline": identity(path)}
     if source == path:
-        stage(path, source, folder, "training")
+        stage(path, source, "training")
     checkpoint_hash = read(file(source, "training.json"))["candidate_digest"]
     if candidate_digest(file(source, "candidate")) != checkpoint_hash:
         raise ValueError("Saved candidate changed; refusing comparison")
     save(
         folder / "candidate.json", {"run": identity(source), "digest": checkpoint_hash}
     )
-    stage(path, source, folder, "sft")
+    stage(path, source, "sft")
     emit(path, "comparison")
     persist(folder, read(folder / "base.json") + read(folder / "sft.json"), info)
     return {"evaluation": identity(path)}
@@ -341,8 +344,7 @@ def execute(path: Path) -> None:
             )
         if (path / "evaluation.json").exists():
             parent = run_path(read(path / "evaluation.json")["run"])
-            if (parent / "manifest.json").exists():
-                seal_evaluation(parent, evaluation_dir(parent, identity(path)))
+            seal_evaluation(parent, evaluation_dir(parent, identity(path)))
     except InterruptedError:
         writer.finish("cancelled")
     except Exception as exc:
