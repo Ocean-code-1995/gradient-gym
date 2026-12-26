@@ -1,0 +1,27 @@
+{
+  "name": "gradient-gym-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "format": "prettier --write src"
+  },
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "lucide-react": "latest",
+    "@tanstack/react-query": "^5",
+    "@fontsource-variable/geist": "latest",
+    "@fontsource-variable/geist-mono": "latest",
+    "echarts": "^6",
+    "zod": "^4",
+    "yaml": "^2"
+  },
+  "devDependencies": {
+    "vite": "^7",
+    "typescript": "^5.9",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "prettier": "^3"
+  }
+}

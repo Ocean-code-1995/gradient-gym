@@ -1,0 +1,4 @@
+execution:
+  provider: local
+  device: auto
+  require_gpu: true

@@ -1,0 +1,8 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gradient-gym
+        name: Gradient Gym offline checks
+        entry: make check
+        language: system
+        pass_filenames: false

@@ -1,0 +1,1 @@
+"""Planned selection · spectrum implementation."""
