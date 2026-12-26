@@ -1,6 +1,6 @@
 # Checkpoint 1.2.1 — Engineering quality
 
-**Phase 5 · Approved sequence · PR 01 first.** PR numbers here are proposed work items, not GitHub issue or PR numbers.
+**Phase 5 · PR 01 merged · PR 02 awaiting acceptance.** PR numbers here are proposed work items, not GitHub issue or PR numbers.
 
 [Roadmap](../README.md) · [Architecture](../../architecture.md) · [Training methods](../training-methods.plan.md) · [Next: Runpod](../runpod.plan.md)
 
@@ -16,7 +16,7 @@ The goal is to make experiments easier to trust and the code easier to extend wi
 
 ## Phase 4 — Readiness decision
 
-**Approved for sequential offline implementation.** Start with PR 01 only. Keep nine design plans and deliver them in **14 PRs**. The split criterion is independent verification and rollback, not file length. The first change in each pair fixes a specific behavior; the second preserves that fix while moving responsibilities. Do not combine pairs across ownership boundaries.
+**Approved for sequential offline implementation.** PR 02 covers evaluation integrity only. Keep nine design plans and deliver them in **14 PRs**. The split criterion is independent verification and rollback, not file length. The first change in each pair fixes a specific behavior; the second preserves that fix while moving responsibilities. Do not combine pairs across ownership boundaries.
 
 **Branch policy:** Branch from freshly fetched main for each PR. PR 01 starts at `a407c78` with the outstanding plans committed separately. Reassess affected paths if the base moves.
 
