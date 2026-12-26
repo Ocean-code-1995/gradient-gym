@@ -1,0 +1,75 @@
+"""Single-device full-weight models with explicit placement."""
+
+from pathlib import Path
+from typing import Any
+
+from gradient_gym.artifacts.storage import emit
+from gradient_gym.config.models.recipe import Recipe
+from gradient_gym.execution.hardware import check_placement, describe, select_device
+
+
+def load_model(
+    recipe: Recipe, path: Path, role: str, job: Path | None = None
+) -> tuple[Any, Any]:
+    """Load the immutable base or saved candidate; share the base tokenizer."""
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    if recipe.execution.provider != "local":
+        raise ValueError("Checkpoint 1 requires local execution")
+    device = select_device(recipe.execution, torch)
+    if device.type == "cpu":
+        raise ValueError("Real experiments require a GPU")
+    dtype = (
+        torch.bfloat16
+        if device.type == "mps" or torch.cuda.is_bf16_supported()
+        else torch.float32
+    )
+    emit(
+        job or path,
+        role,
+        device=str(device),
+        hardware=describe(device, torch),
+        precision=str(dtype),
+    )
+    cfg = recipe.model
+    tok = AutoTokenizer.from_pretrained(cfg.name, revision=cfg.revision)
+    src = path / "candidate" if role == "sft" else cfg.name
+    model = AutoModelForCausalLM.from_pretrained(
+        src,
+        revision=cfg.revision if role != "sft" else None,
+        dtype=dtype,
+        use_safetensors=True,
+        attn_implementation="sdpa",
+    ).to(device)
+    check_placement(model, device)
+    return model, tok
+
+
+def preflight(recipe: Recipe, path: Path) -> None:
+    """Reject obviously infeasible jobs before downloading weights or scoring."""
+    import shutil
+
+    import torch
+
+    from gradient_gym.evaluation.sandbox import image_id
+
+    if recipe.execution.provider != "local":
+        raise ValueError("Checkpoint 1 requires local execution")
+    device = select_device(recipe.execution, torch)
+    if device.type == "cpu":
+        raise ValueError("Real experiments require a GPU")
+    large = recipe.model.name.endswith("1.7B")
+    size = 1_720_000_000 if large else 600_000_000
+    width = 2 if device.type == "mps" or torch.cuda.is_bf16_supported() else 4
+    if shutil.disk_usage(path).free < size * width * 2:
+        raise ValueError("Insufficient disk space for base and candidate weights")
+    if device.type == "mps":
+        budget = torch.mps.recommended_max_memory()
+        if large and budget < 20 * 1024**3:
+            raise ValueError(
+                "1.7B full SFT exceeded this MPS memory budget in testing. Select local Quick (0.6B) or a larger GPU."
+            )
+    if recipe.data.split.validation:
+        image_id()
+    emit(path, "preflight", device=str(device), hardware=describe(device, torch))

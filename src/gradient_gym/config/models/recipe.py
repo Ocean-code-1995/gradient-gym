@@ -1,0 +1,132 @@
+"""Strict checkpoint-one recipe and effective run profiles."""
+
+import math
+from pathlib import Path
+from typing import Literal, Self
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from gradient_gym.config.models.execution import Execution
+from gradient_gym.losses.registry import validate_loss
+
+Profile = Literal["smoke", "quick", "development"]
+
+
+class Contract(BaseModel):
+    """Reject misspellings and nonfinite settings before expensive work."""
+
+    model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
+
+
+class Experiment(Contract):
+    """Stable experiment identity."""
+
+    name: str
+    seed: int = Field(42, ge=0, lt=2**32)
+
+
+class Model(Contract):
+    """Checkpoint one supports Qwen3 instruct weights only."""
+
+    name: Literal["Qwen/Qwen3-1.7B", "Qwen/Qwen3-0.6B"] = "Qwen/Qwen3-1.7B"
+    revision: str = "main"
+    enable_thinking: Literal[False] = False
+
+
+class Split(Contract):
+    """Group allocations, not row quotas."""
+
+    strategy: Literal["grouped"] = "grouped"
+    group_by: Literal["task_id"] = "task_id"
+    train: float = Field(gt=0, le=1)
+    validation: float = Field(ge=0, le=1)
+    test: float = Field(ge=0, le=1)
+    seed: int = 42
+
+    @model_validator(mode="after")
+    def ratios(self) -> Self:
+        if not math.isclose(self.train + self.validation + self.test, 1):
+            raise ValueError("Split ratios must sum to one")
+        return self
+
+
+class Data(Contract):
+    """Course traces or an MBPP-compatible registered JSONL file."""
+
+    dataset: str
+    revision: str = "main"
+    benchmark_revision: str = "main"
+    source_split: Literal["train"] = "train"
+    split: Split
+
+
+class Batch(Contract):
+    """Single-device microbatch and accumulation."""
+
+    per_device: int = Field(1, gt=0)
+    gradient_accumulation_steps: int = Field(16, gt=0)
+
+
+class Scheduler(Contract):
+    """Cosine decay with fractional warmup."""
+
+    type: Literal["cosine"] = "cosine"
+    warmup_ratio: float = Field(0.05, ge=0, lt=1)
+
+
+class Selection(Contract):
+    """Train every weight."""
+
+    strategy: Literal["full"] = "full"
+
+
+class Loss(Contract):
+    """Resolved native objective."""
+
+    provider: str
+    name: str
+    targets: str
+
+
+class Training(Contract):
+    """SFT options passed through to pinned TRL."""
+
+    optimizer: Literal["adamw_torch", "adafactor"] = "adamw_torch"
+    method: str
+    selection: Selection
+    loss: Loss
+    max_length: int = Field(4096, ge=32, le=32768)
+    epochs: int = Field(2, gt=0)
+    learning_rate: float = Field(1e-5, gt=0)
+    scheduler: Scheduler = Scheduler(warmup_ratio=0.05)
+    batch: Batch = Batch(per_device=1, gradient_accumulation_steps=16)
+    eval_steps: int | None = Field(None, gt=0)
+
+    @model_validator(mode="after")
+    def objective(self) -> Self:
+        validate_loss(
+            self.method, self.loss.provider, self.loss.name, self.loss.targets
+        )
+        return self
+
+
+class Recipe(Contract):
+    """Shared API and CLI configuration."""
+
+    experiment: Experiment
+    data: Data
+    training: Training
+    model: Model = Model()
+    execution: Execution = Execution()
+
+    @model_validator(mode="after")
+    def schedule(self) -> Self:
+        if not self.data.split.validation and self.training.eval_steps:
+            raise ValueError("Remove training.eval_steps when validation is zero")
+        return self
+
+
+def load_recipe(path: Path) -> Recipe:
+    """Parse a safe YAML document."""
+    return Recipe.model_validate(yaml.safe_load(path.read_text(encoding="utf8")))
