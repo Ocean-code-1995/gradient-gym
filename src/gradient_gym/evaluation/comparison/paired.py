@@ -5,6 +5,7 @@ from random import Random
 from statistics import fmean
 
 from gradient_gym.artifacts.storage import Row, digest, read, save
+from gradient_gym.evaluation.seeds import attempt_seed
 
 
 def compare(rows: list[Row], protocol: Row, draws_count: int = 5000) -> Row:
@@ -26,7 +27,7 @@ def compare(rows: list[Row], protocol: Row, draws_count: int = 5000) -> Row:
         if totals.setdefault(r["task_id"], r["total"]) != r["total"]:
             raise ValueError("Different test sets for the same task")
         if "seed" in protocol:
-            expected = (protocol["seed"] + r["task_id"] * 101 + r["attempt"]) % 2**32
+            expected = attempt_seed(protocol["seed"], r["task_id"], r["attempt"])
             if r.get("seed") != expected:
                 raise ValueError("Attempt seed mismatch")
         key = (r["role"], r["task_id"], r["attempt"])
