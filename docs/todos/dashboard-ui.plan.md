@@ -277,6 +277,10 @@ Keep the union of protected sets. Never automate deletion after a failed or inte
 
 ## New run
 
+[Checkpoint 1.3 · Compare GPUs](runpod.plan.md#dashboard-wireframes) adds a standalone comparison page and a stage picker that returns to the experiment draft. Refresh and selection are read-only; billing requires a separate review.
+
+[Checkpoint 1.1](experiment-artifacts.plan.md#dashboard-wireframes) owns storage selection, retention preview and the date-filtered Experiment Explorer. [Checkpoint 1.2](huggingface-jobs.plan.md) extends the same run identities to remote workers.
+
 [Hugging Face Jobs](huggingface-jobs.plan.md) owns the planned stage-specific GPU selectors, paid review, live remote losses and reconnect behavior in this workspace.
 
 Open from Overview, **Use in experiment** or **Clone settings**. Adding a model or dataset opens an inline dialog. Preserve the draft on cancellation, errors and navigation; offer to select the verified resource on return without overwriting newer choices.

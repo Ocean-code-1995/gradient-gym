@@ -14,9 +14,17 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 Required: real baseline → full SFT with live train/validation loss → saved model → paired development evaluation → replayable report. Defer optional trackers, custom objectives, additional statistical tests, remote orchestration, cleanup and course submission. The frozen 257-task run is separate from iteration.
 
-## Checkpoint 1.1 — Hugging Face Jobs
+## Checkpoint 1.1 — Experiment persistence, lineage and analytics
+
+[Experiment artifacts plan](experiment-artifacts.plan.md) · Awaiting acceptance. Use a writer and reader, dated schema-v1 records, portable files and the Experiment Explorer before adding remote storage. The linked plan owns acceptance.
+
+## Checkpoint 1.2 — Shared remote execution and Hugging Face Jobs
 
 [Remote execution plan](huggingface-jobs.plan.md) · Draft. Select GPUs and monitor remote losses from the local dashboard or CLI. The plan owns deployment, cost approval, recovery and official paired evaluation. This is separate from the local checkpoint.
+
+## Checkpoint 1.3 — Runpod and GPU comparison
+
+[Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.
 
 ## Foundation
 
@@ -131,7 +139,7 @@ Use the [six-view UI sub-plan](dashboard-ui.plan.md) for wireframes, [module own
 | UI 9 | Advisory training memory estimates | Measured trainer peaks are available. |
 | UI 10 | Spectrum analysis and opt-in retention automation | Phase 4 selection reports and verified dependency protection exist. |
 
-Remote worker monitoring is planned in [Checkpoint 1.1](huggingface-jobs.plan.md); the dashboard stays on loopback. Terminal-only experiments never require the dashboard.
+Remote worker monitoring is planned in [Checkpoint 1.2](huggingface-jobs.plan.md); the dashboard stays on loopback. Terminal-only experiments never require the dashboard.
 
 ## Later extensions
 
