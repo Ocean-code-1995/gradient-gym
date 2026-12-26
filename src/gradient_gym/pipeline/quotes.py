@@ -20,6 +20,7 @@ from gradient_gym.execution.providers.huggingface import (
     private_model,
     writer_token,
 )
+from gradient_gym.training.registry import validate_training_method
 
 
 class Request(BaseModel):
@@ -37,6 +38,7 @@ class Request(BaseModel):
 def validate(req: Request) -> None:
     """Reject incompatible stages before contacting a provider."""
     cfg = req.recipe
+    validate_training_method(cfg.training.method)
     slug(cfg.experiment.name)
     slug(cfg.experiment.run_name or req.stage)
     if not 0 <= time.time() - req.issued < 300:

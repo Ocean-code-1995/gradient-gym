@@ -1,0 +1,54 @@
+"""Method validation must not initialize a device or contact a provider."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from gradient_gym.cli import main
+from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.pipeline.quotes import Request, review
+from gradient_gym.training.registry import resolve_training_stage
+
+
+def test_lazy_resolution():
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+from gradient_gym.training.registry import resolve_training_stage
+assert type(resolve_training_stage('sft')).__name__ == 'SFTStage'
+assert not {'torch', 'trl', 'transformers', 'datasets', 'huggingface_hub'} & sys.modules.keys()
+""",
+        ],
+        check=True,
+        timeout=15,
+    )
+
+
+def test_unsupported_method_before_provider_access(tmp_path):
+    recipe = load_recipe(Path("configs/experiments/mbpp-hf.yaml"))
+    request = Request(stage="training", recipe=recipe)
+    request.recipe.training.method = "dpo"
+    with pytest.raises(ValueError, match=r"training\.method.*dpo.*sft"):
+        review(object(), tmp_path, request)
+    with pytest.raises(ValueError, match=r"training\.method.*dpo.*sft"):
+        resolve_training_stage("dpo")
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("command", [["run"], ["jobs", "review"]])
+def test_cli_rejects_method_before_loss(tmp_path, monkeypatch, capsys, command):
+    text = Path("configs/experiments/mbpp-hf.yaml").read_text()
+    invalid = tmp_path / "bad.yaml"
+    invalid.write_text(text.replace("method: sft", "method: dpo"))
+    monkeypatch.setattr(sys, "argv", ["gradient-gym", *command, str(invalid)])
+    with pytest.raises(SystemExit) as exc:
+        main.main()
+    assert exc.value.code == 2
+    error = capsys.readouterr().err
+    assert "training.method" in error and "dpo" in error and "sft" in error
+    assert "training.loss" not in error
