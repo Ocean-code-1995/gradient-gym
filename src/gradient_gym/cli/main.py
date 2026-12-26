@@ -71,7 +71,12 @@ def main() -> None:
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("doctor")
     commands.add_parser("dashboard").add_argument("--port", type=int, default=8765)
-    commands.add_parser("list")
+    listing = commands.add_parser("list")
+    for flag in ("created-after", "created-before", "method", "status", "experiment"):
+        listing.add_argument("--" + flag)
+    comparison = commands.add_parser("compare")
+    comparison.add_argument("ids", nargs="+")
+    comparison.add_argument("--draws", type=int, default=5000, choices=[5000, 10000])
     commands.add_parser("cancel").add_argument("id")
     commands.add_parser("status").add_argument("id")
     commands.add_parser("report").add_argument("--evaluation", required=True)
@@ -117,7 +122,33 @@ def main() -> None:
                 build(args.port, args.output_dir), host="127.0.0.1", port=args.port
             )
         elif args.action == "list":
-            Console().print(history(root))
+            records = ExperimentReader(root).list_runs(
+                args.experiment,
+                args.method,
+                args.status,
+                args.created_after,
+                args.created_before,
+            )
+            Console().print(
+                [
+                    {
+                        k: r.get(k)
+                        for k in (
+                            "run_id",
+                            "experiment",
+                            "run_name",
+                            "created_at",
+                            "status",
+                        )
+                    }
+                    for r in records
+                ]
+            )
+        elif args.action == "compare":
+            from gradient_gym.pipeline.analysis import analyze
+
+            result = analyze(root, args.ids, args.draws)
+            print(result["report"], result["path"])
         elif args.action == "cancel":
             cancel(resolve(args.id))
         elif args.action == "status":

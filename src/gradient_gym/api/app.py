@@ -18,6 +18,7 @@ from gradient_gym.artifacts.reader import ExperimentReader
 from gradient_gym.artifacts.storage import Row, events, read
 from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
 from gradient_gym.execution.hardware import probe
+from gradient_gym.pipeline.analysis import analyze
 from gradient_gym.pipeline.experiment import submit
 from gradient_gym.pipeline.history import (
     TERMINAL,
@@ -27,6 +28,13 @@ from gradient_gym.pipeline.history import (
     history,
 )
 from gradient_gym.pipeline.preparation import inspect
+
+
+class Selection(BaseModel):
+    """Select persisted evaluations, not arbitrary file paths."""
+
+    ids: list[str]
+    draws: Literal[5000, 10000] = 5000
 
 
 class Job(BaseModel):
@@ -124,6 +132,13 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
             return {"errors": ExperimentReader(selected(root)).verify(key)}
         except (ValueError, OSError) as exc:
             raise HTTPException(400, "No valid sealed inventory") from exc
+
+    @app.post("/api/comparisons")
+    def compare(selection: Selection, root: str = "default") -> Row:
+        try:
+            return analyze(selected(root), selection.ids, selection.draws)
+        except (KeyError, ValueError, OSError) as exc:
+            raise HTTPException(400, f"Cannot compare: {exc}") from exc
 
     @app.post("/api/doctor")
     def doctor(recipe: Recipe) -> Row:
