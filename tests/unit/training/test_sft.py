@@ -1,12 +1,12 @@
 """Pin the native trainer settings without loading weights or a tokenizer."""
 
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from gradient_gym.config.models.recipe import load_recipe
-from gradient_gym.training import sft
+from gradient_gym.training.base import RunContext
+from gradient_gym.training.sft import SFTStage
 
 
 @pytest.mark.parametrize(
@@ -17,24 +17,14 @@ from gradient_gym.training import sft
         (False, False, -1, "no", None),
     ],
 )
-def test_sft_settings(tmp_path, monkeypatch, quick, valid, steps, strategy, interval):
-    import trl
-
+def test_sft_settings(tmp_path, quick, valid, steps, strategy, interval):
     recipe = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
     if not valid:
         recipe.training.eval_steps = None
         recipe.data.split.train = 1.0
         recipe.data.split.validation = 0.0
-    monkeypatch.setattr(
-        trl, "SFTTrainer", lambda **kw: SimpleNamespace(data_collator=None, **kw)
-    )
-    monkeypatch.setattr(sft, "check_parity", lambda *_: None)
-    rows = {
-        "train": [{"text": "stub"}],
-        "validation": [{"text": "validation"}] if valid else [],
-    }
-    data = {"raw": rows, "partitions": rows}
-    args = sft.trainer_for(tmp_path, recipe, quick, None, None, data).args
+    context = RunContext(tmp_path, recipe, quick)
+    args = SFTStage()._configure_sft(context, has_validation=valid)
     assert args.output_dir == str(tmp_path / "work")
     assert args.max_steps == steps
     assert args.eval_strategy == strategy
