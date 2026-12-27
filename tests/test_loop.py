@@ -11,8 +11,8 @@ from gradient_gym.artifacts.storage import digest, emit, events
 from gradient_gym.config.models.recipe import Recipe, Split, load_recipe
 from gradient_gym.config.profiles import QUICK, resolve_profile
 from gradient_gym.data.splitting.grouped import partition
+from gradient_gym.data.validation.traces import validate
 from gradient_gym.evaluation.comparison.paired import compare, persist, replay
-from gradient_gym.pipeline.preparation import validate
 
 
 def recipe():

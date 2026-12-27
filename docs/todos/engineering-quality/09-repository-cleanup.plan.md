@@ -1,6 +1,6 @@
 # PR 09 — Repository cleanup and documentation
 
-**Awaiting acceptance** · [Checkpoint 1.2.1](README.md) · `chore/repository-cleanup`
+**Merged in #19** · [Checkpoint 1.2.1](README.md) · `chore/repository-cleanup`
 
 **Depends on:** 01–08 must establish final names, module paths and verification evidence.
 

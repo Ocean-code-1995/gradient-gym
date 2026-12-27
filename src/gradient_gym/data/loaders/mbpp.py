@@ -1,11 +1,12 @@
 """Pin public revisions and join original tasks without teacher answers."""
 
-import json
-from pathlib import Path
 from typing import Any
 
 from gradient_gym.artifacts.storage import Row, digest
 from gradient_gym.config.models.recipe import Recipe
+from gradient_gym.data.contracts import ResolvedSource
+
+from .jsonl import load_jsonl
 
 COURSE = "training-agents-course/mbpp-teacher-traces"
 MBPP = "google-research-datasets/mbpp"
@@ -51,11 +52,12 @@ def course_release_changed(rows: int, tasks: int) -> bool:
     return (rows, tasks) != (1380, 385)
 
 
-def source(recipe: Recipe) -> list[Row]:
+def source(recipe: Recipe) -> ResolvedSource:
     """Resolve Hub references and register an optional local JSONL fingerprint."""
     from huggingface_hub import HfApi
 
     api = HfApi(token=False)
+    recipe = recipe.model_copy(deep=True)
     m, d = recipe.model, recipe.data
     m.revision = pinned(api.model_info(m.name, revision=m.revision).sha)
     d.benchmark_revision = pinned(
@@ -63,14 +65,11 @@ def source(recipe: Recipe) -> list[Row]:
     )
     if d.dataset == COURSE:
         d.revision = pinned(api.dataset_info(COURSE, revision=d.revision).sha)
-        return list(load_course_train(d.revision))
-    root = Path("data").resolve()
-    path = (root / d.dataset).resolve()
-    if not path.is_relative_to(root) or path.suffix != ".jsonl":
-        raise ValueError("Use the course dataset or a JSONL file under data/")
-    rows = [json.loads(line) for line in path.read_text().splitlines()]
-    d.revision = digest(rows)
-    return rows
+        rows = list(load_course_train(d.revision))
+    else:
+        rows = load_jsonl(d.dataset)
+        d.revision = digest(rows)
+    return ResolvedSource(recipe, rows)
 
 
 def questions(ids: list[int], revision: str) -> list[Row]:
