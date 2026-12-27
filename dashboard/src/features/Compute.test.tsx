@@ -196,7 +196,7 @@ it.each([true, false])(
   async (expired) => {
     const now = Math.floor(Date.now() / 1000);
     const start = vi.fn();
-    vi.stubGlobal("fetch", async (url: string) => {
+    vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
       if (url.includes("/catalog"))
         return Response.json({
           huggingface: {
@@ -219,6 +219,9 @@ it.each([true, false])(
           bytes: 300,
           bundle_files: [],
           approval: "test",
+          key: JSON.parse(String(options.body)).key,
+          profile: "quick",
+          source: null,
           effective: {
             version: 1,
             profile: "quick",
@@ -251,7 +254,7 @@ it.each([true, false])(
     expect(screen.getByText(/validation every 3 updates/)).toBeTruthy();
     fireEvent.click(confirm);
     await screen.findByRole("alert");
-    expect(confirm.hasAttribute("disabled")).toBe(true);
+    expect(!confirm.isConnected || confirm.hasAttribute("disabled")).toBe(true);
     expect(start).toHaveBeenCalledTimes(expired ? 0 : 1);
   },
 );

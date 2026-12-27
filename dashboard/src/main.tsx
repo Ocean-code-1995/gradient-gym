@@ -1,3 +1,4 @@
+import { PendingAttempt } from "./features/compute/PendingAttempt";
 import { ExperimentSetup } from "./features/experiments/ExperimentSetup";
 import { useExperimentDraft } from "./features/experiments/useExperimentDraft";
 import { useExperimentSubmission } from "./features/experiments/useExperimentSubmission";
@@ -23,8 +24,9 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./style.css";
 
-function App() {
+export function App() {
   const [theme, setTheme] = useState(localStorage.getItem("theme") ?? "dark");
+  const [navigation, advance] = useState(0);
   const [page, select] = useState(location.hash.slice(1));
   const exploring = page === "explorer";
   const id = exploring ? "" : page;
@@ -40,6 +42,7 @@ function App() {
   });
   const current = useRun(id);
   function open(key: string) {
+    advance((n) => n + 1);
     location.hash = key;
     select(key);
     submission.invalidate();
@@ -98,6 +101,7 @@ function App() {
         ))}
       </aside>
       <main>
+        <PendingAttempt open={open} />
         <header>
           <span>
             Workspace　/　
@@ -114,6 +118,7 @@ function App() {
                     "Switch output root? Unsaved changes and reviews will be discarded.",
                   )
                 ) {
+                  advance((n) => n + 1);
                   submission.invalidate();
                   location.assign(
                     "?root=" + encodeURIComponent(e.target.value),
@@ -243,7 +248,7 @@ function App() {
             </section>
             {run.remote && (
               <RemoteRun
-                key={id}
+                key={id + navigation}
                 run={run}
                 active={current.active}
                 token={token}
@@ -271,6 +276,7 @@ function App() {
           <p>Reading run…</p>
         ) : (
           <ExperimentSetup
+            key={navigation}
             draft={draft}
             submission={submission}
             local={auth.data.recipe}

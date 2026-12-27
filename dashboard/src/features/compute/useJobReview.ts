@@ -1,0 +1,133 @@
+import { useLayoutEffect, useState, useRef } from "react";
+import { z } from "zod";
+import { api, rootID, HttpError, type Recipe } from "../../transport";
+import { quote } from "../jobsTransport";
+import { reserve, clear, usePending } from "./PendingAttempt";
+
+type Stage = "evaluation" | "training" | "probe";
+type Request = {
+  stage: Stage;
+  recipe: Recipe;
+  profile: string;
+  source: string | null;
+  key: string;
+  issued: number;
+};
+type Reviewed = { request: Request; plan: z.infer<typeof quote> };
+
+export function useJobReview(
+  config: Recipe,
+  profile: string,
+  source: string | undefined,
+  generation: number,
+  token: string,
+  open: (key: string) => void,
+) {
+  const pending = usePending();
+  const [review, set] = useState<Reviewed>();
+  const [error, warn] = useState("");
+  const [phase, update] = useState<"review" | "start">();
+  const version = useRef(0);
+  const lock = useRef(false);
+  const identity = JSON.stringify([
+    rootID,
+    profile,
+    source,
+    generation,
+    config,
+  ]);
+  function reset() {
+    version.current++;
+    set(undefined);
+    warn("");
+    update(undefined);
+  }
+  useLayoutEffect(() => {
+    reset();
+    return () => {
+      version.current++;
+    };
+  }, [identity]);
+  const deadline = review?.plan.expires;
+  const [expired, expire] = useState(false);
+  useLayoutEffect(() => {
+    expire(false);
+    if (!deadline) return;
+    const timer = setTimeout(
+      () => expire(true),
+      Math.max(0, deadline * 1000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [deadline]);
+  async function preview(stage: Stage) {
+    if (pending || lock.current) return;
+    reset();
+    const current = version.current;
+    update("review");
+    const request: Request = {
+      stage,
+      recipe: config,
+      profile,
+      source: source ?? null,
+      key: crypto.randomUUID().replaceAll("-", ""),
+      issued: Math.floor(Date.now() / 1000),
+    };
+    try {
+      const plan = await api("jobs/review", quote, request, token);
+      if (
+        plan.key !== request.key ||
+        plan.stage !== stage ||
+        plan.source !== request.source ||
+        plan.profile !== profile
+      )
+        throw Error("Quote does not match this request.");
+      if (current === version.current) set({ request, plan });
+    } catch (e) {
+      if (current === version.current) warn(String(e));
+    } finally {
+      if (current === version.current) update(undefined);
+    }
+  }
+  async function confirm() {
+    if (!review || lock.current || phase || pending) return;
+    const { request, plan } = review;
+    if (Date.now() >= plan.expires * 1000) {
+      expire(true);
+      return;
+    }
+    const current = version.current;
+    lock.current = true;
+    update("start");
+    try {
+      reserve(request.key);
+      await api(
+        "jobs/start",
+        z.object({ id: z.literal(request.key) }),
+        { request, approval: plan.approval },
+        token,
+      );
+      clear(request.key);
+      if (current === version.current) open(request.key);
+    } catch (e) {
+      if (e instanceof HttpError && [400, 403, 422].includes(e.status))
+        clear(request.key);
+      if (current === version.current) warn(String(e));
+    } finally {
+      lock.current = false;
+      if (current === version.current) {
+        update(undefined);
+        set(undefined);
+      }
+    }
+  }
+  return {
+    plan: review?.plan,
+    expired: expired || (!!deadline && Date.now() >= deadline * 1000),
+    busy: !!phase || !!pending,
+    phase,
+    error,
+    preview,
+    confirm,
+    reset,
+  };
+}
