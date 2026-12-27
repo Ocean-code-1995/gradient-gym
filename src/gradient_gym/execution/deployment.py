@@ -60,7 +60,9 @@ def stage_bundle(api: Any, plan: Row, data: bytes) -> None:
     bucket = plan["bucket"]
     if hashlib.sha256(data).hexdigest() != plan["sha256"]:
         raise ValueError("Bundle changed")
-    api.create_bucket(bucket, private=True, exist_ok=False)
+    api.create_bucket(
+        bucket, private=True, exist_ok=False, description=plan["staging_owner"]
+    )
     if not api.bucket_info(bucket).private:
         raise ValueError("Bucket is not private")
     api.batch_bucket_files(

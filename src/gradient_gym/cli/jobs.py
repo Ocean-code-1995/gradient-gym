@@ -91,6 +91,9 @@ def main() -> None:
                         "job_id",
                         "state",
                         "cancel_pending",
+                        "released",
+                        "bucket",
+                        "cleanup",
                         "revision",
                         "comparison",
                     )

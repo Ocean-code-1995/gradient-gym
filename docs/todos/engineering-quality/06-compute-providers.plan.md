@@ -1,6 +1,6 @@
 # Plan 06 (PRs 06a and 06b) — Compute provider boundaries
 
-**Draft** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**06a awaiting acceptance · 06b planned** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 04 supplies contracts; 05 owns orchestration. Complete before Runpod.
 
@@ -44,9 +44,9 @@ Prove recovery against the current HF client before replacing SDK call sites. Av
 
 Branch: `fix/job-recovery`
 
-- [ ] Keep existing provider calls. Harden approval replay checks, durable staging, dispatch ambiguity, receipt grace and cancellation under the monitor lock. Reuse existing state labels when sufficient.
-- [ ] Crash on both sides of dispatch. Test identical retries, changed payload with old approval, expired staging, account mismatch and ambiguous matches. Manually reconnect and cancel in the fake service; observe at most one dispatch and no false success.
-- [ ] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
+- [x] Keep existing provider calls. Harden approval replay checks, durable staging, dispatch ambiguity, receipt grace and cancellation under the monitor lock. Reuse existing state labels when sufficient.
+- [x] Crash on both sides of dispatch. Test identical retries, changed payload with old approval, expired staging, account mismatch and ambiguous matches. Manually reconnect and cancel in the fake service; observe at most one dispatch and no false success.
+- [x] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
 
 ### 06b — Provider adapters and worker packaging
 
@@ -68,7 +68,11 @@ The checks below detail the two scopes above, not a third PR.
 - **Automated:** Run `tests/integration/test_jobs.py` and `test_hf_worker.py` plus shared fake-provider contract tests. Prove refresh never allocates, changed offers require reapproval, reconnect never resubmits and terminal status alone cannot certify artifacts.
 - **Manual:** With fake adapters, fail one catalog, inspect the remaining offer, simulate lost submission response, then reconnect and cancel. Expect one job, an explicit pending state and confirmed release before reporting termination.
 
-**06a evidence:** Not run. Human acceptance pending.
+**06a evidence:** Approved and implemented from `1b752a1`. [Submission](../../../src/gradient_gym/pipeline/remote_submission.py) binds the original request and output root to approval before resolving retries. The coordinator flushes staging, dispatch intent and accepted ID under the monitor lock. An identical retry returns the existing key. A changed payload or an older record without a request fingerprint cannot authorize a retry. Sync never launches a job.
+
+Interrupted staging: only an explicit pre-dispatch marker permits cleanup. Verify account, private bucket ID and random ownership description before removing the temporary bucket. Unverified cleanup is reported for manual inspection. No model repositories or post-dispatch buckets are removed. Missing or unreadable state needs inspection. After the marker, even zero matches mean uncertainty, not permission to retry. Cancellation stays pending until a terminal observation; an unacknowledged cancellation may be sent again on sync. Completion still requires validated artifacts within the existing receipt workflow.
+
+Offline `make check` passed (167 tests, lint, formatting, types, lock), including [crash recovery](../../../tests/integration/test_job_recovery.py), existing Jobs and worker packaging tests. `make web` passed (5 tests, TypeScript, production build). Manual fake-service check: break one catalog, review the remaining A100 probe, lose the launch response, replay the request and reconnect with cancellation. Observed one dispatch, one cancellation, pending with release false, then confirmed release and a cancelled manifest. No live Hub access, GPU allocation, paid job or real bucket deletion. Live storage permissions, provider timing and outage behavior remain unverified. Human acceptance pending.
 
 **06b evidence:** Not run. Human acceptance pending.
 
