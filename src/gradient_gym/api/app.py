@@ -66,7 +66,15 @@ class Job(BaseModel):
 
 
 def build(port: int, extra_root: Path | None = None) -> FastAPI:
-    """Serve the built frontend from the API origin only."""
+    """Build the loopback dashboard API with per-session write protection.
+
+    Args:
+        port: Port expected in the request host and local browser origin.
+        extra_root: Optional trusted storage location exposed by alias.
+
+    Returns:
+        FastAPI application serving the dashboard when a build is available.
+    """
     app = FastAPI(docs_url=None, redoc_url=None)
     host = f"127.0.0.1:{port}"
     token = secrets.token_hex(32)
@@ -76,17 +84,20 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
         roots["custom"] = extra_root.expanduser().resolve()
 
     def selected(root: str) -> Path:
+        """Allow only storage aliases configured at server startup."""
         if root not in roots:
             raise HTTPException(400, "Select a configured output root")
         return roots[root]
 
     def resolve(key: str, root: str) -> Path:
+        """Translate an unavailable run in the selected namespace into HTTP 404."""
         try:
             return locate(key, selected(root))
         except (ValueError, OSError) as exc:
             raise HTTPException(404, "Run unavailable in this root") from exc
 
     def safe(recipe: Recipe) -> None:
+        """Reject browser-supplied filesystem destinations."""
         if recipe.artifacts.output_dir is not None:
             raise HTTPException(
                 400, "Select a configured root instead of entering a path"
@@ -98,6 +109,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def gate(request: Request, call_next):
+        """Check the loopback host and require matching origin and token for non-GET requests."""
         if request.headers.get("host") != host:
             return JSONResponse({"detail": "Wrong host"}, 403)
         if request.method != "GET" and (
@@ -112,6 +124,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.get("/api/session")
     def session() -> Row:
+        """Return session settings, configured storage aliases and recipe presets."""
         return {
             "token": token,
             "roots": {
@@ -128,15 +141,18 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs")
     def runs(root: str = "default") -> list[Row]:
+        """List jobs in the selected root, newest first."""
         return history(selected(root))
 
     @app.post("/api/check")
     def check(recipe: Recipe) -> Row:
+        """Validate recipe structure without checking run eligibility or launching work."""
         safe(recipe)
         return recipe.model_dump()
 
     @app.post("/api/preview")
     def preview(job: Job, root: str = "default") -> Preview:
+        """Check local eligibility and preview the destination without reserving a run."""
         safe(job.recipe)
         try:
             dest = selected(root)
@@ -157,6 +173,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs/{key}/verify")
     def verify(key: str, root: str = "default") -> Row:
+        """List integrity errors for a sealed run and its evaluations."""
         try:
             return {"errors": ExperimentReader(selected(root)).verify(key)}
         except (ValueError, OSError) as exc:
@@ -164,6 +181,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.post("/api/comparisons")
     def compare(selection: Selection, root: str = "default") -> Row:
+        """Create a new comparison from recorded scores without rerunning inference."""
         try:
             return analyze(selected(root), selection.ids, selection.draws)
         except (KeyError, ValueError, OSError) as exc:
@@ -171,6 +189,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.post("/api/doctor")
     def doctor(recipe: Recipe) -> Row:
+        """Probe local placement or validate remote settings without submitting a job."""
         try:
             return probe(recipe.execution)
         except Exception as e:
@@ -178,6 +197,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.post("/api/runs")
     def start(job: Job, root: str = "default") -> Row:
+        """Register a local action by request ID and return without waiting for completion."""
         safe(job.recipe)
         try:
             if job.effective is not None and job.effective != resolve_profile(
@@ -193,10 +213,12 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs/{key}")
     def detail(key: str, root: str = "default") -> Row:
+        """Read run state and event history for dashboard replay."""
         return details(resolve(key, root))
 
     @app.post("/api/runs/{key}/recover")
     def recover_run(key: str, root: str = "default") -> Row:
+        """Retry local publication after worker exit, without restarting computation."""
         from gradient_gym.artifacts.writer import recover
 
         try:
@@ -209,6 +231,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.post("/api/runs/{key}/cancel")
     def stop(key: str, root: str = "default") -> None:
+        """Request cancellation and refresh status to confirm the outcome."""
         try:
             cancel(resolve(key, root))
         except Exception as exc:
@@ -218,10 +241,12 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs/{key}/inspect")
     def sample(key: str, count: int = 1, root: str = "default") -> list[Row]:
+        """Display up to ten examples from verified prepared data."""
         return inspect(resolve(key, root), min(10, max(count, 1)))
 
     @app.get("/api/runs/{key}/report")
     def report(key: str, root: str = "default") -> FileResponse:
+        """Download the recorded evaluation report as Markdown."""
         return FileResponse(
             component(evaluation_path(resolve(key, root)), "report.md"),
             filename="comparison.md",
@@ -231,9 +256,15 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
     async def stream(
         key: str, request: Request, after: int = 0, root: str = "default"
     ) -> StreamingResponse:
+        """Stream committed events after the greater of after and Last-Event-ID.
+
+        Cursors are event IDs, not optimizer steps. Disconnecting closes only
+        the subscription; reconnect with the last seen ID to resume.
+        """
         path = resolve(key, root)
 
         async def generate():
+            """Stop polling after client disconnect or delivery of a terminal event."""
             cursor = max(int(request.headers.get("last-event-id", "0")), after)
             while not await request.is_disconnected():
                 for row in await asyncio.to_thread(events, path, cursor):

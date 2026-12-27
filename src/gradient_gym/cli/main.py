@@ -62,7 +62,11 @@ def wait(path: Path) -> None:
 
 
 def main() -> None:
-    """Validate arguments and dispatch to the shared pipeline."""
+    """Dispatch local commands and delegate jobs and doctor to their own parsers.
+
+    Local workflow errors become terminal usage errors. A returned request ID
+    identifies a run; completion is reported separately through its events.
+    """
     if sys.argv[1:2] == ["jobs"]:
         from .jobs import main as jobs
 
@@ -122,6 +126,7 @@ def main() -> None:
     root = (args.output_dir or ROOT).expanduser().resolve()
 
     def resolve(key: str) -> Path:
+        """Resolve a run ID only in the selected output root."""
         return locate(key, root)
 
     try:

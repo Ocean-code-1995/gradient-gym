@@ -18,7 +18,12 @@ from gradient_gym.pipeline.remote_results import download
 
 
 def main() -> None:
-    """Do not persist, stage or submit when reviewing."""
+    """Review, approve or monitor a single remote stage from the terminal.
+
+    Review does not reserve a machine. Start requires explicit confirmation
+    of the displayed stage and quote. Sync reconciles once; watch repeats
+    until the local record closes. Inspect uncertain submissions before retrying.
+    """
     parser = argparse.ArgumentParser(prog="gradient-gym jobs")
     parser.add_argument(
         "operation",
