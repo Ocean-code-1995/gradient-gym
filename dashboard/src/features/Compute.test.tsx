@@ -1,3 +1,6 @@
+import { useMonitor } from "./compute/useMonitor";
+import { lossSeries } from "../charts/lossSeries";
+import { historySnapshot, reconcile } from "./runs/events";
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -10,8 +13,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { type Run, useRun } from "../transport";
-import { Compute, RemoteRun } from "./Compute";
+import { useRun } from "./runs/useRun";
+import { type Run } from "../api/client";
+import { RemoteRun } from "./compute/RemoteRun";
+import { Compute } from "./Compute";
 import { Results } from "./Results";
 
 vi.mock("../charts/Loss", () => ({ Loss: () => null }));
@@ -294,4 +299,120 @@ it("uses verified actions instead of file presence for saved runs", () => {
   fireEvent.click(screen.getByText("Evaluate saved weights"));
   fireEvent.click(screen.getByText("Refresh both models"));
   expect(retest.mock.calls).toEqual([[false], [true]]);
+});
+it("reconnects from recovered history and closes malformed streams", async () => {
+  Stream.all = [];
+  vi.stubGlobal("EventSource", Stream);
+  const snapshot = record("a");
+  vi.stubGlobal("fetch", async () => Response.json(snapshot));
+  const hook = renderHook(() => useRun("a"), { wrapper: wrapper() });
+  await waitFor(() => expect(Stream.all).toHaveLength(1));
+  const [first] = Stream.all;
+  if (!first) throw Error("missing source");
+  snapshot.events.push({
+    id: 2,
+    version: 1,
+    run_id: "a",
+    stage: "training",
+    step: 3,
+    loss: 0,
+    eval_loss: 0.2,
+  });
+  act(() => first.onmessage({ data: "not-json" }));
+  await waitFor(() => expect(Stream.all).toHaveLength(2), { timeout: 3000 });
+  const second = Stream.all[1];
+  if (!second) throw Error("missing reconnect");
+  expect(second.url).toContain("after=2");
+  expect(first.close).toHaveBeenCalledOnce();
+  act(() => second.onopen());
+  expect(hook.result.current.stale).toBe(false);
+  act(() =>
+    second.onmessage({
+      data: JSON.stringify({ ...snapshot.events[1], id: 3, version: 99 }),
+    }),
+  );
+  expect(second.close).toHaveBeenCalledOnce();
+  expect(hook.result.current.stale).toBe(true);
+  hook.unmount();
+});
+
+it("preserves a newer stream cursor when history returns late", () => {
+  const old = record("a");
+  const live = reconcile(
+    old,
+    JSON.stringify({
+      id: 2,
+      version: 1,
+      run_id: "a",
+      stage: "training",
+      step: 2,
+      eval_loss: 0,
+    }),
+  );
+  if (!live) throw Error("expected an event");
+  expect(historySnapshot("a", old, live).events).toEqual(live.events);
+  expect(() => historySnapshot("b", live)).toThrow();
+  expect(
+    reconcile(
+      live,
+      JSON.stringify({ id: 3, run_id: "b", version: 1, stage: "training" }),
+    ),
+  ).toBeUndefined();
+});
+it("projects combined and sparse losses identically live and sealed", () => {
+  const run = record("a");
+  const row = { run_id: "a", version: 1 as const, stage: "training" };
+  const updates = [
+    { ...row, id: 2, step: 3, loss: 0, eval_loss: 0.2 },
+    { ...row, id: 3, step: 4, loss: 0.1 },
+    { ...row, id: 4, step: 4, eval_loss: 0 },
+    { ...row, id: 5, stage: "base", step: 1, loss: 9 },
+  ];
+  let current = run;
+  for (const e of updates) {
+    const next = reconcile(current, JSON.stringify(e));
+    if (!next) throw Error("event rejected");
+    current = next;
+  }
+  const sealed = historySnapshot(
+    "a",
+    { ...run, status: "succeeded", events: [...run.events, ...updates] },
+    current,
+  );
+  const expected = {
+    train: [
+      [2, 0.3],
+      [3, 0],
+      [4, 0.1],
+    ],
+    validation: [
+      [3, 0.2],
+      [4, 0],
+    ],
+  };
+  expect(lossSeries(current.events)).toEqual(expected);
+  expect(lossSeries(sealed.events)).toEqual(expected);
+});
+it("keeps a delayed Jobs poll scoped to the previous run", async () => {
+  let resolve: (value: Response) => void = () => {};
+  const late = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  const fetch = vi.fn(async (url: string) =>
+    url.includes("/a/sync") ? late : Response.json({ state: "RUNNING" }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const hook = renderHook(
+    (id: string) => useMonitor(record(id), true, "token"),
+    { initialProps: "a", wrapper: wrapper() },
+  );
+  await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  hook.rerender("b");
+  await waitFor(() => expect(hook.result.current.data?.state).toBe("RUNNING"));
+  await act(async () => {
+    resolve(Response.json({ state: "CANCELED" }));
+    await late;
+  });
+  expect(hook.result.current.data?.state).toBe("RUNNING");
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

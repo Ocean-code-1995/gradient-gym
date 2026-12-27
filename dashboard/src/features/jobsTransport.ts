@@ -1,7 +1,7 @@
 import { effectiveProfile } from "../profiles";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { api, type Run } from "../transport";
+import { api } from "../api/client";
 const n = z.number(),
   s = z.string();
 const offer = z.object({
@@ -68,24 +68,5 @@ export function useCatalog(token: string) {
     retry: false,
     staleTime: 60000,
     refetchOnWindowFocus: false,
-  });
-}
-export function useMonitor(run: Run, active: boolean, token: string) {
-  const client = useQueryClient();
-  return useQuery({
-    queryKey: ["monitor", run.id],
-    enabled: active && !!run.remote,
-    refetchInterval: active ? 5000 : false,
-    retry: false,
-    queryFn: async () => {
-      const state = await api(
-        "jobs/" + run.id + "/sync",
-        z.object({ state: s }),
-        {},
-        token,
-      );
-      await client.invalidateQueries({ queryKey: ["run", run.id] });
-      return state;
-    },
   });
 }

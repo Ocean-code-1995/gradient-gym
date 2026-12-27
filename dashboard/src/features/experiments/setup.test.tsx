@@ -14,8 +14,8 @@ import YAML from "yaml";
 import hf from "../../../../configs/experiments/mbpp-hf.yaml?raw";
 import quick from "../../../../configs/experiments/mbpp-local-quick.yaml?raw";
 import local from "../../../../configs/experiments/mbpp-sft.yaml?raw";
-import { App } from "../../main";
-import { recipe } from "../../transport";
+import { App } from "../../app/AppShell";
+import { recipe } from "../../api/client";
 import { useExperimentDraft } from "./useExperimentDraft";
 import { useExperimentSubmission } from "./useExperimentSubmission";
 

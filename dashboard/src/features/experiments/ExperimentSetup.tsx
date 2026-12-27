@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Compute } from "../Compute";
 import { Storage } from "../Storage";
 import { InfoHint } from "../../ui/InfoHint";
-import type { Recipe } from "../../transport";
+import type { Recipe } from "../../api/client";
 import type { useExperimentDraft } from "./useExperimentDraft";
 import type { useExperimentSubmission } from "./useExperimentSubmission";
 

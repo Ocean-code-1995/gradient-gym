@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { api, recipe, type Recipe } from "../../transport";
+import { api, recipe, type Recipe } from "../../api/client";
 import { effectiveProfile } from "../../profiles";
 
 type Review = {

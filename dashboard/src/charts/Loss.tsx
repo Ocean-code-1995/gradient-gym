@@ -8,7 +8,7 @@ import {
   ToolboxComponent,
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
-import type { Run } from "../transport";
+import type { lossSeries } from "./lossSeries";
 use([
   LineChart,
   ScatterChart,
@@ -19,21 +19,21 @@ use([
   ToolboxComponent,
 ]);
 export function Loss({
-  events,
+  points,
   theme,
 }: {
-  events: Run["events"];
+  points: ReturnType<typeof lossSeries>;
   theme: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const instance = useRef<ReturnType<typeof init> | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const chart = init(el, undefined, { renderer: "svg" });
     const css = getComputedStyle(el);
     const color = (key: string) => css.getPropertyValue("--" + key).trim();
-    const points = (key: "loss" | "eval_loss") =>
-      events.filter((e) => e[key] != null).map((e) => [e.step, e[key]]);
+    instance.current = chart;
     chart.setOption({
       animation: false,
       grid: { left: 48, right: 26, top: 36, bottom: 44 },
@@ -61,7 +61,7 @@ export function Loss({
           showSymbol: true,
           symbolSize: 5,
           itemStyle: { color: color("mint") },
-          data: points("loss"),
+          data: [],
         },
         {
           name: "Validation",
@@ -70,7 +70,7 @@ export function Loss({
           symbol: "diamond",
           symbolSize: 12,
           itemStyle: { color: color("val") },
-          data: points("eval_loss"),
+          data: [],
         },
       ],
     });
@@ -78,9 +78,15 @@ export function Loss({
     resize.observe(el);
     return () => {
       resize.disconnect();
+      instance.current = null;
       chart.dispose();
     };
-  }, [events, theme]);
+  }, [theme]);
+  useEffect(() => {
+    instance.current?.setOption({
+      series: [{ data: points.train }, { data: points.validation }],
+    });
+  }, [points, theme]);
   return (
     <div
       ref={ref}

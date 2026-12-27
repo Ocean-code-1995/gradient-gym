@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { api, type Recipe } from "../transport";
+import { api, type Recipe } from "../api/client";
 import { InfoHint } from "../ui/InfoHint";
 export function Storage({
   config,

@@ -1,12 +1,12 @@
 # Plan 07 (PRs 07a and 07b) — Dashboard architecture
 
-**07a awaiting acceptance · 07b planned** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**07a merged · 07b awaiting acceptance** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 04–06 provide profiles, operations and normalized provider contracts. Follow the [UI plan](../dashboard-ui.plan.md#proposed-module-ownership).
 
 ## Problem and example
 
-[App](../../../dashboard/src/main.tsx) owns navigation, forms, validation, history and submission. [Compute](../../../dashboard/src/features/Compute.tsx) combines hardware selection, quote expiry, mutations, monitoring and results. [Transport](../../../dashboard/src/transport.ts) mixes wire schemas and live reconciliation.
+Before 07a and 07b, App owned navigation, forms, validation, history and submission. Compute combined hardware selection, quote expiry, mutations, monitoring and results. The transport module mixed wire schemas and live reconciliation.
 
 ```
 Before: App → inline fetch, form state, review, history, recovery
@@ -50,9 +50,9 @@ Branch: `fix/dashboard-review`
 
 Branch: `refactor/dashboard-architecture`
 
-- [ ] Extract navigation, subscriptions, recovery, charts and results around the 07a draft boundary. Keep wire contracts stable. Limit explorer changes to shared state ownership.
-- [ ] Test combined loss events, zero, malformed events, reconnects, failed cancellation and run switching. Walk Smoke and fake Jobs at desktop and mobile widths with keyboard and reduced motion; compare live and sealed charts.
-- [ ] Record offline checks, manual results and limitations separately for this PR. Re-run the first PR’s fixtures before closing the plan.
+- [x] Extract navigation, subscriptions, recovery, charts and results around the 07a draft boundary. Keep wire contracts stable. Limit explorer changes to shared state ownership.
+- [x] Test combined loss events, zero, malformed events, reconnects, failed cancellation and run switching. Walk Smoke and fake Jobs at desktop and mobile widths with keyboard and reduced motion; compare live and sealed charts.
+- [x] Record offline checks, manual results and limitations separately for this PR. Re-run the first PR’s fixtures before closing the plan.
 
 ## Combined acceptance reference
 
@@ -70,6 +70,10 @@ The checks below detail the two scopes above, not a third PR.
 
 Offline `make check` passed (176 tests, lint, formatting, types and lock). `make web` passed (13 tests, TypeScript and production build). To repeat the walkthrough, use fake Jobs and import each file in `configs/experiments/` under Advanced settings & YAML, then leave the editor. Check the 1.7B, 0.6B and remote presets. Review a probe, edit YAML and verify that confirmation disappears before blur. The production bundle in jsdom against loopback FastAPI loaded all three, retained checkpoint defaults and sent zero starts. Browser helper unavailable; real browser layout and interaction checks remain for 07b. No live Hub or paid hardware. Human acceptance pending.
 
-**07b evidence:** Not run. Human acceptance pending.
+**07b evidence:** Approved from `723fef8`. [App shell](../../../dashboard/src/app/AppShell.tsx) coordinates navigation and drafts. [Run detail](../../../dashboard/src/features/runs/RunDetail.tsx) owns recovery and results. The [client](../../../dashboard/src/api/client.ts) validates wire data; [useRun](../../../dashboard/src/features/runs/useRun.ts) restores history and reconnects after the latest committed cursor. [Loss projection](../../../dashboard/src/charts/lossSeries.ts) preserves zero and both fields in one training event without creating missing measurements.
+
+Offline `make check` passed (176 tests, lint, format, types and lock). `make web` passed (17 tests including 07a fixtures, TypeScript, production build). Tests cover malformed and duplicate events, gaps, reconnect, late history and polling, failed cancellation, run switching and live versus sealed loss points.
+
+Headless Chromium walkthrough against temporary loopback storage and fake Jobs at 1280 and 375 px, reduced motion, dark/light and system selection: open profile help by keyboard, Escape with focus retained, review and confirm Smoke, watch the SVG persist through updates, open the report and reload. Both widths retained step 10, train 0.4615 and validation 0.5714 with no page overflow. Confirm a simulated probe and reload: monitoring resumed with one start per walkthrough. No real training, Hub or GPU calls. Human acceptance pending.
 
 **After acceptance:** Update existing workflow guides only if navigation instructions changed; keep component ownership in `docs/architecture.md`.

@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import { useJobReview } from "./useJobReview";
 import { PendingAttempt } from "./PendingAttempt";
-import type { Recipe } from "../../transport";
+import type { Recipe } from "../../api/client";
 
 afterEach(() => {
   cleanup();

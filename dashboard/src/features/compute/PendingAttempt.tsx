@@ -1,6 +1,6 @@
 import { useSyncExternalStore, useEffect, useState } from "react";
 import { z } from "zod";
-import { api, rootID } from "../../transport";
+import { api, rootID } from "../../api/client";
 
 const storageKey = "gradient-gym:pending:" + rootID;
 const event = "gg:submission";
