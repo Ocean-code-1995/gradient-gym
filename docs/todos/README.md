@@ -30,6 +30,11 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 [Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. Provider adapters and worker packaging merged; dashboard recipe setup and approval awaiting acceptance.
 
+## After the engineering quality series — Data and evaluation
+
+1. [Data pipeline refactoring](data-pipeline-refactoring.plan.md) · After PR 09, separate typed preparation from run storage. Use `DataPipeline` for coordination and `SFTPreprocessor` for supervised examples.
+2. [Evaluator refactoring](evaluator-refactoring.plan.md) · Consume the verified data contract for local MBPP evaluation. Keep comparison and experiment storage separate.
+
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
 [Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.
