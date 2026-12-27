@@ -15,6 +15,7 @@ const offer = z.object({
   stock: s,
   hourly: n.nullable(),
 });
+/** Provider hardware with nullable memory and hourly price, not a reservation. */
 export type Offer = z.infer<typeof offer>;
 const catalog = z.object({
   huggingface: z.union([
@@ -27,6 +28,10 @@ const catalog = z.object({
     z.object({ error: s }),
   ]),
 });
+/**
+ * Validate a time-limited approval tied to one request. Training also requires
+ * the resolved profile so the user can review the actual limits.
+ */
 export const quote = z
   .object({
     account: s,
@@ -56,6 +61,10 @@ export const quote = z
     (plan) => plan.stage !== "training" || !!plan.effective,
     "Missing reviewed training profile",
   );
+/**
+ * Cache Hugging Face offers for one minute. Surface provider errors without
+ * automatic retry or refetch on focus. Discovery never starts a machine.
+ */
 export function useCatalog(token: string) {
   return useQuery({
     queryKey: ["jobs-hardware"],

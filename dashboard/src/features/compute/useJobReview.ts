@@ -15,6 +15,12 @@ type Request = {
 };
 type Reviewed = { request: Request; plan: z.infer<typeof quote> };
 
+/**
+ * Keep preview separate from paid confirmation. Draft changes invalidate the
+ * quote and suppress late replies; they do not cancel an already sent request.
+ * Confirmation reserves the request key before submission. An uncertain result
+ * keeps that key pending until the attempt can be reconciled.
+ */
 export function useJobReview(
   config: Recipe,
   profile: string,

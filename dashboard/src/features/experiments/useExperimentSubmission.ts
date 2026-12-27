@@ -12,6 +12,11 @@ type Review = {
   key: string;
   source?: string;
 };
+/**
+ * Preview local actions before starting the reviewed request. Doctor returns
+ * diagnostics without creating a review. Invalidation ignores late responses
+ * but does not interrupt a worker that has already started.
+ */
 export function useExperimentSubmission(
   token: string,
   open: (id: string) => void,

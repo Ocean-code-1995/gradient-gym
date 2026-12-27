@@ -9,6 +9,7 @@ lint:
 	$(PY) ruff format --check src tests scripts/ci
 typecheck:
 	$(PY) mypy src scripts/ci --follow-imports=silent
+	$(PY) mypy tests --follow-imports=silent
 test:
 	$(PY) pytest -q
 test-cov:

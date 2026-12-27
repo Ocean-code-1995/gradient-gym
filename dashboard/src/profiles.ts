@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const limit = z.number().int().positive().nullable();
+/** Validate versioned execution limits resolved by Python for the selected profile. */
 export const effectiveProfile = z.object({
   version: z.literal(1),
   profile: z.enum(["quick", "development", "smoke"]),
@@ -11,6 +12,7 @@ export const effectiveProfile = z.object({
   attempts: z.number().int().nonnegative(),
 });
 
+/** Describe the reviewed limits relevant to this action without resolving defaults. */
 export function profileSummary(
   p: z.infer<typeof effectiveProfile>,
   action: string,

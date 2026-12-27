@@ -3,6 +3,11 @@ import YAML from "yaml";
 import { api, recipe, type Recipe } from "../../api/client";
 import { z } from "zod";
 
+/**
+ * Keep unvalidated YAML separate from the editable recipe. Edits invalidate
+ * review and supersede pending validation; only the latest normalized response
+ * can replace the draft.
+ */
 export function useExperimentDraft(
   initial: Recipe | undefined,
   token: string,

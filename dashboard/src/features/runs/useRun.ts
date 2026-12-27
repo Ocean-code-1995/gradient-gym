@@ -3,8 +3,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, endpoint, run, rootID, type Run } from "../../api/client";
 import { reconcile, historySnapshot } from "./events";
 
+/** Scope detail cache updates to one storage root and run. */
 export const runKey = (id: string) => ["run", rootID, id] as const;
 
+/**
+ * Load history and stream active runs from the last cached event ID.
+ * On gaps or transport errors, refresh history and reconnect from that cursor.
+ * Stale means the stream is disconnected, not that training stopped. Switching
+ * runs or leaving the view closes the stream and cancels the retry timer.
+ */
 export function useRun(id: string) {
   const client = useQueryClient();
   const [staleId, mark] = useState<string>();

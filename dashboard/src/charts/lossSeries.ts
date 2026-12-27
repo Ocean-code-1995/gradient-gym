@@ -2,7 +2,12 @@ import type { Run } from "../api/client";
 
 type Point = [step: number, value: number];
 
-// Use journal order, not a step-keyed map: both fields can occur on one event.
+/**
+ * Project training events in journal order without deduplication.
+ *
+ * @returns Separate series preserving zeros and shared steps. Missing metrics
+ * and events without a training step do not supply points.
+ */
 export function lossSeries(events: Run["events"]) {
   const train: Point[] = [],
     validation: Point[] = [];

@@ -2,6 +2,7 @@ import type { Run } from "../../api/client";
 import { Loss } from "../../charts/Loss";
 import { lossSeries } from "../../charts/lossSeries";
 import { InfoHint } from "../../ui/InfoHint";
+/** Show each metric’s latest measurement, which may be from a different step. */
 export function LossPanel({
   run,
   active,

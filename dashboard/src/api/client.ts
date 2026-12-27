@@ -4,6 +4,7 @@ const num = z.number(),
 const stage = z
   .looseObject({ hardware: str, timeout: str.regex(/^[1-9][0-9]*[mh]$/) })
   .nullable();
+/** Validate the normalized fields used by dashboard controls, not raw YAML. */
 export const recipe = z.looseObject({
   execution: z.looseObject({
     provider: z.enum(["local", "huggingface"]),
@@ -43,14 +44,17 @@ export const recipe = z.looseObject({
   }),
 });
 export type Recipe = z.infer<typeof recipe>;
+/** Load the write token, recipe presets and storage aliases from the local API. */
 export const session = z.object({
   token: str,
   remote_preset: recipe,
   recipe,
   roots: z.record(str, str),
 });
+/** Storage alias fixed at page load; switching roots requires a new page. */
 export const rootID =
   new URLSearchParams(location.search).get("root") ?? "default";
+/** Build an API URL under the current origin and attach the selected root. */
 export function endpoint(path: string) {
   const url = new URL("/api/" + path, location.origin);
   url.searchParams.set("root", rootID);
@@ -77,7 +81,9 @@ const job = z.object({
   prepared: z.boolean(),
   error: str.nullish(),
 });
+/** Validate run summaries for navigation and the Experiment Explorer. */
 export const jobs = z.array(job);
+/** Validate a version 1 journal entry. A missing metric is not a zero reading. */
 export const event = z.looseObject({
   id: num.int().positive(),
   run_id: str,
@@ -124,6 +130,7 @@ const remote = z.object({
   size: num.optional(),
   bucket: str,
 });
+/** Parse run detail and action restrictions. History ordering is checked separately. */
 export const run = job.extend({
   actions: z.object({
     resume: str.nullable(),
@@ -140,6 +147,7 @@ export const run = job.extend({
   result: report.optional(),
 });
 export type Run = z.infer<typeof run>;
+/** Decode inspection rows with aligned token IDs and labels supplied by the backend. */
 export const sample = z.array(
   z.object({
     task_id: num,
@@ -150,6 +158,7 @@ export const sample = z.array(
     fraction: num,
   }),
 );
+/** Preserve HTTP status so callers can distinguish rejection from an uncertain start. */
 export class HttpError extends Error {
   constructor(
     readonly status: number,
@@ -158,6 +167,12 @@ export class HttpError extends Error {
     super(message);
   }
 }
+/**
+ * Fetch a root-scoped resource and validate the response before returning it.
+ *
+ * @param body - Omit for GET; otherwise POST JSON with the session token.
+ * @throws HttpError for non-success responses. Network and parsing errors propagate.
+ */
 export async function api<T>(
   url: string,
   schema: z.ZodType<T>,

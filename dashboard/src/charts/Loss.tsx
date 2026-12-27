@@ -18,6 +18,10 @@ use([
   SVGRenderer,
   ToolboxComponent,
 ]);
+/**
+ * Update measured series in place. Theme changes and unmount dispose the SVG
+ * chart and disconnect its resize observer.
+ */
 export function Loss({
   points,
   theme,

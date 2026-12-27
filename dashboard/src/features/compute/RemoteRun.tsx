@@ -63,6 +63,10 @@ function Checkpoint({
     </>
   );
 }
+/**
+ * Monitor the existing attempt. Checkpoint download and evaluation require
+ * separate user actions; observing a completed job triggers neither.
+ */
 export function RemoteRun({
   run,
   active,
