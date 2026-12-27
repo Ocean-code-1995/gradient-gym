@@ -1,6 +1,6 @@
 # Checkpoint 1.2.1 — Engineering quality
 
-**Phase 5 · 01–06b merged · 07a awaiting acceptance.** PR numbers here are proposed work items, not GitHub issue or PR numbers.
+**Phase 5 · 01–07a merged · 07b awaiting acceptance.** PR numbers here are proposed work items, not GitHub issue or PR numbers.
 
 [Roadmap](../README.md) · [Architecture](../../architecture.md) · [Training methods](../training-methods.plan.md) · [Next: Runpod](../runpod.plan.md)
 
