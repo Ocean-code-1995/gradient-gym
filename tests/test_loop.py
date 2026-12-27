@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from gradient_gym.api.app import build
 from gradient_gym.artifacts.storage import digest, emit, events
 from gradient_gym.config.models.recipe import Recipe, Split, load_recipe
+from gradient_gym.config.profiles import QUICK, resolve_profile
 from gradient_gym.data.splitting.grouped import partition
 from gradient_gym.evaluation.comparison.paired import compare, persist, replay
 from gradient_gym.pipeline.preparation import validate
@@ -19,16 +20,18 @@ def recipe():
 
 def test_groups():
     spec = recipe().data.split
-    groups = partition(set(range(385)), spec, "development")
+    groups = partition(set(range(385)), spec, resolve_profile(recipe(), "development"))
     assert len(groups["train"]) == 346 and len(groups["validation"]) == 39
     assert not set(groups["train"]) & set(groups["validation"])
-    quick = partition(set(range(385)), spec, "quick")
+    quick = partition(set(range(385)), spec, QUICK)
     assert quick["validation"] == groups["validation"][:8]
     assert quick["train"] == groups["train"][:16]
     assert (
         len(
             partition(
-                set(range(385)), Split(train=1, validation=0, test=0), "development"
+                set(range(385)),
+                Split(train=1, validation=0, test=0),
+                resolve_profile(recipe(), "development"),
             )["train"]
         )
         == 385
@@ -43,16 +46,14 @@ def test_ratios(validation):
 
 def test_quick_group_boundaries():
     split = Split(train=2 / 3, validation=1 / 3, test=0)
-    groups = partition(set(range(24)), split, "quick")
+    groups = partition(set(range(24)), split, QUICK)
     assert len(groups["train"]) == 16 and len(groups["validation"]) == 8
     with pytest.raises(ValueError, match="15 train"):
-        partition(set(range(23)), split, "quick")
+        partition(set(range(23)), split, QUICK)
     with pytest.raises(ValueError, match="7 validation"):
-        partition(set(range(24)), Split(train=0.71, validation=0.29, test=0), "quick")
+        partition(set(range(24)), Split(train=0.71, validation=0.29, test=0), QUICK)
     with pytest.raises(ValueError, match="15 train"):
-        partition(
-            set(range(24)), Split(train=0.65, validation=0.33, test=0.02), "quick"
-        )
+        partition(set(range(24)), Split(train=0.65, validation=0.33, test=0.02), QUICK)
 
 
 def test_loss_and_schedule():
@@ -91,11 +92,16 @@ def test_trace_contract():
         }
         for i in range(10)
     ]
-    a = validate(rows, recipe(), "development")
-    b = validate(rows[::-1], recipe(), "development")
+    a = validate(rows, recipe(), resolve_profile(recipe(), "development"))
+    b = validate(rows[::-1], recipe(), resolve_profile(recipe(), "development"))
     assert a["assignments"] == b["assignments"]
     rows[0]["messages"].pop()
-    assert validate(rows, recipe(), "development")["rejected"][0]["row"] == 0
+    assert (
+        validate(rows, recipe(), resolve_profile(recipe(), "development"))["rejected"][
+            0
+        ]["row"]
+        == 0
+    )
 
 
 def test_paired(tmp_path):

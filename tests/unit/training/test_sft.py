@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.config.profiles import resolve_profile
 from gradient_gym.training.base import RunContext
 from gradient_gym.training.sft import SupervisedFineTuning
 
@@ -23,7 +24,9 @@ def test_sft_settings(tmp_path, quick, valid, steps, strategy, interval):
         recipe.training.eval_steps = None
         recipe.data.split.train = 1.0
         recipe.data.split.validation = 0.0
-    context = RunContext(tmp_path, recipe, quick)
+    context = RunContext(
+        tmp_path, recipe, resolve_profile(recipe, "quick" if quick else "development")
+    )
     args = SupervisedFineTuning()._configure_sft(context, has_validation=valid)
     assert args.output_dir == str(tmp_path / "work")
     assert args.max_steps == steps

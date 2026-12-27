@@ -70,7 +70,7 @@ class SupervisedFineTuning(TrainingMethod):
         from trl import SFTConfig
 
         recipe = context.recipe
-        quick = context.quick
+        profile = context.profile
         t = recipe.training
         return SFTConfig(
             output_dir=str(context.path / "work"),
@@ -78,7 +78,7 @@ class SupervisedFineTuning(TrainingMethod):
             loss_type="nll",
             max_length=t.max_length,
             num_train_epochs=t.epochs,
-            max_steps=10 if quick else -1,
+            max_steps=profile.max_steps or -1,
             learning_rate=t.learning_rate,
             lr_scheduler_type=t.scheduler.type,
             warmup_steps=t.scheduler.warmup_ratio,
@@ -90,10 +90,8 @@ class SupervisedFineTuning(TrainingMethod):
             save_strategy="no",
             report_to="none",
             seed=recipe.experiment.seed,
-            eval_strategy="steps"
-            if has_validation and (quick or t.eval_steps)
-            else "no",
-            eval_steps=2 if quick else t.eval_steps,
+            eval_strategy="steps" if has_validation and profile.eval_steps else "no",
+            eval_steps=profile.eval_steps if has_validation else None,
             bf16=False,
             fp16=False,
             gradient_checkpointing=True,

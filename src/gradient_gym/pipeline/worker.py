@@ -7,6 +7,7 @@ from gradient_gym.artifacts.layout import (
     identity,
 )
 from gradient_gym.artifacts.storage import read, run_path, save
+from gradient_gym.config.profiles import EffectiveProfile
 from gradient_gym.pipeline.experiment import execute
 
 
@@ -21,7 +22,12 @@ def main() -> None:
         if sys.argv[3] == "training":
             from gradient_gym.pipeline.training import run_training
 
-            run_training(path, read(path / "request.json")["profile"] == "quick")
+            run_training(
+                path,
+                EffectiveProfile.model_validate(
+                    read(path / "request.json")["effective"]
+                ),
+            )
         else:
             from gradient_gym.evaluation.harness import evaluate
 

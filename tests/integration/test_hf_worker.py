@@ -12,6 +12,7 @@ from gradient_gym.artifacts.layout import locate
 from gradient_gym.artifacts.storage import events, read
 from gradient_gym.artifacts.storage import save as save_json
 from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.config.profiles import QUICK
 from gradient_gym.execution import worker
 from gradient_gym.execution.deployment import bundle
 from gradient_gym.pipeline import preparation
@@ -48,6 +49,7 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
         "recipe": recipe.model_dump(),
         "stage": "training",
         "profile": "quick",
+        "effective": QUICK.model_dump(),
         "training_groups": 384 if failure == "count" else 385,
         "key": "1" * 32,
         "repo": recipe.artifacts.model.repository,
@@ -209,8 +211,11 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     monkeypatch.setattr(worker, "HfApi", lambda **kw: hub)
     if provider == "local":
         writer = ExperimentWriter("fixture", root_dir=tmp_path, key=job["key"])
-        save_json(writer.path / "request.json", {"profile": "quick"})
-        preparation.prepare(writer.path, local, "quick")
+        save_json(
+            writer.path / "request.json",
+            {"profile": "quick", "effective": QUICK.model_dump()},
+        )
+        preparation.prepare(writer.path, local, QUICK)
         monkeypatch.setattr(local_worker, "run_path", lambda key: locate(key, tmp_path))
         monkeypatch.setattr(sys, "argv", ["worker", job["key"], job["key"], "training"])
         launch = local_worker.main

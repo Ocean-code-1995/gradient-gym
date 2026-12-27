@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from gradient_gym.config.models.recipe import Recipe
+    from gradient_gym.config.profiles import EffectiveProfile
 
 
 @dataclass(frozen=True)
@@ -17,7 +18,7 @@ class RunContext:
 
     path: Path
     recipe: Recipe
-    quick: bool
+    profile: EffectiveProfile
     worker_cuda: bool = False
 
 

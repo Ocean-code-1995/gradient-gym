@@ -25,6 +25,7 @@ from gradient_gym.artifacts.storage import (
     save,
 )
 from gradient_gym.config.models.recipe import Profile, Recipe
+from gradient_gym.config.profiles import SMOKE, EffectiveProfile, resolve_profile
 from gradient_gym.evaluation.comparison.paired import persist
 from gradient_gym.evaluation.protocol import protocol
 from gradient_gym.evaluation.seeds import attempt_seed
@@ -57,6 +58,7 @@ def submit(
     args = {
         "recipe": recipe.model_dump(),
         "profile": profile,
+        "effective": resolve_profile(recipe, profile).model_dump(),
         "action": action,
         "source": source,
     }
@@ -159,7 +161,9 @@ def valid_baseline(rows: list[Row], info: Row) -> bool:
     return not expected
 
 
-def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
+def run_real(
+    path: Path, request: Row, recipe: Recipe, effective: EffectiveProfile
+) -> Row:
     """Run a paired experiment or evaluate a previously saved candidate."""
     import shutil
 
@@ -185,7 +189,7 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
             source = path
     else:
         emit(path, "prepare", status="running")
-        report = prepare(path, recipe, profile, request["action"] == "validate")
+        report = prepare(path, recipe, effective, request["action"] == "validate")
         if request["action"] in ("validate", "prepare"):
             return {"rows": report["rows"]}
     if (
@@ -205,7 +209,7 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
         )
     folder = evaluation_dir(source, identity(path), True)
     resolved = Recipe.model_validate(read(file(source, "resolved.json")))
-    info = protocol(resolved, verified(source), profile)
+    info = protocol(resolved, verified(source), effective)
     save(folder / "protocol.json", info)
     save(
         path / "evaluation.json",
@@ -246,15 +250,22 @@ def run_real(path: Path, request: Row, recipe: Recipe) -> Row:
     return {"evaluation": identity(path)}
 
 
-def smoke(path: Path) -> Row:
+def smoke(path: Path, effective: EffectiveProfile = SMOKE) -> Row:
     """Deterministic offline browser/CLI replay with explicit synthetic labeling."""
-    info = {"profile": "smoke", "ids": [1, 2, 3], "attempts": 1}
+    assert effective.max_steps and effective.eval_steps
+    info = {"profile": "smoke", "ids": [1, 2, 3], "attempts": effective.attempts}
     emit(path, "base", status="running", detail="Synthetic • no training or inference")
-    for i in range(1, 11):
+    for i in range(1, effective.max_steps + 1):
         check_cancel(path)
-        emit(path, "training", step=i, total=10, loss=2 / (1 + i / 3))
-        if i % 2 == 0:
-            emit(path, "training", step=i, total=10, eval_loss=2 / (1 + i / 4))
+        emit(path, "training", step=i, total=effective.max_steps, loss=2 / (1 + i / 3))
+        if i % effective.eval_steps == 0:
+            emit(
+                path,
+                "training",
+                step=i,
+                total=effective.max_steps,
+                eval_loss=2 / (1 + i / 4),
+            )
         time.sleep(0.25)
     rows = [
         {
@@ -286,25 +297,16 @@ def execute(path: Path) -> None:
     try:
         writer.start()
         writer.log_config(request["recipe"])
-        save(
-            path / "config/overrides.json",
-            {
-                "profile": request["profile"],
-                "action": request["action"],
-                "max_steps": 10 if request["profile"] == "quick" else None,
-                "eval_steps": 2
-                if request["profile"] == "quick"
-                else recipe.training.eval_steps,
-            },
-        )
+        effective = EffectiveProfile.model_validate(request["effective"])
+        save(path / "config/overrides.json", effective.overrides(request["action"]))
         with (ROOT / ".worker.lock").open("a") as lock:
             if request["profile"] != "smoke":
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             check_cancel(path)
             result = (
-                smoke(path)
+                smoke(path, effective)
                 if request["profile"] == "smoke"
-                else run_real(path, request, recipe)
+                else run_real(path, request, recipe, effective)
             )
         if (path / "evaluation.json").exists():
             parent = run_path(read(path / "evaluation.json")["run"])
