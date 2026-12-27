@@ -23,6 +23,20 @@ dev = ["ruff", "mypy", "pytest", "pytest-cov", "pre-commit", "types-pyyaml", "ht
 [tool.mypy]
 ignore_missing_imports = true
 check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "gradient_gym.config.*",
+    "gradient_gym.schemas.*",
+    "gradient_gym.data.splitting.*",
+    "gradient_gym.training.base",
+    "gradient_gym.training.registry",
+    "gradient_gym.execution.providers.contracts",
+]
+disallow_untyped_defs = true
+warn_return_any = true
+warn_unused_ignores = true
+
 [project.scripts]
 gradient-gym = "gradient_gym.cli.main:main"
 
