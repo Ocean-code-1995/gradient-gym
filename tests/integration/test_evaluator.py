@@ -1,22 +1,25 @@
 """Local evaluation contract using synthetic tasks and disposable fake sessions."""
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Literal
 from unittest.mock import Mock, call
 
 import pytest
 
 from gradient_gym.artifacts.layout import file
-from gradient_gym.artifacts.storage import digest, read, save
+from gradient_gym.artifacts.storage import Row, digest, read, save
 from gradient_gym.config.models.recipe import load_recipe
 from gradient_gym.config.profiles import QUICK
+from gradient_gym.evaluation.contracts import EvaluationContext, Observation
 from gradient_gym.evaluation.evaluators import mbpp
 from gradient_gym.evaluation.protocol import protocol
 from gradient_gym.pipeline import evaluation
 
 
 @pytest.fixture
-def setup_run(tmp_path, monkeypatch):
+def setup_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Row:
     recipe = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
     data = {
         "tasks": [
@@ -48,7 +51,12 @@ def setup_run(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("role", ["base", "sft"])
-def test_attempt_contract(tmp_path, setup_run, monkeypatch, role):
+def test_attempt_contract(
+    tmp_path: Path,
+    setup_run: Row,
+    monkeypatch: pytest.MonkeyPatch,
+    role: Literal["base", "sft"],
+) -> None:
     import transformers
 
     session = Mock()
@@ -56,7 +64,7 @@ def test_attempt_contract(tmp_path, setup_run, monkeypatch, role):
     closed = []
 
     @contextmanager
-    def sandbox(image):
+    def sandbox(image: str) -> Iterator[Mock]:
         assert image == "fake"
         try:
             yield session
@@ -84,6 +92,7 @@ def test_attempt_contract(tmp_path, setup_run, monkeypatch, role):
             "protocol": digest(setup_run),
         }
     ]
+    assert isinstance(transformers.set_seed, Mock)
     transformers.set_seed.assert_called_once_with(1153)
     assert closed == [True]
     assert session.execute.call_args_list == [
@@ -97,15 +106,18 @@ def test_attempt_contract(tmp_path, setup_run, monkeypatch, role):
         text="Example", example="shown"
     )
     assert messages[-1] == {"role": "tool", "content": "result"}
+    assert isinstance(evaluation.emit, Mock)
     evaluation.emit.assert_called_once_with(tmp_path, role, done=1, total=1, mean=0.5)
 
 
 @pytest.mark.parametrize("failure", ["invalid tool call", "timeout", "setup"])
-def test_attempt_failure_closes_session(tmp_path, setup_run, monkeypatch, failure):
+def test_attempt_failure_closes_session(
+    tmp_path: Path, setup_run: Row, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
     closed = []
 
     @contextmanager
-    def sandbox(image):
+    def sandbox(image: str) -> Iterator[Mock]:
         session = Mock()
         session.execute.return_value = (failure != "setup", "")
         try:
@@ -129,11 +141,13 @@ def test_attempt_failure_closes_session(tmp_path, setup_run, monkeypatch, failur
     assert closed == [True]
 
 
-def test_cancel_between_attempts(tmp_path, setup_run, monkeypatch):
+def test_cancel_between_attempts(
+    tmp_path: Path, setup_run: Row, monkeypatch: pytest.MonkeyPatch
+) -> None:
     save(tmp_path / "protocol.json", dict(setup_run, attempts=2))
 
     @contextmanager
-    def sandbox(image):
+    def sandbox(image: str) -> Iterator[Mock]:
         session = Mock()
         session.execute.return_value = (True, "")
         yield session
@@ -152,11 +166,10 @@ def test_cancel_between_attempts(tmp_path, setup_run, monkeypatch):
 
 
 class SyntheticEvaluator:
-    def __init__(self, count=1):
+    def __init__(self, count: int = 1) -> None:
         self.count = count
 
-    def evaluate(self, context):
-        from gradient_gym.evaluation.contracts import Observation
+    def evaluate(self, context: EvaluationContext) -> Iterator[Observation]:
 
         assert context.tasks[0].tests.example == "shown"
         assert context.tools == [{"type": "function"}]
@@ -177,7 +190,9 @@ class SyntheticEvaluator:
 
 
 @pytest.mark.parametrize("count", [0, 2])
-def test_reject_incomplete_or_duplicate(tmp_path, setup_run, count):
+def test_reject_incomplete_or_duplicate(
+    tmp_path: Path, setup_run: Row, count: int
+) -> None:
     with pytest.raises(ValueError, match="Incomplete|Duplicate"):
         evaluation.run_evaluation(
             tmp_path, tmp_path, "base", tmp_path, evaluator=SyntheticEvaluator(count)
@@ -186,7 +201,7 @@ def test_reject_incomplete_or_duplicate(tmp_path, setup_run, count):
 
 
 @pytest.mark.parametrize("failure", ["generation", "harness", "payload", "tests"])
-def test_preflight_before_weights(tmp_path, setup_run, failure):
+def test_preflight_before_weights(tmp_path: Path, setup_run: Row, failure: str) -> None:
     if failure in ("generation", "harness"):
         save(tmp_path / "protocol.json", dict(setup_run, **{failure: "changed"}))
     else:
@@ -197,10 +212,11 @@ def test_preflight_before_weights(tmp_path, setup_run, failure):
             save(file(tmp_path, "dataset-report.json"), {"prepared_hash": digest(data)})
     with pytest.raises(ValueError, match="changed|non-empty"):
         evaluation.run_evaluation(tmp_path, tmp_path, "base", tmp_path)
+    assert isinstance(evaluation.load_model, Mock)
     evaluation.load_model.assert_not_called()
 
 
-def test_synthetic_evaluator_through_storage(tmp_path, setup_run):
+def test_synthetic_evaluator_through_storage(tmp_path: Path, setup_run: Row) -> None:
     from gradient_gym.artifacts import ExperimentReader, ExperimentWriter
     from gradient_gym.artifacts.analytics import seal_evaluation
     from gradient_gym.artifacts.layout import evaluation_dir
@@ -231,7 +247,7 @@ def test_synthetic_evaluator_through_storage(tmp_path, setup_run):
     assert reader.read_task_scores(writer.run_id, writer.run_id).num_rows == 1
 
 
-def test_evaluator_import_is_lightweight():
+def test_evaluator_import_is_lightweight() -> None:
     import subprocess
     import sys
 

@@ -1,9 +1,12 @@
 """Exercise real local manifests, both adapters and a fake process boundary."""
 
 import sys
+from pathlib import Path
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 from saved_runs import PARITY_CASES, saved_parent
 from saved_runs import adapters as adapters
 
@@ -16,7 +19,13 @@ from gradient_gym.pipeline import experiment, lifecycle
 
 
 @pytest.mark.parametrize(("case", "allowed"), PARITY_CASES)
-def test_adapter_matrix(tmp_path, adapters, case, allowed, monkeypatch):
+def test_adapter_matrix(
+    tmp_path: Path,
+    adapters: tuple[TestClient, Mock],
+    case: str,
+    allowed: set[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     client, launch = adapters
     w, recipe, request = saved_parent(tmp_path, case)
     actions = client.get(f"/api/runs/{w.run_id}?root=custom").json()["actions"]
@@ -59,7 +68,9 @@ def test_adapter_matrix(tmp_path, adapters, case, allowed, monkeypatch):
         assert len(list(discover(tmp_path))) == count + 2 * permitted
 
 
-def test_recheck_before_submission_and_worker(tmp_path, adapters):
+def test_recheck_before_submission_and_worker(
+    tmp_path: Path, adapters: tuple[TestClient, Mock]
+) -> None:
     client, launch = adapters
     w, recipe, req = saved_parent(tmp_path, "run")
     job = {**req, "action": "evaluate", "source": w.run_id, "key": uuid4().hex}
@@ -103,7 +114,9 @@ def test_recheck_before_submission_and_worker(tmp_path, adapters):
     "action,expected",
     [("evaluate", ["sft"]), ("fresh", ["base", "sft"]), ("changed", ["base"])],
 )
-def test_baseline_policy_and_failed_child(tmp_path, monkeypatch, action, expected):
+def test_baseline_policy_and_failed_child(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, action: str, expected: list[str]
+) -> None:
     from gradient_gym.artifacts.layout import evaluation_dir
     from gradient_gym.artifacts.manifest import load_manifest
     from gradient_gym.artifacts.reader import verify
@@ -119,7 +132,7 @@ def test_baseline_policy_and_failed_child(tmp_path, monkeypatch, action, expecte
     monkeypatch.setattr(experiment, "protocol", lambda *_: info)
     calls = []
 
-    def stage(path, source, name):
+    def stage(path: Path, source: Path, name: str) -> None:
         calls.append(name)
         if changed:
             save(file(w.path, "training.json"), {})

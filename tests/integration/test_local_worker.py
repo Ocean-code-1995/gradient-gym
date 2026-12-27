@@ -16,7 +16,7 @@ from gradient_gym.pipeline.history import history
 
 
 @pytest.fixture
-def queued(tmp_path, monkeypatch):
+def queued(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(submission, "launch", lambda *_: 123)
     return submission.submit(
         load_recipe(Path("configs/experiments/mbpp-sft.yaml")),
@@ -27,7 +27,7 @@ def queued(tmp_path, monkeypatch):
     )
 
 
-def terminal(path, status):
+def terminal(path: Path, status: str) -> None:
     assert load_manifest(path).status == status
     assert [
         row["status"]
@@ -39,7 +39,7 @@ def terminal(path, status):
 @pytest.mark.parametrize(
     "damage", ["syntax", "recipe", "action", "profile", "source", "missing"]
 )
-def test_malformed_request(queued, damage):
+def test_malformed_request(queued: Path, damage: str) -> None:
     target = queued / "request.json"
     if damage == "syntax":
         target.write_text("{")
@@ -55,7 +55,7 @@ def test_malformed_request(queued, damage):
     assert all(row["status"] == "failed" for row in history(queued.parents[3]))
 
 
-def test_busy_worker(queued):
+def test_busy_worker(queued: Path) -> None:
     with (queued.parents[3] / ".worker.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         with pytest.raises(BlockingIOError):
@@ -64,7 +64,7 @@ def test_busy_worker(queued):
     assert "busy" in events(queued)[-1]["error"]
 
 
-def test_launch_failure(tmp_path, monkeypatch):
+def test_launch_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     key = uuid4().hex
     monkeypatch.setattr(
         processes, "subprocess", Mock(Popen=Mock(side_effect=OSError("launch failed")))
@@ -81,10 +81,10 @@ def test_launch_failure(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("when", ["before", "during"])
-def test_cancellation(queued, monkeypatch, when):
+def test_cancellation(queued: Path, monkeypatch: pytest.MonkeyPatch, when: str) -> None:
     run = Mock()
 
-    def cancel(*args, **kwargs):
+    def cancel(*args: object, **kwargs: object) -> Mock:
         (queued / "cancel").touch()
         return Mock(returncode=0)
 
