@@ -183,12 +183,9 @@ export function Results({
         {run.prepared && (
           <button onClick={() => setInspect(!inspect)}>Inspect labels</button>
         )}
-        {run.prepared &&
-          !active &&
-          !run.candidate &&
-          ["prepare", "baseline", "run", "resume"].includes(run.action) && (
-            <button onClick={resume}>Train from prepared data</button>
-          )}
+        {run.actions.resume === null && (
+          <button onClick={resume}>Train from prepared data</button>
+        )}
         {run.training && (
           <p>
             Full SFT · {run.training.steps} updates ·{" "}
@@ -196,17 +193,15 @@ export function Results({
             {run.training.parameters.toLocaleString()} parameters
           </p>
         )}
-        {run.candidate &&
-          run.prepared &&
-          !active &&
-          run.recipe.data.split.validation > 0 && (
-            <>
-              <button onClick={() => retest(false)}>
-                Evaluate saved weights
-              </button>
-              <button onClick={() => retest(true)}>Refresh both models</button>
-            </>
-          )}
+        {run.actions.evaluate === null && (
+          <button onClick={() => retest(false)}>Evaluate saved weights</button>
+        )}
+        {run.actions.fresh === null && (
+          <button onClick={() => retest(true)}>Refresh both models</button>
+        )}
+        {!active && !run.remote && run.actions.evaluate && (
+          <p>Saved evaluation unavailable: {run.actions.evaluate}</p>
+        )}
         {inspect && (
           <>
             <InfoHint topic="sample" />

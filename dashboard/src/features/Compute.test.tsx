@@ -44,6 +44,11 @@ function record(id: string): Run {
   return {
     id,
     recipe: config,
+    actions: {
+      resume: "Remote job",
+      evaluate: "Remote job",
+      fresh: "Remote job",
+    },
     profile: "quick",
     action: "training",
     created: "",
@@ -237,3 +242,40 @@ it.each([true, false])(
     expect(start).toHaveBeenCalledTimes(expired ? 0 : 1);
   },
 );
+
+it("uses verified actions instead of file presence for saved runs", () => {
+  const run = record("local");
+  delete run.remote;
+  run.status = "succeeded";
+  run.action = "run";
+  run.candidate = true;
+  run.prepared = true;
+  run.actions = {
+    resume: null,
+    evaluate: "Changed weights",
+    fresh: "Changed weights",
+  };
+  const resume = vi.fn(),
+    retest = vi.fn();
+  const view = () => (
+    <Results
+      run={run}
+      active={false}
+      theme="dark"
+      token="x"
+      resume={resume}
+      retest={retest}
+    />
+  );
+  const { rerender } = render(view(), { wrapper: wrapper() });
+  fireEvent.click(screen.getByText("Train from prepared data"));
+  expect(resume).toHaveBeenCalledOnce();
+  expect(screen.queryByText("Evaluate saved weights")).toBeNull();
+  expect(screen.queryByText("Refresh both models")).toBeNull();
+  expect(screen.getByText(/Changed weights/)).toBeTruthy();
+  run.actions = { resume: null, evaluate: null, fresh: null };
+  rerender(view());
+  fireEvent.click(screen.getByText("Evaluate saved weights"));
+  fireEvent.click(screen.getByText("Refresh both models"));
+  expect(retest.mock.calls).toEqual([[false], [true]]);
+});
