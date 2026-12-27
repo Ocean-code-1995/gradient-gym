@@ -7,7 +7,11 @@ from gradient_gym.artifacts.storage import Row
 
 
 def load_jsonl(dataset: str) -> list[Row]:
-    """Read only JSONL files contained under the local data directory."""
+    """Read MBPP-compatible JSONL under data/ without filtering rows.
+
+    Resolve the path before checking containment. Trace validation belongs
+    to the pipeline so rejected examples can be reported together.
+    """
     root = Path("data").resolve()
     path = (root / dataset).resolve()
     if not path.is_relative_to(root) or path.suffix != ".jsonl":

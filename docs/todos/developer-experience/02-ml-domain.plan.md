@@ -1,6 +1,6 @@
 # PR 02 — ML domain documentation
 
-**Draft · Direction agreed; implementation pending approval.** [Roadmap](../README.md#developer-experience--documentation--type-safety) · Depends on [01 · Documentation and typing standards](01-standards.plan.md) · Next: [03 · Application and infrastructure documentation](03-application-infrastructure.plan.md)
+**Awaiting acceptance · Implemented from `56e9bad`.** [Roadmap](../README.md#developer-experience--documentation--type-safety) · Depends on [01 · Documentation and typing standards](01-standards.plan.md) · Next: [03 · Application and infrastructure documentation](03-application-infrastructure.plan.md)
 
 ## Problem and ownership
 
@@ -145,17 +145,21 @@ def compare(
 
 ## Implementation checklist
 
-- [ ] Review [data](../../../src/gradient_gym/data/), [models](../../../src/gradient_gym/models/), [training](../../../src/gradient_gym/training/), [losses](../../../src/gradient_gym/losses/) and [evaluation](../../../src/gradient_gym/evaluation/). Explain ownership, selection limits, grouped splits, fingerprints, pinned revisions and verified handoffs.
-- [ ] Document assistant-only labels, ignored targets, truncation, native parity, placement, checkpoint output and failure modes. Distinguish supported full SFT from future methods.
-- [ ] Describe cancellation, partial observations, seed identity, failure denominators, baseline reuse and aggregate-only course reports. Distinguish required identity from incidental iteration order.
-- [ ] Review numerical routines against [paired scoring](../../../src/gradient_gym/evaluation/comparison/paired.py) and [statistical rationale](../../statistical-evaluation.md). Include definitions, shapes, units, assumptions, edge cases, limitations and references where relevant. Quick remains diagnostic.
-- [ ] Keep prompts, chat templates, tool descriptions, defaults, output schemas and math unchanged. Group evaluation edits together: [evaluator_digest](../../../src/gradient_gym/evaluation/protocol.py) hashes source text and paths, including docstrings. Document fresh baseline inference for new comparisons; never weaken the digest or rewrite old results.
-- [ ] Run `uv run --no-sync pytest -q tests/integration/test_data_pipeline.py tests/integration/test_evaluator.py tests/integration/test_analytics.py tests/unit/training` and `make check`. Confirm historical replay and changed-code rejection.
+- [x] Review [data](../../../src/gradient_gym/data/), [models](../../../src/gradient_gym/models/), [training](../../../src/gradient_gym/training/), [losses](../../../src/gradient_gym/losses/) and [evaluation](../../../src/gradient_gym/evaluation/). Explain ownership, selection limits, grouped splits, fingerprints, pinned revisions and verified handoffs.
+- [x] Document assistant-only labels, ignored targets, truncation, native parity, placement, checkpoint output and failure modes. Distinguish supported full SFT from future methods.
+- [x] Describe cancellation, partial observations, seed identity, failure denominators, baseline reuse and aggregate-only course reports. Distinguish required identity from incidental iteration order.
+- [x] Review numerical routines against [paired scoring](../../../src/gradient_gym/evaluation/comparison/paired.py) and [statistical rationale](../../statistical-evaluation.md). Include definitions, shapes, units, assumptions, edge cases, limitations and references where relevant. Quick remains diagnostic.
+- [x] Keep prompts, chat templates, tool descriptions, defaults, output schemas and math unchanged. Group evaluation edits together: [evaluator_digest](../../../src/gradient_gym/evaluation/protocol.py) hashes source text and paths, including docstrings. Document fresh baseline inference for new comparisons; never weaken the digest or rewrite old results.
+- [x] Run `uv run --no-sync pytest -q tests/integration/test_data_pipeline.py tests/integration/test_evaluator.py tests/integration/test_analytics.py tests/unit/training` and `make check`. Confirm historical replay and changed-code rejection.
 
 **Manual acceptance:** Follow one validation task from loading to scoring using docstrings alone. Explain why a gain of 0.25 is 25 percentage points, not a claim about independent training runs.
 
-**Open decision:** Which formulas need a primary citation beyond the existing statistical notes? Add only references that match the actual implementation.
+**Reference decision:** The paired estimator follows the existing [statistical notes](../../statistical-evaluation.md). The code documents its actual finite-draw endpoints and task weighting; no new statistical method was introduced.
 
 ## Handoff
 
-Record the verified revision, commands, results, exceptions and limitations here before requesting acceptance. No implementation checks have run for this plan yet. After explicit acceptance, add the ML documentation section to `docs/handbook/developer-experience.md` and link it from the [handbook index](../../handbook/README.md).
+Verified against `56e9bad`: the focused command above passed 40 tests. `make check` passed (237 tests, lint, formatting, types and lock); `make web` passed (17 tests, TypeScript and build). Existing Transformers deprecation and bundle-size warnings remain. No real model, Docker evaluation or remote job ran.
+
+Compared parsed Python syntax against main after removing only docstrings: all 26 edited files matched, including prompt literals. The five domain packages passed Ruff's Google docstring checks excluding package and constructor presence (D104/D107). No lint configuration changed.
+
+The evaluator digest changed from `e4cee818c450…` to `63511811390f…`. New comparisons require a fresh baseline rather than reuse of older fingerprints. Historical replay and changed-protocol rejection passed offline. For acceptance, trace a held-out ID through DataPipeline.prepare, questions, MBPPEvaluator and compare; a change from 2/4 to 3/4 is 25 percentage points for that task, not a training-seed estimate. After explicit acceptance, add the ML documentation section to `docs/handbook/developer-experience.md` and link it from the [handbook index](../../handbook/README.md).

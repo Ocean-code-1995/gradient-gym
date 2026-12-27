@@ -16,7 +16,11 @@ class TaskTests:
 
 
 def select_tests(problem: Row) -> TaskTests:
-    """Reject an unusable denominator before loading either model."""
+    """Select the first test for the prompt and all tests for scoring.
+
+    Raises:
+        ValueError: If the list is empty or a test is not a nonblank string.
+    """
     tests = problem.get("test_list")
     if (
         not isinstance(tests, list)

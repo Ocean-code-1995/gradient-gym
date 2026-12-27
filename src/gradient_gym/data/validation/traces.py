@@ -13,7 +13,17 @@ from .integrity import count_isolated_rows
 
 
 def validate(rows: list[Row], recipe: Recipe, profile: EffectiveProfile) -> Row:
-    """Report every malformed row without silently dropping data."""
+    """Validate the full trace pool before applying profile limits.
+
+    Returns:
+        Row count and indexed rejection reasons on schema failure. Otherwise,
+        return task assignments, selected row counts, a source fingerprint
+        and release diagnostics. The course release flag is not a pin.
+
+    Raises:
+        ValueError: If groups cannot be allocated or a conversation crosses
+            a split boundary.
+    """
     errors = []
     fingerprints = []
     for i, row in enumerate(rows):

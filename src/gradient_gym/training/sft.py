@@ -1,4 +1,9 @@
-"""Native pinned TRL SFT, with exact preflight label parity."""
+"""Train all model weights with TRL on prepared assistant targets.
+
+The method verifies native tokenization before optimization and saves a
+candidate for a separate evaluation worker. Validation loss measures token
+prediction, not the fraction of MBPP tests passed.
+"""
 
 from __future__ import annotations
 
@@ -21,7 +26,17 @@ if TYPE_CHECKING:
 
 
 def check_parity(native: Any, expected: list[Row], collator: Any) -> None:
-    """Verify every native row and verify padding in mixed-length batches."""
+    """Compare every native example with its prepared reference in row order.
+
+    Args:
+        native: Trainer dataset for one nonempty partition.
+        expected: Per-trace token IDs and labels before batch padding.
+        collator: Native batch builder used to check the first and last rows.
+
+    Raises:
+        ValueError: If counts, IDs or labels differ, or any sampled padding
+            position contributes to the loss.
+    """
     if native is None or not expected or len(native) != len(expected):
         raise ValueError("TRL dropped training examples")
     for i, row in enumerate(native):
@@ -34,7 +49,11 @@ def check_parity(native: Any, expected: list[Row], collator: Any) -> None:
 
 
 def callback(path: Path) -> Any:
-    """Emit sparse measured points, preserving distinct event identities."""
+    """Build a callback for cancellation and sparse training events.
+
+    Training and validation losses may arrive separately at one optimizer
+    step. Omitted measurements stay absent; nonfinite values fail the run.
+    """
     from transformers import TrainerCallback
 
     class Metrics(TrainerCallback):
@@ -63,10 +82,18 @@ def callback(path: Path) -> Any:
 
 
 class SupervisedFineTuning(TrainingMethod):
-    """Implement supervised fine-tuning with TRL’s native trainer."""
+    """Fine-tune the base model on assistant tokens using native TRL NLL.
+
+    Use the same prepared examples for reference checks and trainer inputs.
+    Validation runs only when a validation partition exists. The saved model
+    is the final candidate, not the checkpoint with the lowest loss.
+    """
 
     def _configure_sft(self, context: RunContext, *, has_validation: bool) -> SFTConfig:
-        """Build native options without initializing a model or trainer."""
+        """Translate effective limits into TRL settings without allocating weights.
+
+        Disable step evaluation when there is no validation partition.
+        """
         from trl import SFTConfig
 
         recipe = context.recipe
@@ -132,7 +159,24 @@ class SupervisedFineTuning(TrainingMethod):
         return trainer
 
     def train(self, context: RunContext) -> TrainingResult:
-        """Verify placement and a finite update before returning artifact paths."""
+        """Train and save a candidate after checking placement and supervision.
+
+        Probe the longest training example before optimization. After training,
+        check a first-layer query projection for a finite change; this is not
+        a claim that every parameter changed or that task performance improved.
+
+        Args:
+            context: Resolved run, placement policy and effective schedule.
+
+        Returns:
+            Candidate and performance paths. Training seconds include any final
+            validation pass but exclude the preflight batch and checkpoint save.
+
+        Raises:
+            ValueError: If prepared inputs, label parity, memory headroom or
+                numerical update checks fail.
+            InterruptedError: If cancellation is detected before saving.
+        """
         import torch
         from transformers import set_seed
 

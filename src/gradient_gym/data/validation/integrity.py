@@ -8,7 +8,11 @@ from gradient_gym.artifacts.storage import Row
 def count_isolated_rows(
     rows: list[Row], fingerprints: list[str], groups: dict[str, list[int]]
 ) -> Counter[str]:
-    """Count selected examples and reject leakage across partitions."""
+    """Count selected rows and reject messages shared across partitions.
+
+    Fingerprints correspond to rows in source order. Repeated conversations
+    within a partition count separately; unselected Quick rows do not count.
+    """
     assignment = {k: name for name, keys in groups.items() for k in keys}
     seen: dict[str, str] = {}
     counts: Counter[str] = Counter()

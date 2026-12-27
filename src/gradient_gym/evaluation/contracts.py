@@ -33,7 +33,12 @@ class EvaluationSettings:
 
 @dataclass(frozen=True)
 class EvaluationContext:
-    """One worker's model and base tokenizer, never an experiment path."""
+    """Supply the evaluator with inputs, not the experiment directory.
+
+    The worker loads one model and the base tokenizer for either role.
+    Tasks contain original questions and tests, not SFT labels. Use the
+    cancellation callback between attempts so recorded progress survives.
+    """
 
     model: Any
     tokenizer: Any
@@ -45,7 +50,13 @@ class EvaluationContext:
 
 
 class Observation(BaseModel):
-    """One local fractional test score, including failed attempts."""
+    """Record one completed attempt for validation and paired analysis.
+
+    The zero-based attempt and task ID identify the pair across roles.
+    Score is passed / total in [0, 1]; seconds measure elapsed attempt time.
+    The protocol digest binds the row to one comparison design. A measured
+    zero is a result, whereas a missing attempt prevents publication.
+    """
 
     model_config = ConfigDict(
         strict=True, frozen=True, extra="forbid", allow_inf_nan=False

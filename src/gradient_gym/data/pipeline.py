@@ -1,4 +1,9 @@
-"""Run-directory independent, staged MBPP preparation."""
+"""Prepare training and evaluation inputs without requiring a run directory.
+
+DataPipeline coordinates source loading, trace validation, grouped splitting
+and SFT preprocessing. The experiment adapter in pipeline.preparation persists
+the resulting PreparedDataset for training and evaluation workers.
+"""
 
 from gradient_gym.artifacts.storage import Row, digest
 from gradient_gym.config.models.recipe import Recipe
@@ -11,7 +16,18 @@ from .validation.traces import validate as validate_traces
 
 
 class DataPipeline:
-    """Coordinate one active source. Loading again invalidates prior stages."""
+    """Coordinate reproducible preparation for one active source at a time.
+
+    Use the stages individually to inspect rejected rows before tokenization,
+    or call run for the same checks in one pass. Reloading invalidates prior
+    reports and splits; revalidating invalidates the previous split.
+
+    Args:
+        recipe: Experiment settings copied before resolving source revisions.
+        profile: Effective limits on the number of distinct tasks per split.
+        reviewed_groups: Expected count of distinct source tasks for a reviewed
+            run. When supplied, the dataset revision must also match the recipe.
+    """
 
     def __init__(
         self,
@@ -30,7 +46,7 @@ class DataPipeline:
         self._report_key = ""
 
     def load(self) -> ResolvedSource:
-        """Pin revisions without modifying the caller's recipe."""
+        """Resolve pinned inputs and begin a new preparation without mutating the recipe."""
         source = mbpp.source(self._recipe)
         self._source = source
         self._source_key = self._fingerprint(source)
@@ -52,7 +68,15 @@ class DataPipeline:
             raise ValueError("Stale or mismatched source; load again")
 
     def validate(self, source: ResolvedSource) -> ValidationReport:
-        """Collect rejection details and check provisional groups for leakage."""
+        """Collect rejection details and check provisional groups for leakage.
+
+        Returns:
+            A report that can be saved even if malformed rows prevent splitting.
+
+        Raises:
+            ValueError: If the source changed, the split is infeasible or identical
+                conversations would appear in different selected partitions.
+        """
         self._check_source(source)
         report = ValidationReport(
             validate_traces(source.rows, source.recipe, self._profile)
@@ -72,7 +96,12 @@ class DataPipeline:
         report.require_valid()
 
     def split(self, source: ResolvedSource, report: ValidationReport) -> DatasetSplits:
-        """Accept audited assignments only after checking reviewed source identity."""
+        """Accept assignments only for this pipeline's current source and report.
+
+        Raises:
+            ValueError: If either input is stale, rows were rejected or the source
+                differs from the reviewed revision or task count.
+        """
         self._check_source(source)
         self._check_report(report)
         if self._reviewed_groups is not None and (
@@ -88,7 +117,26 @@ class DataPipeline:
     def prepare(
         self, splits: DatasetSplits, preprocessor: SFTPreprocessor | None = None
     ) -> PreparedDataset:
-        """Encode approved rows and join original validation questions by task ID."""
+        """Transform validated splits into training and evaluation inputs.
+
+        Both training and validation traces supply SFT loss targets. For the
+        separate benchmark comparison, join validation IDs to original MBPP
+        questions and tests without exposing teacher solutions.
+
+        Args:
+            splits: Current assignments returned by this instance's split method.
+            preprocessor: SFT transformation to use. By default, construct one
+                with the tokenizer from the resolved model revision.
+
+        Returns:
+            Aligned conversations and token labels, benchmark tasks and tools,
+            the resolved recipe and quality diagnostics. A training-only split
+            has no validation questions.
+
+        Raises:
+            ValueError: If inputs changed, targets are invalid or benchmark
+                questions cannot be matched unambiguously.
+        """
         if not isinstance(splits, DatasetSplits) or splits is not self._splits:
             raise ValueError("Stale or mismatched splits; validate and split again")
         self._check_source(splits.source)
@@ -127,6 +175,10 @@ class DataPipeline:
         return PreparedDataset(recipe, payload, report)
 
     def run(self, preprocessor: SFTPreprocessor | None = None) -> PreparedDataset:
-        """Run the same gates without writing experiment artifacts."""
+        """Load and prepare a fresh source without writing experiment artifacts.
+
+        Omit the preprocessor to defer tokenizer loading until validation and
+        split checks pass.
+        """
         source = self.load()
         return self.prepare(self.split(source, self.validate(source)), preprocessor)

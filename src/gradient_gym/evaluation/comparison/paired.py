@@ -1,4 +1,8 @@
-"""Course-style paired task bootstrap; never resample attempts independently."""
+"""Compare recorded base and candidate scores without loading either model.
+
+Both initial publication and offline replay use the same task-level
+estimator. See docs/statistical-evaluation.md for the sampling rationale.
+"""
 
 from pathlib import Path
 from random import Random
@@ -13,7 +17,31 @@ DEFAULT_DRAWS = 5000
 
 
 def compare(rows: list[Row], protocol: Row, draws_count: int = DEFAULT_DRAWS) -> Row:
-    """Compute mean fractional-test gain and 95% paired interval in points."""
+    """Estimate the paired performance difference between two checkpoints.
+
+    For each task and role, average passed / total over repeated attempts.
+    Give each task equal weight: gain_pp = 100 * mean(sft_score - base_score).
+    Resample task differences with replacement, keeping both roles together.
+    This treats tasks, not repeated attempts, as independent sampling units.
+
+    The 95% percentile interval uses the sorted bootstrap gains after trimming
+    2.5% at each end. It describes task variation conditional on this checkpoint
+    pair, not variation across independent training seeds. Only development
+    runs receive a directional verdict; an interval touching zero is inconclusive.
+
+    Args:
+        rows: One observation per role, task ID and zero-based attempt.
+        protocol: Shared task IDs, attempt budget and evaluation identity.
+        draws_count: Number of bootstrap resamples, either 5,000 or 10,000.
+
+    Returns:
+        Fractional base and SFT means, gain and interval in percentage points,
+        per-task differences in fractions, outcome counts and verdict.
+
+    Raises:
+        ValueError: If the design or draw count is invalid, pairs are missing
+            or duplicated, or observations conflict with the protocol.
+    """
     if draws_count not in (5000, 10000):
         raise ValueError("Use 5000 or 10000 bootstrap draws")
     ids = sorted(protocol["ids"])
@@ -80,7 +108,11 @@ def compare(rows: list[Row], protocol: Row, draws_count: int = DEFAULT_DRAWS) ->
 
 
 def persist(folder: Path, rows: list[Row], protocol: Row) -> Row:
-    """Persist measured attempts and regenerate the user-facing reports from disk."""
+    """Write attempts, replay them from Parquet and publish paired reports.
+
+    Return the same comparison stored as JSON and summarized in Markdown.
+    The caller seals the child evaluation after successful publication.
+    """
     from gradient_gym.artifacts.analytics import parquet
     from gradient_gym.artifacts.storage import atomic_text
 
@@ -109,7 +141,12 @@ Better / worse / tied: {report["better"]} / {report["worse"]} / {report["tied"]}
 
 
 def replay(folder: Path, draws_count: int = DEFAULT_DRAWS) -> Row:
-    """Recompute statistics without inference."""
+    """Recompute a paired report from saved attempts and their original protocol.
+
+    Changing the draw count affects resampling only. No inference runs and
+    the stored report is not overwritten. Aggregate course logs alone are
+    insufficient for this operation.
+    """
     import pyarrow.parquet as pq
 
     return compare(
