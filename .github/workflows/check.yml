@@ -2,7 +2,27 @@ name: Check
 on: pull_request
 permissions:
   contents: read
+env:
+  HF_HUB_OFFLINE: '1'
+  CUDA_VISIBLE_DEVICES: ''
 jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Check installed core and extracted training worker
+        run: python3 scripts/ci/probe.py "${{ matrix.python }}"
+      - name: Report installation checks
+        if: always()
+        run: echo "Python ${{ matrix.python }} · core CLI and training worker · ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+
   offline:
     runs-on: ubuntu-latest
     steps:
@@ -14,8 +34,10 @@ jobs:
         with:
           node-version: 22
       - run: make install
-      - run: make check
+      - name: Check Python and publish source coverage
+        run: |
+          export PYTEST_ADDOPTS="--cov=gradient_gym --cov-report=term --cov-report=markdown:$GITHUB_STEP_SUMMARY"
+          make check
         env:
-          HF_HUB_OFFLINE: '1'
           UV_OFFLINE: '1'
       - run: make web

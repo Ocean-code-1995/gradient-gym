@@ -3,12 +3,12 @@ PY := uv run --no-sync
 install:
 	uv sync --locked --all-extras
 format:
-	$(PY) ruff format src tests
+	$(PY) ruff format src tests scripts/ci
 lint:
-	$(PY) ruff check src tests
-	$(PY) ruff format --check src tests
+	$(PY) ruff check src tests scripts/ci
+	$(PY) ruff format --check src tests scripts/ci
 typecheck:
-	$(PY) mypy src --follow-imports=silent
+	$(PY) mypy src scripts/ci --follow-imports=silent
 test:
 	$(PY) pytest -q
 test-cov:
