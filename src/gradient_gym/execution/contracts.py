@@ -45,16 +45,23 @@ class DeviceReceipt(Receipt):
 
 
 class ProbeReceipt(DeviceReceipt):
+    """Report worker placement without claiming a training update."""
     stage: Literal["probe"]
 
 
 class EvaluationReceipt(Receipt):
+    """Carry official command and aggregate logs, not local training events."""
     stage: Literal["evaluation"]
     command: list[str]
     logs: list[str]
 
 
 class TrainingReceipt(DeviceReceipt):
+    """Bind model files and the uploaded revision to an approved training run.
+
+    The effective profile fixes the expected update count and validation
+    cadence. Missing optional performance measurements do not imply zero.
+    """
     stage: Literal["training"]
     effective: EffectiveProfile
     files: dict[str, str]
@@ -62,7 +69,11 @@ class TrainingReceipt(DeviceReceipt):
     metadata: dict[str, dict[str, Any]]
 
     def check_metrics(self) -> None:
-        """Require one measured loss per update and every scheduled validation."""
+        """Check one training loss per optimizer update and scheduled validation.
+
+        When validation is enabled, require a final measurement even between
+        scheduled steps. Count actual event fields, not projected table rows.
+        """
         perf = Performance.model_validate(self.metadata["training/performance.json"])
         schedule = self.effective
         if not perf.weight_update or (
@@ -143,7 +154,15 @@ def _legacy_profile(plan: dict[str, Any]) -> EffectiveProfile | None:
 
 
 def validate_receipt(plan: dict[str, Any], data: dict[str, Any]) -> None:
-    """Check schema, attempt, stage and evidence without rewriting the source."""
+    """Check worker evidence against the original stage and request key.
+
+    For training, compare the recorded schedule before validating measurements.
+    Legacy normalization is in memory only; never rewrite the source receipt.
+
+    Raises:
+        ReceiptError: If stage, key, version or training evidence conflicts.
+        ValueError: If structured receipt or profile validation fails.
+    """
     if not isinstance(data, dict):
         raise ReceiptError("Expected a job receipt object")
     stage = plan["stage"]

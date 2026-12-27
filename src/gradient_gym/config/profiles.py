@@ -8,7 +8,12 @@ from .models.recipe import Contract, Profile, Recipe
 
 
 class EffectiveProfile(Contract):
-    """Versioned limits in distinct tasks, optimizer updates and attempts per task."""
+    """Freeze effective limits for the worker and subsequent receipt checks.
+
+    Quick caps distinct training and validation tasks and optimizer updates.
+    Development uses the full selected groups; zero attempts means no task
+    comparison. Recorded schedules must not drift with later preset changes.
+    """
 
     model_config = ConfigDict(frozen=True)
     version: Literal[1]
