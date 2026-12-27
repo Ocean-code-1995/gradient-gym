@@ -8,7 +8,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import Any, TypedDict
 
 import yaml
 
@@ -30,6 +30,16 @@ from .layout import (
 from .manifest import Manifest, inventory, load_manifest, provenance
 from .redaction import redact
 from .serialization import Row, atomic_text, read, save
+
+
+class EvaluationPayload(TypedDict):
+    """Pair a scoring protocol with its recorded attempts for publication.
+
+    The comparison layer checks version-specific fields and pairing at runtime.
+    """
+
+    protocol: Row
+    attempts: list[Row]
 
 
 class ExperimentWriter:
@@ -204,7 +214,7 @@ class ExperimentWriter:
             raise ValueError("Checkpoint mismatch")
         self._log("checkpoints/manifest.json", {"digest": key, "retained": True})
 
-    def log_evaluation(self, evaluation: Row) -> str:
+    def log_evaluation(self, evaluation: EvaluationPayload) -> str:
         """Publish paired results as a child of the open experiment run.
 
         Persist the attempts and protocol, compute the report and seal the
@@ -273,7 +283,11 @@ class ExperimentWriter:
 
 
 def write_experiment(
-    *, config: Row, metrics: list[Row], evaluation: Row | None = None, **kwargs: Any
+    *,
+    config: Row,
+    metrics: list[Row],
+    evaluation: EvaluationPayload | None = None,
+    **kwargs: Any,
 ) -> str:
     """Import completed observations, returning their new local run ID."""
     with ExperimentWriter(**kwargs) as writer:
