@@ -33,11 +33,11 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 ## After the engineering quality series — Data and evaluation
 
 1. [Data pipeline refactoring](data-pipeline-refactoring.plan.md) · Merged in #20. Typed preparation is independent of run storage. Use `DataPipeline` for coordination and `SFTPreprocessor` for supervised examples.
-2. [Evaluator refactoring](evaluator-refactoring.plan.md) · Awaiting acceptance. Local MBPP consumes verified tasks and tools; comparison and experiment storage remain separate.
+2. [Evaluator refactoring](evaluator-refactoring.plan.md) · Merged in #21. Local MBPP consumes verified tasks and tools; comparison and experiment storage remain separate.
 
 ## Developer experience — Documentation & type safety
 
-**Planned after the Evaluator refactor and before Runpod, DPO and Spectrum.** Deliver five sequential PRs. These are plan numbers, not GitHub PR numbers. Each linked plan owns its examples, implementation checklist, verification and acceptance record.
+**PR 01 awaiting acceptance · PRs 02–05 planned before Runpod, DPO and Spectrum.** Deliver five sequential PRs. These are plan numbers, not GitHub PR numbers. Each linked plan owns its examples, implementation checklist, verification and acceptance record.
 
 | Plan | Outcome |
 |---|---|
