@@ -24,7 +24,11 @@ from .quotes import pinned
 
 
 def ingest(path: Path, rows: list[Row], final: bool = False) -> bool:
-    """Commit contiguous observations; leave gaps for the durable receipt."""
+    """Import contiguous observations without treating a live gap as failure.
+
+    The durable receipt supplies missing measurements. Event IDs belong to
+    the journal, not to rows projected into a training metrics table.
+    """
     key = identity(path)
     pending: dict[int, Observation] = {}
     for row in rows:
@@ -89,7 +93,11 @@ class ReceiptPending(Exception):
 
 
 def complete(api: Services, path: Path, plan: Row) -> None:
-    """A completed job is not successful until its receipt validates."""
+    """Validate the durable receipt before importing a completed job.
+
+    Provider completion alone does not establish local success. Validate
+    stage-specific evidence and preserve the approved revision and schedule.
+    """
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "result.json"
         try:

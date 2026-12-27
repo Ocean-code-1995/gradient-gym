@@ -30,6 +30,7 @@ class LocalRequest(Contract):
 
     @model_validator(mode="after")
     def check_request(self) -> Self:
+        """Reject inconsistent action, source or profile before acquiring hardware."""
         validate_shape(self.recipe, self.profile, self.action, self.source)
         if self.profile != self.effective.profile:
             raise ValueError("Profile differs from the saved schedule")
@@ -66,7 +67,12 @@ def _run(writer: ExperimentWriter) -> Row:
 
 
 def execute(path: Path) -> None:
-    """Seal failures and cancellations even when persisted inputs are invalid."""
+    """Finalize one local request, including validation and cancellation failures.
+
+    Real runs compete for a nonblocking lock in the output root. Smoke skips
+    the accelerator lock. Seal any child evaluation before marking success.
+    A publication failure can leave a run requiring explicit recovery.
+    """
     writer = ExperimentWriter.attach(path)
     try:
         result = _run(writer)

@@ -44,7 +44,22 @@ def _baseline(path: Path, source: Path, previous: Path, info: Row, fresh: bool) 
 def run_real(
     path: Path, request: Row, recipe: Recipe, effective: EffectiveProfile
 ) -> Row:
-    """Run a paired experiment or evaluate a previously saved candidate."""
+    """Coordinate a local action using the recorded schedule.
+
+    Preparation and baseline actions can return early. A development run
+    without validation trains only. Resume trains from prepared inputs;
+    saved evaluation uses an existing candidate. Fresh bypasses baseline reuse.
+
+    Args:
+        path: Current request directory, also the source for a new run.
+        request: Validated action, profile and optional source identity.
+        recipe: Requested settings for eligibility and preparation.
+        effective: Recorded limits shared by the isolated stages.
+
+    Returns:
+        Completion metadata for the writer. A saved evaluation belongs to
+        the source run but is identified by the current request ID.
+    """
     profile = request["profile"]
     source = (
         require_source(

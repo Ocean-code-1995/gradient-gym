@@ -77,6 +77,7 @@ def validate(req: Request) -> None:
 
 
 def pinned(value: str) -> str:
+    """Require a full lowercase commit identifier rather than a moving Hub ref."""
     if not re.fullmatch("[a-f0-9]{40}", value or ""):
         raise ValueError("Missing immutable revision")
     return value
@@ -152,7 +153,15 @@ def _cost(hourly: float, minutes: int, increment: int) -> float:
 
 
 def review(api: Services, root: Path, req: Request) -> tuple[Row, bytes]:
-    """Resolve a single paid stage. No reservation or remote writes."""
+    """Quote one remote stage without reserving hardware or submitting a job.
+
+    Check live stock, account credits and estimated timeout exposure in USD.
+    The estimate rounds up to billing increments; it is not a billing cap.
+
+    Returns:
+        An expiring plan for approval and the exact worker archive bytes.
+        Submission repeats review to detect changes.
+    """
     validate(req)
     check_destination(root)
     execution = req.recipe.execution
