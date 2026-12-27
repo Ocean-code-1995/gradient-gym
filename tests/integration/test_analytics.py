@@ -74,11 +74,14 @@ def test_portable_evaluation(tmp_path, monkeypatch):
     assert read(evaluation_path(path) / "manifest.json")["metadata"] == metadata
     assert (copy / initial["path"] / "report.md").read_text() == initial["report"]
     assert pq.read_table(copy / again["path"] / "results.parquet").num_rows == 2
+    comparisons = (copy / initial["path"]).parents[1]
+    existing = set(comparisons.rglob("*"))
     with pytest.raises(ValueError, match="one evaluation"):
         analyze(copy, keys * 2)
     (evaluation_path(path) / "attempts.parquet").write_bytes(b"damaged")
     with pytest.raises(ValueError, match="Damaged"):
         analyze(copy, keys)
+    assert set(comparisons.rglob("*")) == existing
 
 
 def test_only_dated_runs_and_evaluations_are_visible(tmp_path):
