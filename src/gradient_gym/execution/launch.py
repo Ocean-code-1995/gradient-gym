@@ -62,7 +62,16 @@ def main() -> None:
                     logs.append(line.rstrip())
             if proc.wait():
                 raise RuntimeError("Course evaluator failed")
-        publish({"key": job["key"], "command": command, "logs": logs, "events": []})
+        publish(
+            {
+                "version": job["receipt_version"],
+                "stage": "evaluation",
+                "key": job["key"],
+                "command": command,
+                "logs": logs,
+                "events": [],
+            }
+        )
     else:
         subprocess.run(
             [

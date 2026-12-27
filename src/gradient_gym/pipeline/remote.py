@@ -13,6 +13,7 @@ from gradient_gym.artifacts.layout import component, locate
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import Row, emit, read, save
 from gradient_gym.config.profiles import EffectiveProfile
+from gradient_gym.execution.contracts import ReceiptError
 from gradient_gym.execution.deployment import dispatch, stage_bundle
 
 from .quotes import Request, review
@@ -177,6 +178,9 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
                         "failed",
                         error="HF completed but the receipt was still missing after 5 minutes. Inspect the private bucket.",
                     )
+                    return plan
+                except ReceiptError as exc:
+                    writer.finish("failed", error=str(exc))
                     return plan
                 except (
                     KeyError,

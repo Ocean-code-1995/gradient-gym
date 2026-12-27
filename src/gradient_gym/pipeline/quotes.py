@@ -138,6 +138,7 @@ def resolve_inputs(api: Any, root: Path, req: Request, account: str) -> Row:
             extra["training_groups"] = count
     return {
         **req.model_dump(),
+        "receipt_version": 1,
         "recipe": cfg.model_dump(),
         "repo": repo,
         "account": account,

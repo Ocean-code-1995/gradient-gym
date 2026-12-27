@@ -4,12 +4,12 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from huggingface_hub.errors import EntryNotFoundError
-from pydantic import BaseModel, ConfigDict, Field
 
 from gradient_gym.artifacts.analytics import seal_evaluation
+from gradient_gym.artifacts.events.observation import Observation
 from gradient_gym.artifacts.layout import component, evaluation_dir, identity, locate
 from gradient_gym.artifacts.manifest import fingerprint, load_manifest
 from gradient_gym.artifacts.storage import (
@@ -21,34 +21,11 @@ from gradient_gym.artifacts.storage import (
     redact,
     save,
 )
+from gradient_gym.execution.contracts import validate_receipt
 from gradient_gym.execution.launch import COURSE_COMMAND_V1
 from gradient_gym.execution.providers.huggingface import private_model
 
 from .quotes import pinned
-
-
-class Observation(BaseModel):
-    """Only recognized scalar fields may enter the local event stream."""
-
-    model_config = ConfigDict(strict=True, allow_inf_nan=False, extra="forbid")
-    version: Literal[1]
-    id: int = Field(gt=0)
-    run_id: str
-    stage: Literal["probe", "training", "preflight"]
-    time: str
-    step: int | None = Field(None, ge=0)
-    total: int | None = None
-    loss: float | None = None
-    eval_loss: float | None = None
-    learning_rate: float | None = None
-    grad_norm: float | None = None
-    epoch: float | None = None
-    train_samples_per_second: float | None = None
-    device: str | None = None
-    hardware: str | None = None
-    precision: str | None = None
-    detail: str | None = None
-    vram: int | None = None
 
 
 def ingest(path: Path, rows: list[Row], final: bool = False) -> bool:
@@ -204,6 +181,7 @@ def complete(api: Any, path: Path, plan: Row) -> None:
         if fingerprint(target) != (Path(tmp) / "sha256").read_text().strip():
             raise ValueError("Receipt checksum mismatch")
         data = redact(read(target))
+    validate_receipt(plan, data)
     if data["key"] != identity(path):
         raise ValueError("Wrong attempt")
     rows = data["events"]
@@ -218,21 +196,6 @@ def complete(api: Any, path: Path, plan: Row) -> None:
         {**data["probe"], "trl": data.get("trl"), "cuda": data.get("cuda")},
     )
     if plan["stage"] == "training":
-        if plan["profile"] == "quick":
-            for field, steps in [
-                ("loss", range(1, 11)),
-                ("eval_loss", range(2, 11, 2)),
-            ]:
-                if [r["step"] for r in rows if field in r] != list(steps):
-                    raise ValueError("Incomplete Quick measurements")
-        perf = data["metadata"]["training/performance.json"]
-        if (
-            not perf["weight_update"]
-            or perf["steps"] <= 0
-            or perf["seconds"] < 0
-            or perf["parameters"] <= 0
-        ):
-            raise ValueError("Unverified training")
         plan.update(revision=data["revision"], files=data["files"])
         plan["size"] = validate_files(api, plan)
         for name in (

@@ -75,6 +75,8 @@ def main() -> None:
     os.environ["GG_EVENT_STREAM"] = "/output"
     result: Row = {
         "key": writer.run_id,
+        "version": job["receipt_version"],
+        "stage": job["stage"],
         "probe": probe(placement),
         "trl": trl.__version__,
         "cuda": torch.version.cuda,

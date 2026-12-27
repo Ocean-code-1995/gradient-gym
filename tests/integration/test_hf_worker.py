@@ -48,6 +48,7 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     job = {
         "recipe": recipe.model_dump(),
         "stage": "training",
+        "receipt_version": 1,
         "profile": "quick",
         "effective": QUICK.model_dump(),
         "training_groups": 384 if failure == "count" else 385,
@@ -170,9 +171,11 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
         def run():
             invocations.append("train")
             (callback,) = kwargs["callbacks"]
-            state = Obj(global_step=2, max_steps=10)
-            for logs in ({"loss": 0.5}, {"eval_loss": 0.0}):
-                callback.on_log(None, state, None, logs=logs)
+            for step in range(1, 11):
+                state = Obj(global_step=step, max_steps=10)
+                callback.on_log(None, state, None, logs={"loss": 0.5})
+                if step % 2 == 0:
+                    callback.on_log(None, state, None, logs={"eval_loss": 0.0})
             model.weight.data.add_(1)
             return Obj(global_step=10, training_loss=0.1, metrics={})
 
@@ -261,6 +264,9 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
         (recipe.model.name, recipe.model.revision),
         (job["repo"], "c" * 40),
     ]
+    from gradient_gym.execution.contracts import validate_receipt
+
+    validate_receipt(job, receipts[0])
     assert receipts[0]["metadata"]["training/performance.json"]["weight_update"]
     assert receipts[0]["events"][0]["stage"] == "probe"
     assert [read(p) for p in sorted(tmp_path.glob("event-*.json"))] == receipts[0][

@@ -41,3 +41,13 @@ def test_sft_settings(tmp_path, quick, valid, steps, strategy, interval):
     assert args.seed == recipe.experiment.seed
     assert args.save_strategy == "no"
     assert args.logging_steps == 1
+
+
+def test_recorded_cadence(tmp_path):
+    recipe = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
+    effective = resolve_profile(recipe, "quick").model_copy(update={"eval_steps": 3})
+    context = RunContext(tmp_path, recipe, effective)
+    assert (
+        SupervisedFineTuning()._configure_sft(context, has_validation=True).eval_steps
+        == 3
+    )
