@@ -14,6 +14,8 @@ from gradient_gym.artifacts.layout import (
     identity,
     locate,
 )
+from gradient_gym.artifacts.manifest import load_manifest
+from gradient_gym.artifacts.reader import verify
 from gradient_gym.artifacts.storage import (
     ROOT,
     Row,
@@ -25,11 +27,16 @@ from gradient_gym.artifacts.storage import (
     save,
 )
 from gradient_gym.config.models.recipe import Profile, Recipe
-from gradient_gym.config.profiles import SMOKE, EffectiveProfile, resolve_profile
+from gradient_gym.config.profiles import SMOKE, EffectiveProfile
 from gradient_gym.evaluation.comparison.paired import persist
 from gradient_gym.evaluation.protocol import protocol
 from gradient_gym.evaluation.seeds import attempt_seed
 from gradient_gym.pipeline.control import check_cancel
+from gradient_gym.pipeline.eligibility import (
+    PREPARED_FILES,
+    require_source,
+    validate_operation,
+)
 from gradient_gym.pipeline.preparation import prepare, verified
 
 
@@ -42,10 +49,6 @@ def submit(
     root_override: Path | None = None,
 ) -> Path:
     """Create a job once per key. The worker survives browser closure."""
-    if recipe.execution.provider != "local":
-        raise ValueError("Use gradient-gym jobs review before remote execution")
-    if source and profile == "smoke":
-        raise ValueError("Synthetic replays have no trained candidate to evaluate")
     root = (
         root_override
         or Path(recipe.artifacts.output_dir or ROOT).expanduser().resolve()
@@ -58,15 +61,14 @@ def submit(
     args = {
         "recipe": recipe.model_dump(),
         "profile": profile,
-        "effective": resolve_profile(recipe, profile).model_dump(),
+        "effective": validate_operation(
+            root, recipe, profile, action, source
+        ).model_dump(),
         "action": action,
         "source": source,
     }
-    from gradient_gym.artifacts.storage import redact
     from gradient_gym.artifacts.writer import ExperimentWriter
 
-    if redact(args) != args:
-        raise ValueError("Remove credentials from experiment metadata")
     exp = recipe.experiment
     try:
         writer = ExperimentWriter(
@@ -168,21 +170,25 @@ def run_real(
     import shutil
 
     profile = request["profile"]
+    source = (
+        require_source(
+            path.parents[3],
+            request["source"],
+            request["action"],
+            recipe,
+            profile,
+            effective,
+        )
+        if request["source"]
+        else path
+    )
     if request["action"] in ("run", "resume"):
         from gradient_gym.models.loading import preflight
 
         preflight(recipe, path)
-    source = run_path(request["source"]) if request["source"] else path
     previous = source
     if source != path:
-        if request["action"] != "resume" and not (file(source, "candidate")).is_dir():
-            raise ValueError("No completed candidate")
-        for f in (
-            "resolved.json",
-            "dataset-report.json",
-            "prepared.json",
-            "split-manifest.json",
-        ):
+        for f in PREPARED_FILES:
             file(path, f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file(source, f), file(path, f))
         if request["action"] == "resume":
@@ -217,7 +223,7 @@ def run_real(
     )
     original = (
         evaluation_dir(previous, identity(previous))
-        if (previous / "evaluation.json").exists()
+        if request["action"] != "fresh" and (previous / "evaluation.json").exists()
         else None
     )
     if (
@@ -225,8 +231,17 @@ def run_real(
         and original is not None
         and (original / "base.json").exists()
         and read(original / "protocol.json") == info
-        and request["action"] != "fresh"
     ):
+        record = load_manifest(original)
+        if (
+            record.status != "succeeded"
+            or record.run_id != identity(previous)
+            or record.evaluation_id != identity(previous)
+            or not {"base.json", "protocol.json"}
+            <= {item.path for item in record.artifacts}
+            or verify(original)
+        ):
+            raise ValueError("Unverified baseline; use fresh evaluation")
         rows = read(original / "base.json")
         if not valid_baseline(rows, info):
             raise ValueError("Incomplete baseline")
@@ -238,8 +253,21 @@ def run_real(
         return {"baseline": identity(path)}
     if source == path:
         stage(path, source, "training")
+    if source != path:
+        # Baseline inference can run for hours. Recheck the sealed parent before SFT inference.
+        require_source(
+            path.parents[3],
+            request["source"],
+            request["action"],
+            recipe,
+            profile,
+            effective,
+        )
     checkpoint_hash = read(file(source, "training.json"))["candidate_digest"]
-    if candidate_digest(file(source, "candidate")) != checkpoint_hash:
+    if (
+        source == path
+        and candidate_digest(file(source, "candidate")) != checkpoint_hash
+    ):
         raise ValueError("Saved candidate changed; refusing comparison")
     save(
         folder / "candidate.json", {"run": identity(source), "digest": checkpoint_hash}

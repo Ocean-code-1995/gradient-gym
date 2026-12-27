@@ -1,5 +1,6 @@
 """Shared job history and replay projections."""
 
+from contextlib import suppress
 from pathlib import Path
 
 from gradient_gym.artifacts.layout import (
@@ -11,6 +12,10 @@ from gradient_gym.artifacts.layout import (
 )
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import ROOT, Row, digest, events, read
+from gradient_gym.config.models.recipe import Recipe
+from gradient_gym.execution.contracts import Performance
+
+from .eligibility import available_actions
 
 TERMINAL = {"succeeded", "failed", "cancelled", "interrupted"}
 
@@ -75,15 +80,28 @@ def evaluation_path(path: Path) -> Path:
     return evaluation_dir(owner, key)
 
 
+def _optional_record(path: Path, name: str) -> Row:
+    """Keep the action diagnostics visible when an archived file is unreadable."""
+    try:
+        value = read(file(path, name))
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def details(path: Path) -> Row:
     """Return compact browser data without raw training examples."""
     row = summary(path)
     if (path / "remote.json").exists():
         row["remote"] = read(path / "remote.json")
-    if (file(path, "split-manifest.json")).exists():
-        data = read(file(path, "split-manifest.json"))
-        row["split"] = {k: len(v) for k, v in data.get("assignments", {}).items()}
-        row["counts"] = data.get("counts", {})
+    if data := _optional_record(path, "split-manifest.json"):
+        groups, counts = data.get("assignments"), data.get("counts", {})
+        if isinstance(groups, dict) and all(
+            isinstance(v, list) for v in groups.values()
+        ):
+            row["split"] = {k: len(v) for k, v in groups.items()}
+        if isinstance(counts, dict) and all(type(v) is int for v in counts.values()):
+            row["counts"] = counts
     if (path / "evaluation.json").exists():
         try:
             result = evaluation_path(path) / "comparison.json"
@@ -92,12 +110,18 @@ def details(path: Path) -> Row:
             result = path / "missing"
         if result.exists():
             row["result"] = read(result)
-    if (file(path, "training.json")).exists():
-        row["training"] = read(file(path, "training.json"))
-    if (file(path, "resolved.json")).exists():
-        row["resolved"] = read(file(path, "resolved.json"))
+    if training := _optional_record(path, "training.json"):
+        with suppress(ValueError):
+            row["training"] = Performance.model_validate(training).model_dump(
+                exclude_unset=True
+            )
+    if resolved := _optional_record(path, "resolved.json"):
+        with suppress(ValueError):
+            row["resolved"] = Recipe.model_validate(resolved).model_dump()
     row["events"] = events(path)
-    row["recipe"] = read(path / "request.json")["recipe"]
+    request = read(path / "request.json")
+    row["recipe"] = request["recipe"]
+    row["actions"] = available_actions(path, request)
     return row
 
 

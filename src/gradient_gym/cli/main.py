@@ -10,6 +10,7 @@ from rich.console import Console
 from rich.table import Table
 
 from gradient_gym.artifacts.layout import (
+    component,
     file,
     identity,
     locate,
@@ -90,8 +91,16 @@ def main() -> None:
     commands.add_parser("resume").add_argument("--run", required=True)
     ev = commands.add_parser("evaluate")
     ev.add_argument("--run", required=True)
-    ev.add_argument("--compare-base", action="store_true")
-    ev.add_argument("--fresh", action="store_true")
+    ev.add_argument(
+        "--compare-base",
+        action="store_true",
+        help="Compare against the base (default; reuse compatible scores)",
+    )
+    ev.add_argument(
+        "--fresh",
+        action="store_true",
+        help="Force new baseline inference even with --compare-base",
+    )
     for name in ("run", "baseline", "validate", "prepare", "inspect-data"):
         sub = commands.add_parser(name)
         sub.add_argument("recipe", type=Path)
@@ -172,9 +181,8 @@ def main() -> None:
             else:
                 render_report(replay(folder))
         elif args.action in ("evaluate", "resume"):
-            req = read(resolve(args.run) / "request.json")
+            req = read(component(resolve(args.run), "request.json"))
             recipe = Recipe.model_validate(req["recipe"])
-            recipe.artifacts.output_dir = str(root)
             wait(
                 submit(
                     recipe,
@@ -186,6 +194,7 @@ def main() -> None:
                     else "evaluate",
                     uuid.uuid4().hex,
                     args.run,
+                    root_override=root,
                 )
             )
         else:
