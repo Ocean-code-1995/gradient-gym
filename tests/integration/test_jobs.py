@@ -90,10 +90,14 @@ class Fake:
 
     def create_bucket(self, bucket, **kw):
         assert kw["private"] and not kw["exist_ok"]
+        self.description = kw["description"]
         self.writes.append(bucket)
 
     def bucket_info(self, bucket):
-        return Obj(private=True)
+        return Obj(private=True, id=bucket, description=self.description)
+
+    def delete_bucket(self, bucket, **kw):
+        self.writes.append(("delete", bucket))
 
     def batch_bucket_files(self, bucket, add):
         self.writes.append(add)
@@ -104,6 +108,7 @@ class Fake:
             Obj(
                 id=str(len(self.jobs)),
                 labels=kw["labels"],
+                owner=Obj(name=kw["namespace"]),
                 status=Obj(stage="RUNNING"),
                 options=kw,
             )

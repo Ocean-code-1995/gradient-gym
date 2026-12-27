@@ -11,205 +11,202 @@ from huggingface_hub.errors import EntryNotFoundError
 from gradient_gym.artifacts import ExperimentWriter
 from gradient_gym.artifacts.layout import component, locate
 from gradient_gym.artifacts.manifest import load_manifest
-from gradient_gym.artifacts.storage import Row, emit, read, save
-from gradient_gym.config.profiles import EffectiveProfile
+from gradient_gym.artifacts.storage import Row, events, read, save
 from gradient_gym.execution.contracts import ReceiptError
-from gradient_gym.execution.deployment import dispatch, stage_bundle
 
-from .quotes import Request, review
 from .remote_results import ReceiptPending, complete, ingest
+from .remote_submission import fail_staging
+from .remote_submission import submit_remote as submit_remote
 
 RECEIPT_GRACE_SECONDS = 300
 
 
-def submit_remote(api: Any, root: Path, req: Request, approval: str) -> str:
-    """Persist one intent before any side effect. Never resubmit on ambiguity."""
-    try:
-        path = locate(req.key, root)
-    except FileNotFoundError:
-        pass
-    else:
-        if read(path / "remote.json")["approval"] != approval:
-            raise ValueError("Request key already used")
-        return req.key
-    plan, data = review(api, root, req)
-    if plan["approval"] != approval or time.time() >= plan["expires"]:
-        raise ValueError("Quote or inputs changed. Review again.")
-    exp = req.recipe.experiment
-    writer = ExperimentWriter(
-        exp.name,
-        exp.run_name or req.stage,
-        root_dir=root,
-        key=req.key,
-        seed=exp.seed,
-        tags=exp.tags,
-        parent_run=req.source,
+def _matches(job: Any, plan: Row) -> bool:
+    """Require both the attempt label and provider-reported account."""
+    return (
+        getattr(getattr(job, "owner", None), "name", None) == plan["account"]
+        and (job.labels or {}).get("gradient-gym") == plan["key"]
+        and isinstance(job.id, str)
+        and bool(job.id)
     )
-    path = writer.path
-    writer.start()
-    writer.log_config(plan["recipe"])
-    if req.stage == "training":
-        effective = EffectiveProfile.model_validate(plan["effective"])
-        save(path / "config/overrides.json", effective.overrides(req.stage))
-    save(
-        path / "request.json",
-        {
-            "recipe": plan["recipe"],
-            "profile": req.profile,
-            **({"effective": plan["effective"]} if req.stage == "training" else {}),
-            "action": req.stage,
-            "source": req.source,
-        },
-    )
-    plan.pop("credits")
-    plan.update(state="staging", job_id=None, cancel_pending=False, released=False)
-    save(path / "remote.json", plan)
-    emit(path, "deployment", status="queued")
-    with component(path, ".live/monitor.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            stage_bundle(api, plan, data)
-            if time.time() >= plan["expires"]:
-                raise ValueError("Review expired during staging")
-        except Exception:
-            plan["state"] = "deployment failed"
-            save(path / "remote.json", plan)
-            writer.finish(
-                "failed",
-                error="Private staging failed or quote expired. No job submitted.",
-            )
-            return req.key
-        plan["state"] = "submission uncertain"
-        save(path / "remote.json", plan)
-        try:
-            plan["job_id"] = dispatch(api, plan)
-        except Exception:
-            return req.key
-        plan["state"] = "submitted"
-        save(path / "remote.json", plan)
-    return req.key
 
 
-def reconcile(api: Any, plan: Row) -> None:
-    """Only attach to a unique, matching labeled job in the original namespace."""
-    if api.whoami()["name"] != plan["account"]:
-        raise ValueError("Switch to the original HF account")
-    if not plan["job_id"]:
+def reconcile(api: Any, plan: Row) -> Any:
+    """Inspect a known ID or a unique owned match. Never dispatch on refresh."""
+    account = plan["account"]
+    job_id = plan["job_id"]
+    if job_id is None:
         jobs = [
-            j
-            for j in api.list_jobs(
-                namespace=plan["account"], labels={"gradient-gym": plan["key"]}
+            job
+            for job in api.list_jobs(
+                namespace=account, labels={"gradient-gym": plan["key"]}
             )
-            if (j.labels or {}).get("gradient-gym") == plan["key"]
+            if (job.labels or {}).get("gradient-gym") == plan["key"]
         ]
-        if len(jobs) != 1:
+        if len(jobs) != 1 or not _matches(jobs[0], plan):
             raise ValueError(
                 "Uncertain submission. Inspect Jobs manually; no automatic retry."
             )
-        plan["job_id"] = jobs[0].id
+        job_id = jobs[0].id
+    job = api.inspect_job(namespace=account, job_id=job_id)
+    if not _matches(job, plan) or job.id != job_id:
+        raise ValueError("Provider identity mismatch")
+    plan["job_id"] = job_id
+    return job
 
 
 def sync(api: Any, path: Path, cancel: bool = False) -> Row:
-    """Pull provider status and missing measurements, preserving pending cancellation."""
+    """Serialize recovery, cancellation and receipt publication with dispatch."""
     with component(path, ".live/monitor.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         record = load_manifest(path)
         remote = component(path, "remote.json")
-        plan = read(remote)
+        try:
+            plan = read(remote)
+        except (OSError, ValueError):
+            raise ValueError(
+                "Missing or unreadable attempt state; inspect Jobs manually"
+            ) from None
+        if (
+            not isinstance(plan, dict)
+            or plan.get("key") != record.run_id
+            or not {
+                "state",
+                "account",
+                "bucket",
+                "job_id",
+                "released",
+                "cancel_pending",
+            }
+            <= plan.keys()
+        ):
+            raise ValueError("Invalid attempt state; inspect Jobs manually")
         if record.status != "running":
             return plan
-        reconcile(api, plan)
+        writer = ExperimentWriter.attach(path)
+        writer.clock = 0
+        rows = events(path, internal=True)
+        if rows and rows[-1].get("status") in {"failed", "cancelled", "succeeded"}:
+            writer.finish(rows[-1]["status"])
+            return plan
+        if api.whoami()["name"] != plan["account"]:
+            raise ValueError("Switch to the original HF account")
+        if (
+            plan.get("dispatch_attempted") is False
+            and plan["state"] in {"staging", "deployment failed"}
+            and plan["job_id"] is None
+            and plan.get("staging_owner")
+        ):
+            fail_staging(api, writer, plan)
+            return plan
+        # Older attempts recorded uncertainty in the state label, without a marker.
+        if plan.get("dispatch_attempted", True) is not True or (
+            plan["job_id"] is None and plan["state"] != "submission uncertain"
+        ):
+            raise ValueError("Unclear dispatch state; inspect Jobs manually")
+        if cancel and not plan["released"]:
+            plan["cancel_pending"] = True
+            save(remote, plan)
+        job = reconcile(api, plan)
         args = {"namespace": plan["account"], "job_id": plan["job_id"]}
-        job = api.inspect_job(**args)
-        if (job.labels or {}).get("gradient-gym") != record.run_id:
-            raise ValueError("Provider identity mismatch")
         state = job.status.stage
         if getattr(job, "started_at", None):
             end = job.finished_at.timestamp() if job.finished_at else time.time()
             plan["elapsed_seconds"] = max(0, int(end - job.started_at.timestamp()))
         terminal = state in {"COMPLETED", "CANCELED", "DELETED", "ERROR"}
+        if plan["released"] and not terminal:
+            raise ValueError("Provider terminal status changed; inspect Jobs manually")
         plan.update(state=state, observed=int(time.time()), released=terminal)
-        if cancel and not terminal and not plan["cancel_pending"]:
-            api.cancel_job(**args)
-            plan["cancel_pending"] = True
         if terminal:
             plan["cancel_pending"] = False
         save(remote, plan)
-        lines = []
-        log_error = False
-        try:
-            for line in api.fetch_job_logs(**args, follow=False):
-                if "GG_EVENT " in line:
-                    try:
-                        lines.append(json.loads(line.split("GG_EVENT ", 1)[1]))
-                    except ValueError:
-                        continue
-        except Exception:
-            log_error = True
-        contiguous = ingest(path, lines)
-        if (terminal and state != "COMPLETED") or log_error or not contiguous:
-            from .remote_results import backfill
-
-            try:
-                recovered = backfill(api, plan)
-            except Exception:
-                if log_error and not terminal:
-                    raise ValueError(
-                        "Live logs unavailable; reconnect to backfill"
-                    ) from None
-            else:
-                ingest(path, [*lines, *recovered])
+        if plan["cancel_pending"] and not plan.get("cancel_sent"):
+            api.cancel_job(**args)
+            plan["cancel_sent"] = True
+            save(remote, plan)
+        _sync_events(api, path, plan, args, terminal)
         if terminal:
-            writer = ExperimentWriter.attach(path)
-            writer.clock = 0
-            if state == "COMPLETED":
-                try:
-                    complete(api, path, plan)
-                except ReceiptPending:
-                    # Persist the deadline across CLI/dashboard and process restarts.
-                    deadline = plan.setdefault(
-                        "receipt_deadline", plan["observed"] + RECEIPT_GRACE_SECONDS
-                    )
-                    if plan["observed"] < deadline:
-                        plan["state"] = "Synchronizing artifacts"
-                        save(remote, plan)
-                        return plan
-                    writer.finish(
-                        "failed",
-                        error="HF completed but the receipt was still missing after 5 minutes. Inspect the private bucket.",
-                    )
-                    return plan
-                except ReceiptError as exc:
-                    writer.finish("failed", error=str(exc))
-                    return plan
-                except (
-                    KeyError,
-                    TypeError,
-                    ValueError,
-                    FileNotFoundError,
-                    EntryNotFoundError,
-                ) as exc:
-                    writer.finish(
-                        "failed",
-                        error="Provider completed but outputs are incomplete or invalid: "
-                        + type(exc).__name__,
-                    )
-                    return plan
-                save(remote, plan)
-                if plan["stage"] == "training":
-                    writer.finish(
-                        "succeeded",
-                        remote_checkpoint={
-                            "repository": plan["repo"],
-                            "revision": plan["revision"],
-                        },
-                    )
-                else:
-                    writer.finish("succeeded")
-            elif state == "CANCELED":
-                writer.finish("cancelled")
-            else:
-                writer.finish(
-                    "failed", error="HF job " + state + "; inspect provider logs"
-                )
+            _finish(api, writer, plan)
         return plan
+
+
+def _sync_events(api: Any, path: Path, plan: Row, args: Row, terminal: bool) -> None:
+    state = plan["state"]
+    lines = []
+    log_error = False
+    try:
+        for line in api.fetch_job_logs(**args, follow=False):
+            if "GG_EVENT " in line:
+                try:
+                    lines.append(json.loads(line.split("GG_EVENT ", 1)[1]))
+                except ValueError:
+                    continue
+    except Exception:
+        log_error = True
+    contiguous = ingest(path, lines)
+    if (terminal and state != "COMPLETED") or log_error or not contiguous:
+        from .remote_results import backfill
+
+        try:
+            recovered = backfill(api, plan)
+        except Exception:
+            if log_error and not terminal:
+                raise ValueError(
+                    "Live logs unavailable; reconnect to backfill"
+                ) from None
+        else:
+            ingest(path, [*lines, *recovered])
+
+
+def _finish(api: Any, writer: ExperimentWriter, plan: Row) -> None:
+    path = writer.path
+    remote = path / "remote.json"
+    state = plan["state"]
+    if state == "COMPLETED":
+        try:
+            complete(api, path, plan)
+        except ReceiptPending:
+            # Persist the deadline across CLI/dashboard and process restarts.
+            deadline = plan.setdefault(
+                "receipt_deadline", plan["observed"] + RECEIPT_GRACE_SECONDS
+            )
+            if plan["observed"] < deadline:
+                plan["state"] = "Synchronizing artifacts"
+                save(remote, plan)
+                return
+            writer.finish(
+                "failed",
+                error="HF completed but the receipt was still missing after 5 minutes. Inspect the private bucket.",
+            )
+            return
+        except ReceiptError as exc:
+            writer.finish("failed", error=str(exc))
+            return
+        except (
+            KeyError,
+            TypeError,
+            ValueError,
+            FileNotFoundError,
+            EntryNotFoundError,
+        ) as exc:
+            writer.finish(
+                "failed",
+                error="Provider completed but outputs are incomplete or invalid: "
+                + type(exc).__name__,
+            )
+            return
+        save(remote, plan)
+        if plan["stage"] == "training":
+            writer.finish(
+                "succeeded",
+                remote_checkpoint={
+                    "repository": plan["repo"],
+                    "revision": plan["revision"],
+                },
+            )
+        else:
+            writer.finish("succeeded")
+    elif state == "CANCELED":
+        writer.finish("cancelled")
+    else:
+        writer.finish("failed", error="HF job " + state + "; inspect provider logs")

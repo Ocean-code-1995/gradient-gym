@@ -148,6 +148,11 @@ def resolve_inputs(api: Any, root: Path, req: Request, account: str) -> Row:
     }
 
 
+def request_identity(root: Path, req: Request) -> str:
+    """Bind retries to the submitted request before resolving mutable Hub revisions."""
+    return digest([str(root.resolve()), req.model_dump()])
+
+
 def review(api: Any, root: Path, req: Request) -> tuple[Row, bytes]:
     """Resolve a single paid stage. No reservation or remote writes."""
     validate(req)
@@ -200,6 +205,7 @@ def review(api: Any, root: Path, req: Request) -> tuple[Row, bytes]:
     )
     plan = {
         **payload,
+        "request_identity": request_identity(root, req),
         "image": IMAGE,
         "sha256": hashlib.sha256(archive).hexdigest(),
         "bucket": account + "/gg-" + req.key,
@@ -217,6 +223,6 @@ def review(api: Any, root: Path, req: Request) -> tuple[Row, bytes]:
     }
     return {
         **plan,
-        "approval": digest([str(root), plan]),
+        "approval": digest([str(root.resolve()), plan]),
         "credits": data["credits"],
     }, archive
