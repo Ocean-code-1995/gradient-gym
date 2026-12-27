@@ -13,9 +13,12 @@ from gradient_gym.artifacts.storage import Row
 
 @dataclass
 class Buckets:
+    """Keep each attempt in its own private bucket, separate from model repositories."""
+
     api: Any
 
     def destination(self, account: str, key: str) -> str:
+        """Derive a stable bucket name without allocating storage."""
         return f"{account}/gg-{key}"
 
     def stage(self, plan: Row, data: bytes) -> None:
@@ -33,6 +36,7 @@ class Buckets:
         )
 
     def cleanup(self, bucket: str, owner: str) -> str:
+        """Check bucket identity, privacy and ownership before deletion."""
         try:
             info = self.api.bucket_info(bucket)
             if info.private and info.id == bucket and info.description == owner:
@@ -43,6 +47,7 @@ class Buckets:
         return "inspect manually"
 
     def receipt(self, bucket: str, folder: Path) -> None:
+        """Download both result and digest; missing output may still be flushing."""
         if not self.api.bucket_info(bucket).private:
             raise ValueError("Output bucket is not private")
         try:
@@ -58,6 +63,7 @@ class Buckets:
             raise FileNotFoundError("Receipt not available yet") from exc
 
     def journal(self, bucket: str, folder: Path) -> list[Path]:
+        """Fetch only numbered event files and return them in sequence order."""
         if not self.api.bucket_info(bucket).private:
             raise ValueError("Expected private bucket")
         items = [

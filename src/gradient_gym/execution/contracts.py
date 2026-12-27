@@ -46,11 +46,13 @@ class DeviceReceipt(Receipt):
 
 class ProbeReceipt(DeviceReceipt):
     """Report worker placement without claiming a training update."""
+
     stage: Literal["probe"]
 
 
 class EvaluationReceipt(Receipt):
     """Carry official command and aggregate logs, not local training events."""
+
     stage: Literal["evaluation"]
     command: list[str]
     logs: list[str]
@@ -62,6 +64,7 @@ class TrainingReceipt(DeviceReceipt):
     The effective profile fixes the expected update count and validation
     cadence. Missing optional performance measurements do not imply zero.
     """
+
     stage: Literal["training"]
     effective: EffectiveProfile
     files: dict[str, str]

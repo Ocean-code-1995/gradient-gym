@@ -31,12 +31,16 @@ def _reference(job: Any) -> JobRef:
 
 @dataclass
 class Jobs:
+    """Translate approved plans into single-attempt Jobs calls and labeled references."""
+
     api: Any
 
     def account(self) -> str:
+        """Read the authenticated namespace from the current Hub session."""
         return self.api.whoami()["name"]
 
     def find(self, account: str, key: str) -> list[JobRef]:
+        """Match the request label inside the reviewed account namespace."""
         return [
             _reference(j)
             for j in self.api.list_jobs(namespace=account, labels={"gradient-gym": key})
@@ -44,6 +48,7 @@ class Jobs:
         ]
 
     def status(self, account: str, job_id: str) -> Status:
+        """Reject unknown stages and report elapsed seconds only after startup."""
         job = self.api.inspect_job(namespace=account, job_id=job_id)
         state = job.status.stage
         if state not in {
@@ -62,9 +67,11 @@ class Jobs:
         return Status(_reference(job), state, elapsed)
 
     def cancel(self, ref: JobRef) -> None:
+        """Ask Jobs to cancel; subsequent polling confirms the outcome."""
         self.api.cancel_job(namespace=ref.account, job_id=ref.job_id)
 
     def logs(self, ref: JobRef) -> Iterable[str]:
+        """Fetch a snapshot without following the remote stream."""
         return self.api.fetch_job_logs(
             namespace=ref.account, job_id=ref.job_id, follow=False
         )

@@ -33,6 +33,7 @@ class Execution(BaseModel):
     hardware and budgets. Remote jobs require CUDA; CPU diagnostics require
     an explicit CPU request with require_gpu disabled.
     """
+
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
     provider: Literal["local", "huggingface"] = "local"
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"

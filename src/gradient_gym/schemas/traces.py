@@ -13,12 +13,14 @@ class Strict(BaseModel):
 
 class Function(Strict):
     """Describe a run_python invocation before conversation-level argument checks."""
+
     name: Literal["run_python"]
     arguments: dict[str, str]
 
 
 class Call(Strict):
     """Associate a function invocation with its optional tool response ID."""
+
     type: Literal["function"]
     function: Function
     id: str | None = None
@@ -26,6 +28,7 @@ class Call(Strict):
 
 class Message(Strict):
     """Represent a single conversational turn, including calls or their results."""
+
     role: Literal["user", "assistant", "tool", "system"]
     content: str | None = None
     tool_calls: list[Call] | None = None
@@ -35,6 +38,7 @@ class Message(Strict):
 
 class ToolDefinition(Strict):
     """Carry the declared run_python schema used to render training messages."""
+
     name: Literal["run_python"]
     description: str
     parameters: dict
@@ -42,6 +46,7 @@ class ToolDefinition(Strict):
 
 class Tool(Strict):
     """Wrap the function declaration supplied with each source conversation."""
+
     type: Literal["function"]
     function: ToolDefinition
 
