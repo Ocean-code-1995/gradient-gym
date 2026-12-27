@@ -6,7 +6,23 @@ from gradient_gym.artifacts.storage import Row
 
 
 def encode(row: Row, tokenizer: Any, template: str, limit: int) -> Row:
-    """Reject truncated replies, leaked tool outputs and empty targets."""
+    """Build reference labels for one trace before native TRL parity checks.
+
+    Args:
+        row: Validated conversation with its task ID and available tools.
+        tokenizer: Model tokenizer providing assistant masks and end tokens.
+        template: Training template used to render the conversation.
+        limit: Maximum retained tokens, keeping the start of the sequence.
+
+    Returns:
+        Parallel one-dimensional input IDs and labels, task ID and truncation
+        flag. Only assistant positions retain token IDs; -100 excludes other
+        positions from loss. Truncating an unsupervised suffix is allowed.
+
+    Raises:
+        ValueError: If a reply loses supervised tokens, end-marker counts
+            differ from assistant turns or context markers leak into targets.
+    """
     from trl.trainer.sft_trainer import DataCollatorForLanguageModeling
 
     encoded = tokenizer.apply_chat_template(

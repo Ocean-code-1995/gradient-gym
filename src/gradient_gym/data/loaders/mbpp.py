@@ -53,7 +53,13 @@ def course_release_changed(rows: int, tasks: int) -> bool:
 
 
 def source(recipe: Recipe) -> ResolvedSource:
-    """Resolve Hub references and register an optional local JSONL fingerprint."""
+    """Pin model and benchmark revisions on a private copy of the recipe.
+
+    Returns:
+        Course rows with the resolved Hub revision, or local JSONL rows with
+        a content digest as their revision. Local traces still use the Hub
+        model and original MBPP benchmark.
+    """
     from huggingface_hub import HfApi
 
     api = HfApi(token=False)
@@ -73,7 +79,18 @@ def source(recipe: Recipe) -> ResolvedSource:
 
 
 def questions(ids: list[int], revision: str) -> list[Row]:
-    """Return only validated development prompts, setup and tests."""
+    """Join validation IDs to original MBPP questions, never teacher answers.
+
+    Args:
+        ids: Distinct validation task IDs. An empty list skips the lookup.
+        revision: Pinned revision of the original benchmark, not the traces.
+
+    Returns:
+        Prompts, setup and tests ordered by task ID for local evaluation.
+
+    Raises:
+        ValueError: If a requested task is missing, repeated or has no tests.
+    """
     from datasets import load_dataset
 
     tasks = {}

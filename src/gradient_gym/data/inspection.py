@@ -7,7 +7,11 @@ from gradient_gym.artifacts.storage import Row
 
 
 def sample_examples(payload: Row, tokenizer: Any, seed: int, sample: int) -> list[Row]:
-    """Sample deterministically without modifying the prepared payload."""
+    """Sample up to the requested number of verified rows for display.
+
+    The seed controls only inspection. Each fraction counts supervised
+    positions divided by retained tokens, including context in the denominator.
+    """
     data = [
         dict(partition=k, **r)
         for k, rows in payload["partitions"].items()

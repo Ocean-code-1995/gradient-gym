@@ -18,7 +18,20 @@ class GroupSlices:
 
 
 def allocate_groups(count: int, spec: Split, profile: EffectiveProfile) -> GroupSlices:
-    """Reserve complete holdouts before taking a Quick subset of either pool."""
+    """Reserve whole validation and test groups before limiting Quick runs.
+
+    Each holdout gets ceil(count * fraction) tasks; training gets the
+    remainder. Quick takes a subset of each existing train/validation pool
+    without moving excluded tasks into another partition.
+
+    Args:
+        count: Number of distinct source tasks, not traces.
+        spec: Requested fractions of that source pool.
+        profile: Effective task limits, if any.
+
+    Raises:
+        ValueError: If no training task remains or Quick cannot fit.
+    """
     validation = ceil(count * spec.validation)
     end = validation + ceil(count * spec.test)
     train = count - end
@@ -44,7 +57,11 @@ def allocate_groups(count: int, spec: Split, profile: EffectiveProfile) -> Group
 def partition(
     ids: set[int], spec: Split, profile: EffectiveProfile
 ) -> dict[str, list[int]]:
-    """Hold out whole tasks, then optionally subset the existing groups."""
+    """Assign all traces of a task together using the split seed.
+
+    Sorting distinct IDs before shuffling makes assignments independent of
+    source row order. The returned lists contain task IDs, not row offsets.
+    """
     groups = allocate_groups(len(ids), spec, profile)
     pool = sorted(ids)
     Random(spec.seed).shuffle(pool)

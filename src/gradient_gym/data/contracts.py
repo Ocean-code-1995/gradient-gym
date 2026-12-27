@@ -38,7 +38,15 @@ class DatasetSplits:
 
 @dataclass(frozen=True)
 class PreparedDataset:
-    """Resolved configuration, training/evaluation payload and quality metrics."""
+    """Carry prepared inputs from DataPipeline to the experiment adapter.
+
+    Attributes:
+        recipe: Resolved revisions shared by downstream workers.
+        payload: Raw conversations and encoded partitions for SFT, plus
+            original tasks and tool definitions for evaluation.
+        report: Source, template and payload digests alongside split counts
+            and token diagnostics. The prepared hash covers the payload.
+    """
 
     recipe: Recipe
     payload: Row

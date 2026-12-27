@@ -7,7 +7,14 @@ from gradient_gym.data.tokenization import encode
 
 
 class SFTPreprocessor:
-    """Apply the pinned training template to already selected examples."""
+    """Produce two representations of the same selected conversations.
+
+    TRL prepares the raw examples independently. The trainer checks its
+    token IDs and labels against the encoded examples before optimization.
+
+    Args:
+        tokenizer: Resolved model tokenizer with a supported training template.
+    """
 
     def __init__(self, tokenizer: Any) -> None:
         from trl.chat_template_utils import get_training_chat_template
@@ -23,7 +30,12 @@ class SFTPreprocessor:
     def transform(
         self, rows: list[Row], max_length: int
     ) -> tuple[list[Row], list[Row]]:
-        """Preserve row order between raw conversations and masked examples."""
+        """Format one partition without selecting or reordering tasks.
+
+        Returns:
+            Raw trainer inputs and reference encodings aligned by row index.
+            The validation partition follows the same target policy as training.
+        """
         raw = []
         encoded = []
         for row in rows:
@@ -38,7 +50,11 @@ class SFTPreprocessor:
         return raw, encoded
 
     def metrics(self, partitions: dict[str, list[Row]]) -> Row:
-        """Measure supervision across all examples, not just inspection samples."""
+        """Summarize token coverage across all selected traces, not a display sample.
+
+        Lengths count retained tokens; supervised counts exclude ignored labels.
+        The truncation rate is the fraction of examples shortened, not tokens lost.
+        """
         data = [row for rows in partitions.values() for row in rows]
         return {
             "template": digest(self.template),
