@@ -166,6 +166,9 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
     )
     evaluation = Request(recipe=info["recipe"], stage="evaluation", source=key)
     quote, _ = review(api.services, tmp_path, evaluation)
+    with pytest.raises(ValueError, match="Review again"):
+        submit_remote(api.services, tmp_path, evaluation, plan["approval"])
+    assert len(api.jobs) == 1
     ev = submit_remote(api.services, tmp_path, evaluation, quote["approval"])
     assert api.jobs[-1].options["secrets"] is None
     assert all(
