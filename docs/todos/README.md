@@ -8,27 +8,39 @@ Use the [statistical evaluation priorities](../statistical-evaluation.md#13-what
 
 Use the linked plan sections for examples and design context. Check off each milestone after its verification step passes. Keep evidence in a test, a run manifest or a reviewed experiment report.
 
+## Where to resume
+
+Status at `cb2819f` (through [#25](https://github.com/Ocean-code-1995/gradient-gym/pull/25)). **Merged** means on main. **Verified offline** covers fixtures, not a live provider. **Accepted** requires explicit review before handbook conversion. A checked item applies only to the scope stated; the linked plans own the remaining acceptance tests.
+
+1. Review [frontend enforcement #26](https://github.com/Ocean-code-1995/gradient-gym/pull/26) and the remaining [storage checks](experiment-artifacts.plan.md#implementation-and-acceptance-checklist). The nine engineering plans and both domain refactors are merged.
+2. Recheck the [HF Jobs delivery checklist](huggingface-jobs.plan.md#implementation-and-acceptance-checklist). With separate cost approval per job, verify a CUDA probe, then Quick training on Qwen3-1.7B, telemetry recovery and private checkpoint reload.
+3. Resolve the 39-task development scoring environment: use sufficient local hardware or separately implement remote development scoring. HF Jobs evaluation currently accepts only the Fundamentals protocol. Do not substitute the frozen 257-task benchmark. Generate a fresh baseline when the evaluator fingerprint changes.
+4. Complete the reference experiment and record evidence before expanding to paid Runpod training. The read-only comparison can be developed independently. Keep course evaluation, publication and submission separate.
+5. Use the verified baseline for the statistical, preference and selective-training studies below. Treat private reuse and later extensions as separate work, not release blockers.
+
 ## First release boundary
 
 [Checkpoint 1](certificate-1-checkpoint-1.plan.md) spans Foundation, Phase 1 and the full-SFT path in Phase 2, including the [minimum React workspace](dashboard-ui.plan.md#checkpoint-1-workspace). These phases are engineering workstreams, not separate releases. Follow the [build order](certificate-1-checkpoint-1.architecture.md#end-to-end-implementation-sequence) and use the [parent acceptance gate](certificate-1-checkpoint-1.plan.md#end-to-end-acceptance) to decide when the first release is testable.
+
+**Merged in #1.** [Recorded Quick evidence](certificate-1-checkpoint-1.plan.md#verification-record--local-quick): Qwen3-0.6B on M4 MPS, ten updates, five validation measurements, saved-model reload and paired replay. This is diagnostic evidence, not acceptance of Qwen3-1.7B.
 
 Required: real baseline → full SFT with live train/validation loss → saved model → paired development evaluation → replayable report. Defer optional trackers, custom objectives, additional statistical tests, resource cleanup and course submission. The frozen 257-task run is separate from iteration.
 
 ## Checkpoint 1.1 — Experiment persistence, lineage and analytics
 
-[Experiment artifacts plan](experiment-artifacts.plan.md) · Awaiting acceptance. Use a writer and reader, dated schema-v1 records, portable files and the Experiment Explorer before adding remote storage. The linked plan owns acceptance.
+[Experiment artifacts plan](experiment-artifacts.plan.md) · **Merged in #2.** Dated records, writer, reader and Explorer verified offline. Remaining: orphaned references, browser fault and accessibility checks, acceptance and handbook.
 
 ## Checkpoint 1.2 — Shared remote execution and Hugging Face Jobs
 
-[Remote execution plan](huggingface-jobs.plan.md) · Implemented and tested offline; paid CUDA and course acceptance pending. Select GPUs and monitor remote losses from the local dashboard or CLI. The plan owns deployment, cost approval, recovery and official paired evaluation. This is separate from the local checkpoint.
+[Remote execution plan](huggingface-jobs.plan.md) · **Merged in #3**, tested offline; paid CUDA and course acceptance pending. Select GPUs and monitor remote losses from the local dashboard or CLI. The plan owns deployment, cost approval, recovery and official paired evaluation. This is separate from the local checkpoint.
 
 ## After Checkpoint 1.2 — Training method refactor
 
-[Training methods plan](training-methods.plan.md) · Awaiting acceptance. Local and Hugging Face workers share method selection. SFT configuration and trainer initialization are separate; DPO remains future work.
+[Training methods plan](training-methods.plan.md) · **Merged in #4**, acceptance pending. Local and Hugging Face workers share method selection. SFT configuration and trainer initialization are separate; DPO remains future work.
 
 ## Checkpoint 1.2.1 — Engineering quality
 
-[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. 01–09 merged through [repository cleanup](engineering-quality/09-repository-cleanup.plan.md).
+[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. 01–09 merged in #5–#19 (14 planned changes plus separate dependency fix #7), through [repository cleanup](engineering-quality/09-repository-cleanup.plan.md).
 
 ## After the engineering quality series — Data and evaluation
 
@@ -37,7 +49,7 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 ## Developer experience — Documentation & type safety
 
-**PR 01 merged in #22 · PR 02 merged in #23 · PR 03 merged in #24 · PR 04 awaiting acceptance · PR 05 planned before Runpod, DPO and Spectrum.** Deliver five sequential PRs. These are plan numbers, not GitHub PR numbers. Each linked plan owns its examples, implementation checklist, verification and acceptance record.
+**PR 01 merged in #22 · PR 02 merged in #23 · PR 03 merged in #24 · PR 04 merged in #25 · PR 05 submitted in [#26](https://github.com/Ocean-code-1995/gradient-gym/pull/26).** Deliver five sequential PRs. These are plan numbers, not GitHub PR numbers. Each linked plan owns its examples, implementation checklist, verification and acceptance record.
 
 | Plan | Outcome |
 |---|---|
@@ -59,53 +71,47 @@ Keep behavior, prompt text, stored formats and statistical methods stable. Chang
 
 - [x] Create the Python package structure, configuration folders and local run exclusions.
 - [x] Preserve the original plan and document the architecture.
-- [ ] Add CI for package installation, linting and CPU tests on the supported Python versions.
+- [x] [PR CI](../../.github/workflows/) probes core installation and worker compatibility on Python 3.11–3.13; Python 3.13 runs lint, typing and CPU tests. The dashboard has a separate test and build step.
 
 ## Phase 1 — Data and configuration
 
-- [ ] Test grouped 90/10/0, 100/0/0 and private 80/10/10 recipes. Reject invalid sums, empty requested partitions and validation-only settings without validation data.
-- [ ] Implement [provider and name resolution](../loss-functions.md#registry-and-factory) and strict Pydantic options. Test that an incompatible loss exits nonzero with the field, reason and compatible alternatives before data loading.
-- [ ] Check actual collated inputs against the selected loss. Report missing weights and empty targets with task IDs.
+[Configuration](overall-plan.md#5-configuration-driven-experiments) · [Pipeline](overall-plan.md#6-the-automated-data-pipeline) · [Extension points](overall-plan.md#7-abstract-classes-and-interchangeable-modules)
 
-Start with [Certificate 1 · Checkpoint 1](certificate-1-checkpoint-1.plan.md). Use grouped validation for the first certificate candidate. Keep the all-data reproduction optional.
-
-- [ ] Validate the loss name, targets and reduction against the training method and available inputs.
-
-- [ ] Load the [MBPP teacher traces](../certificate-1.md#training-data-and-provenance). Support all-data reproduction and a development split grouped by task ID. Verify the [token inspection checks](../certificate-1.md#inspect-the-training-targets) on actual collated labels.
-
-- [ ] Validate the [evaluation recipe](../statistical-evaluation.md#11-yaml-configuration), including grouping, seed counts, primary metric, test eligibility and decision margins. Freeze it before final testing.
-
-[Section 5](overall-plan.md#5-configuration-driven-experiments) · [Section 6](overall-plan.md#6-the-automated-data-pipeline) · [Section 7](overall-plan.md#7-abstract-classes-and-interchangeable-modules)
-
-- [ ] Build a tiny synthetic fixture with repeated sessions, invalid tool calls and duplicate traces.
-- [ ] Implement strict Pydantic contracts and YAML resolution. Reject misspelled options and invalid stage dependencies.
-- [ ] Add local JSONL ingestion, normalization, rejection reasons and deduplication.
-- [ ] Implement seeded group splits and predefined split support. Save fingerprints and assignments before deriving examples.
-- [ ] Expose validate and prepare commands. Check chat templates, truncation and supervised tokens.
-- [ ] Verify that reordered inputs produce identical assignments, no task crosses partitions and malformed examples fail before GPU allocation.
+- [x] Resolve strict [YAML recipes](../../src/gradient_gym/config/models/recipe.py) and validate supported actions against saved inputs. Reject incompatible native SFT loss settings before launch.
+- [x] Load MBPP teacher traces and local JSONL, report rejected examples and duplicates, and check cross-partition leakage. See [pipeline tests](../../tests/integration/test_data_pipeline.py).
+- [x] Verify seeded, order-independent [group splits](../../tests/unit/test_group_splits.py) including 90/10/0, 100/0/0 and 80/10/10. The course preset reserves no local test groups.
+- [x] Expose validation, preparation and inspection. Check template masks, truncation, nonempty supervision and native TRL label parity on fixtures.
+- [ ] Finish the [inspection walkthrough](certificate-1-checkpoint-1.plan.md#acceptance-checklist) on reference data, including invalid tool calls, repeated sessions, duplicate traces and collated padding.
+- [ ] Add explicit deduplication policy and predefined split support. Duplicate reporting alone does not remove rows.
+- [ ] Extend [loss resolution](../loss-functions.md#registry-and-factory) beyond native assistant-only TRL NLL. Validate provider options, target weights and reduction; test CLI errors with alternatives and task IDs.
+- [ ] Validate the [evaluation recipe](../statistical-evaluation.md#11-yaml-configuration), including grouping, seeds, primary metric, test eligibility and decision margins before final testing.
 
 ## Phase 2 — First complete SFT experiment
 
 - [x] Implement local GPU diagnostics, explicit CPU opt-in and device placement checks for a small probe.
-- [ ] Wire the hardware checks into the real trainer and HF Jobs worker. Verify the prepared Qwen model, print the device and record it in the run manifest. Test on real CUDA hardware.
+- [ ] Verify the integrated trainer and HF Jobs placement checks on the reference GPU. Verify the prepared Qwen model, print the device and record it in the run manifest.
 
 - [ ] Implement [dry-run checks](../loss-functions.md#validation-stages) and confirm no parameters change. Test finite gradients, zero denominators and invalid weights.
 - [ ] Implement token-weighted cross-entropy and verify that unit weights reproduce native NLL and gradients.
 
 - [ ] Implement the [loss registry](../architecture.md#loss-functions) with native SFT cross-entropy as the baseline. Test custom loss and gradient parity, including unequal target counts, masking and accumulation.
 
-- [ ] Save [per-attempt Parquet records](../statistical-evaluation.md#12-one-architectural-decision-i-consider-essential) and a versioned manifest. Replay a comparison offline and reject missing or duplicate pairs.
-- [ ] Implement [paired task and cluster bootstrap](../statistical-evaluation.md#4-bootstrap-confidence-intervals) with deterministic draws. Check group integrity and report uncertainty scope, absolute and relative effects, wins, losses and ties.
+- [x] Save local [per-attempt Parquet records](../statistical-evaluation.md#12-one-architectural-decision-i-consider-essential) and a versioned manifest. Replay a comparison offline and reject missing or duplicate pairs.
+- [x] Compute [paired task bootstrap intervals](../../src/gradient_gym/evaluation/comparison/paired.py) with deterministic draws, gain in percentage points and better/worse/tied counts.
+- [ ] Extend to [cluster bootstrap](../statistical-evaluation.md#4-bootstrap-confidence-intervals). Check group integrity and report uncertainty scope, absolute and relative effects, wins, losses and ties.
 - [ ] Verify [exact McNemar](../statistical-evaluation.md#5-statistical-significance-testing-and-p-values) against both 400-task examples. Expect p ≈ 0.007 and 0.236. Skip unsupported designs explicitly.
 - [ ] Reproduce the [terminal report](../statistical-evaluation.md#example-terminal-report), forest plot and outcome matrix from saved scores. Verify that a positive interval spanning the minimum gain yields an inconclusive practical decision.
 
 [Section 1](overall-plan.md#1-how-i-would-position-gradient-gym) · [Section 8](overall-plan.md#8-terminal-experience-and-experiment-tracking) · [Section 9](overall-plan.md#9-evaluation-should-be-a-first-class-feature)
 
-- [ ] Implement a fixed task evaluator and record base model predictions and scores.
+- [x] Implement the fixed MBPP evaluator and record base and candidate scores. [Offline tests](../../tests/integration/test_evaluator.py) cover incomplete and duplicate results.
+- [ ] Verify prediction retention requirements separately from recorded scores.
 - [ ] Reproduce the [full SFT baseline](../certificate-1.md#full-sft-baseline) with pinned revisions and checkpoint reload. Record the official paired evaluation and [submission evidence](../certificate-1.md#evaluation-and-submission).
-- [ ] Connect the CLI, Make targets, Rich progress, local JSONL events and optional Trackio logging.
-- [ ] Save the resolved configuration, run manifest and paired Markdown comparison.
-- [ ] Verify a small run from one recipe, reload its checkpoint and reproduce the scores under deterministic settings.
+- [x] Connect CLI and dashboard to shared operations and local event history. See [Make targets](../../Makefile).
+- [ ] Review remaining terminal progress needs and optional Trackio integration.
+- [x] Save the resolved configuration, run manifest and paired Markdown comparison.
+- [x] Reload the smaller local Quick checkpoint and reproduce the paired report. See [local walkthrough](../handbook/mbpp-sft.md).
+- [ ] Complete the 1.7B development comparison (39 tasks, 117 attempts per model) and review regressions before the official run.
 
 ## Phase 3 — Preference optimization
 
@@ -115,7 +121,7 @@ Start with [Certificate 1 · Checkpoint 1](certificate-1-checkpoint-1.plan.md). 
 
 - [ ] Construct preference pairs from training tasks. Reject ties, identical alternatives and inconsistent starting contexts.
 - [ ] Implement standard DPO from an SFT checkpoint with a frozen reference. Test that reference weights remain unchanged.
-- [ ] Persist parent IDs, stage status and retry information.
+- [ ] Extend existing parent IDs, status and recovery records to SFT → DPO retries.
 - [ ] Interrupt and resume a tiny SFT → DPO run. Verify that SFT is reused and all three models have results for the same tasks.
 
 ## Phase 4 — Selective training study
@@ -166,7 +172,7 @@ Use the [six-view UI sub-plan](dashboard-ui.plan.md) for wireframes, [module own
 | UI 9 | Advisory training memory estimates | Measured trainer peaks are available. |
 | UI 10 | Spectrum analysis and opt-in retention automation | Phase 4 selection reports and verified dependency protection exist. |
 
-Remote worker monitoring is planned in [Checkpoint 1.2](huggingface-jobs.plan.md); the dashboard stays on loopback. Terminal-only experiments never require the dashboard.
+HF worker monitoring shipped in [Checkpoint 1.2](huggingface-jobs.plan.md); the dashboard stays on loopback. Terminal-only experiments never require the dashboard.
 
 ## Later extensions
 
