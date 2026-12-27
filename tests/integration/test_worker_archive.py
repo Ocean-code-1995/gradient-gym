@@ -4,11 +4,12 @@ import io
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 from gradient_gym.execution.deployment import bundle
 
 
-def test_worker_imports_from_reviewed_archive(tmp_path):
+def test_worker_imports_from_reviewed_archive(tmp_path: Path) -> None:
     archive, names = bundle({"stage": "probe"})
     assert archive == bundle({"stage": "probe"})[0]
     assert "src/gradient_gym/execution/hardware.py" not in names
