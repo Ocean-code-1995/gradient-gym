@@ -1,6 +1,11 @@
 import { event, type Run } from "../../api/client";
 
-// History and SSE both carry raw journal events, not projected Parquet rows.
+/**
+ * Check run identity and contiguous event IDs starting at one.
+ * If the stream overtook this response, retain the longer journal and its stage.
+ *
+ * @throws Error if the response belongs to another run or has invalid ordering.
+ */
 export function historySnapshot(id: string, snapshot: Run, current?: Run): Run {
   if (
     snapshot.id !== id ||
@@ -14,7 +19,12 @@ export function historySnapshot(id: string, snapshot: Run, current?: Run): Run {
   return snapshot;
 }
 
-// undefined requests a history refresh; returning the same object ignores replay.
+/**
+ * Append only the next journal ID, even when two events share a training step.
+ *
+ * @returns The original run for replay, or undefined to request fresh history
+ * on malformed data, a different run or a gap.
+ */
 export function reconcile(run: Run, data: string): Run | undefined {
   let raw: unknown;
   try {
