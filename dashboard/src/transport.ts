@@ -3,7 +3,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 const num = z.number(),
   str = z.string();
+const stage = z
+  .looseObject({ hardware: str, timeout: str.regex(/^[1-9][0-9]*[mh]$/) })
+  .nullable();
 export const recipe = z.looseObject({
+  execution: z.looseObject({
+    provider: z.enum(["local", "huggingface"]),
+    device: z.enum(["auto", "mps", "cuda", "cpu"]),
+    require_gpu: z.boolean(),
+    training: stage,
+    evaluation: stage,
+    budget: z.object({ max_estimated_cost_usd: num }).nullable(),
+  }),
+  evaluation: z.object({ protocol: str }).nullable(),
   experiment: z.looseObject({
     name: str,
     run_name: str.nullable(),
@@ -11,6 +23,10 @@ export const recipe = z.looseObject({
     seed: num,
   }),
   artifacts: z.looseObject({
+    output_dir: str.nullable(),
+    model: z
+      .object({ repository: str, visibility: z.literal("private") })
+      .nullable(),
     save: z.looseObject({
       checkpoints: z.boolean(),
       prepared_dataset: z.boolean(),
@@ -31,6 +47,7 @@ export const recipe = z.looseObject({
 export type Recipe = z.infer<typeof recipe>;
 export const session = z.object({
   token: str,
+  remote_preset: recipe,
   recipe,
   roots: z.record(str, str),
 });
@@ -135,6 +152,14 @@ export const sample = z.array(
     fraction: num,
   }),
 );
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export async function api<T>(
   url: string,
   schema: z.ZodType<T>,
@@ -151,7 +176,8 @@ export async function api<T>(
           body: JSON.stringify(body),
         },
   );
-  if (!res.ok) throw new Error((await res.text()).slice(0, 600));
+  if (!res.ok)
+    throw new HttpError(res.status, (await res.text()).slice(0, 600));
   return schema.parse(await res.json());
 }
 export function useRun(id: string) {

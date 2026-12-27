@@ -1,6 +1,6 @@
 # Plan 07 (PRs 07a and 07b) — Dashboard architecture
 
-**Draft** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**07a awaiting acceptance · 07b planned** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 04–06 provide profiles, operations and normalized provider contracts. Follow the [UI plan](../dashboard-ui.plan.md#proposed-module-ownership).
 
@@ -42,9 +42,9 @@ Separate editable setup and paid confirmation from long-lived subscriptions and 
 
 Branch: `fix/dashboard-review`
 
-- [ ] Normalize the three YAML recipes through Python. Extract draft, preview and quote ownership, consume 05a eligibility and guard edits, expiry and lost responses. Keep the existing monitor and results rendering.
-- [ ] Test invalid edits, stale blur/preview responses, changed offers, root switches and separate evaluation approval. Manually import all presets, edit after review and confirm no stale start can fire.
-- [ ] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
+- [x] Normalize the three YAML recipes through Python. Extract draft, preview and quote ownership, consume 05a eligibility and guard edits, expiry and lost responses. Keep the existing monitor and results rendering.
+- [x] Test invalid edits, stale blur/preview responses, changed offers, root switches and separate evaluation approval. Manually import all presets, edit after review and confirm no stale start can fire.
+- [x] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
 
 ### 07b — Monitoring and results
 
@@ -66,7 +66,9 @@ The checks below detail the two scopes above, not a third PR.
 - **Automated:** Run `make web`. Extend [React fixtures](../../../dashboard/src/features/Compute.test.tsx) for invalid YAML, stale previews, run/root switches, reconnection, malformed events, zero metrics, price changes, expiry, failed cancel and separate evaluation approval.
 - **Manual:** Walk through Smoke and fake Jobs at desktop and 375 px widths with keyboard navigation, light/dark themes and reduced motion. Confirm focus, info hints, distinct losses, intact reports and no duplicate submissions after reload.
 
-**07a evidence:** Not run. Human acceptance pending.
+**07a evidence:** Approved from `ff10d32`. [Setup](../../../dashboard/src/features/experiments/ExperimentSetup.tsx) keeps raw edits apart from the last valid draft. The API supplies the remote preset and normalizes sparse YAML. Saved actions already use backend eligibility. [Paid review](../../../dashboard/src/features/compute/useJobReview.ts) checks key, stage, source and profile. A pending key is saved per root in session storage before sending; a lost response can be checked in the same tab after reload without resubmission. Check run history and provider Jobs before manually clearing an unresolved attempt. Closing the tab can lose that marker.
+
+Offline `make check` passed (176 tests, lint, formatting, types and lock). `make web` passed (13 tests, TypeScript and production build). To repeat the walkthrough, use fake Jobs and import each file in `configs/experiments/` under Advanced settings & YAML, then leave the editor. Check the 1.7B, 0.6B and remote presets. Review a probe, edit YAML and verify that confirmation disappears before blur. The production bundle in jsdom against loopback FastAPI loaded all three, retained checkpoint defaults and sent zero starts. Browser helper unavailable; real browser layout and interaction checks remain for 07b. No live Hub or paid hardware. Human acceptance pending.
 
 **07b evidence:** Not run. Human acceptance pending.
 

@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, it, expect, vi } from "vitest";
+import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
+import YAML from "yaml";
+import hf from "../../../../configs/experiments/mbpp-hf.yaml?raw";
+import quick from "../../../../configs/experiments/mbpp-local-quick.yaml?raw";
+import local from "../../../../configs/experiments/mbpp-sft.yaml?raw";
+import { App } from "../../main";
+import { recipe } from "../../transport";
+import { useExperimentDraft } from "./useExperimentDraft";
+import { useExperimentSubmission } from "./useExperimentSubmission";
+
+vi.mock("../../charts/Loss", () => ({ Loss: () => null }));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+});
+
+// A sparse response fixture for the fields read by setup. Python tests verify the actual defaults.
+function normalized(text: string) {
+  const raw = YAML.parse(text);
+  return recipe.parse({
+    ...raw,
+    experiment: { tags: [], run_name: null, ...raw.experiment },
+    execution: {
+      budget: null,
+      training: null,
+      evaluation: null,
+      ...raw.execution,
+    },
+    evaluation: raw.evaluation ?? null,
+    artifacts: {
+      output_dir: null,
+      model: raw.artifacts?.model ?? null,
+      save: {
+        checkpoints: true,
+        prepared_dataset: true,
+        ...raw.artifacts?.save,
+      },
+    },
+  });
+}
+const config = normalized(local);
+function deferred() {
+  let resolve: (value: Response) => void = () => {};
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+it.each([local, quick, hf])(
+  "sends the unexpanded YAML mapping to Python %#",
+  async (text) => {
+    const fetch = vi.fn(async (_url: string, _options: RequestInit) =>
+      Response.json(normalized(text)),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const hook = renderHook(() => useExperimentDraft(config, "token", vi.fn()));
+    act(() => hook.result.current.type(text));
+    expect(hook.result.current.invalid).toBe(true);
+    await act(() => hook.result.current.validate());
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1].body))).toEqual(
+      YAML.parse(text),
+    );
+    expect(hook.result.current.config).toEqual(normalized(text));
+    expect(hook.result.current.invalid).toBe(false);
+  },
+);
+
+it("keeps invalid text across late checks and rejects malformed normalized responses", async () => {
+  const slow = deferred();
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValueOnce(Response.json(YAML.parse(hf))),
+  );
+  const hook = renderHook(() => useExperimentDraft(config, "token", vi.fn()));
+  act(() => hook.result.current.type(hf));
+  let first: Promise<void> | undefined;
+  act(() => {
+    first = hook.result.current.validate();
+  });
+  expect(hook.result.current.pending).toBe(true);
+  act(() => hook.result.current.type("bad: ["));
+  await act(() => hook.result.current.validate());
+  await act(async () => {
+    slow.resolve(Response.json(normalized(hf)));
+    await first;
+  });
+  expect(hook.result.current.yaml).toBe("bad: [");
+  expect(hook.result.current.config).toEqual(config);
+  act(() => hook.result.current.type(hf));
+  await act(() => hook.result.current.validate());
+  expect(hook.result.current.invalid).toBe(true);
+  expect(hook.result.current.issue).toBeTruthy();
+});
+
+it("ignores stale preview replies after invalidation", async () => {
+  const slow = deferred();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(config))
+    .mockReturnValueOnce(slow.promise);
+  vi.stubGlobal("fetch", fetch);
+  const hook = renderHook(() => useExperimentSubmission("token", vi.fn()));
+  let first: Promise<void> | undefined;
+  act(() => {
+    first = hook.result.current.check("run", config, "quick");
+  });
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  act(() => hook.result.current.invalidate());
+  await act(async () => {
+    slow.resolve(
+      Response.json({
+        path: "old",
+        free: 100,
+        warning: "",
+        effective: {
+          version: 1,
+          profile: "quick",
+          train_groups: 1,
+          validation_groups: 1,
+          max_steps: 1,
+          eval_steps: 1,
+          attempts: 1,
+        },
+      }),
+    );
+    await first;
+  });
+  expect(hook.result.current.review).toBeUndefined();
+  expect(hook.result.current.error).toBe("");
+});
+it("imports HF execution choices, blocks stale starts and warns on root change", async () => {
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+  const remote = normalized(hf);
+  remote.execution.training = { hardware: "custom", timeout: "2h" };
+  remote.execution.budget = { max_estimated_cost_usd: 7 };
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const start = vi.fn();
+  vi.stubGlobal("fetch", async (url: string, opts: RequestInit) => {
+    const path = new URL(url).pathname;
+    if (path === "/api/session")
+      return Response.json({
+        recipe: config,
+        remote_preset: normalized(hf),
+        token: "token",
+        roots: { default: "Local", custom: "Other" },
+      });
+    if (path === "/api/runs") return Response.json([]);
+    if (path === "/api/check") return Response.json(remote);
+    if (path === "/api/jobs/catalog")
+      return Response.json({
+        huggingface: {
+          account: "tester",
+          observed: 1,
+          credits: 10,
+          offers: [],
+        },
+      });
+    if (path === "/api/jobs/review")
+      return Response.json({
+        ...JSON.parse(String(opts.body)),
+        account: "tester",
+        credits: 10,
+        sku: "custom",
+        hourly: 1,
+        minutes: 5,
+        estimate: null,
+        exposure: 1,
+        bucket: "private",
+        bytes: 1,
+        bundle_files: [],
+        approval: "approved",
+        sha256: "digest",
+        expires: Date.now() / 1000 + 300,
+        repo: null,
+        image: "image",
+      });
+    start();
+    throw Error(path);
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <App />
+    </QueryClientProvider>,
+  );
+  const editor = await screen.findByLabelText("Experiment YAML");
+  fireEvent.change(editor, { target: { value: YAML.stringify(remote) } });
+  fireEvent.blur(editor);
+  const probe = await screen.findByText("Review 5 min probe");
+  await waitFor(() => expect(probe.hasAttribute("disabled")).toBe(false));
+  expect(screen.getByDisplayValue("120")).toBeTruthy();
+  expect(screen.getByDisplayValue("7")).toBeTruthy();
+  fireEvent.click(probe);
+  await screen.findByText("Confirm paid probe");
+  const budget = screen.getByLabelText(/Maximum timeout/);
+  fireEvent.change(budget, { target: { value: "8" } });
+  fireEvent.change(budget, { target: { value: "7" } });
+  expect(screen.queryByText("Confirm paid probe")).toBeNull();
+  fireEvent.click(probe);
+  await screen.findByText("Confirm paid probe");
+  fireEvent.change(editor, { target: { value: "invalid: [" } });
+  expect(screen.queryByText("Confirm paid probe")).toBeNull();
+  fireEvent.change(screen.getByLabelText(/Output root/), {
+    target: { value: "custom" },
+  });
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(screen.getByDisplayValue("invalid: [")).toBeTruthy();
+  expect(start).not.toHaveBeenCalled();
+});

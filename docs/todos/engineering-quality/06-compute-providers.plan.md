@@ -1,6 +1,6 @@
 # Plan 06 (PRs 06a and 06b) — Compute provider boundaries
 
-**06a merged · 06b awaiting acceptance** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**06a and 06b merged** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 04 supplies contracts; 05 owns orchestration. Complete before Runpod.
 
@@ -86,6 +86,6 @@ Offline `make check` passed (167 tests, lint, formatting, types, lock), includin
 
 Offline `make check` passed (173 tests including all 06a fixtures, lint, formatting, types and lock). [Provider tests](../../../tests/integration/test_provider_contracts.py) cover a second lifecycle and discovery implementation, stale offers, billing increments and partial outages. The [archive test](../../../tests/integration/test_worker_archive.py) checks repeatable bytes, a standard-library launcher and imports from extracted sources using installed dependencies. `make web` passed (5 tests, TypeScript and production build).
 
-Manual offline check: one catalog failed, the A100 probe remained reviewable without allocation, and a lost response followed by replay and cancellation produced one dispatch and one cancellation. Release remained false until the provider confirmed cancellation. No live Hub access or paid job. Fresh container installation, actual pricing, GPU execution and remote storage remain unverified. Human acceptance pending.
+Manual offline check: one catalog failed, the A100 probe remained reviewable without allocation, and a lost response followed by replay and cancellation produced one dispatch and one cancellation. Release remained false until the provider confirmed cancellation. No live Hub access or paid job. Fresh container installation, actual pricing, GPU execution and remote storage remain unverified. Merged in #15.
 
 **After acceptance:** After separate live acceptance, document the verified provider lifecycle in `docs/handbook/huggingface-jobs.md`; keep unverified steps labelled.

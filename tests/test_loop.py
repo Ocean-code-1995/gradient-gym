@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from gradient_gym.api.app import build
@@ -241,3 +242,19 @@ def test_reviewed_profile(tmp_path, monkeypatch):
         "effective"
     ]
     assert effective["eval_steps"] is None and effective["attempts"] == 0
+
+
+@pytest.mark.parametrize("name", ["mbpp-hf", "mbpp-local-quick", "mbpp-sft"])
+def test_dashboard_normalizes_presets(name: str) -> None:
+    origin = "http://127.0.0.1:8765"
+    client = TestClient(build(8765), base_url=origin)
+    session = client.get("/api/session").json()
+    headers = {"origin": origin, "x-gg": session["token"]}
+    path = Path(f"configs/experiments/{name}.yaml")
+    raw = yaml.safe_load(path.read_text())
+    normalized = client.post("/api/check", headers=headers, json=raw)
+    assert normalized.json() == load_recipe(path).model_dump()
+    if name == "mbpp-hf":
+        assert session["remote_preset"] == normalized.json()
+    raw.setdefault("artifacts", {})["output_dir"] = "elsewhere"
+    assert client.post("/api/check", headers=headers, json=raw).status_code == 400

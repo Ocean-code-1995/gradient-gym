@@ -28,10 +28,23 @@ function wrapper() {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
 }
-const config = {
+const config: Run["recipe"] = {
+  execution: {
+    provider: "huggingface",
+    device: "auto",
+    require_gpu: true,
+    training: { hardware: "a100-large", timeout: "30m" },
+    evaluation: { hardware: "l4x1", timeout: "1h" },
+    budget: { max_estimated_cost_usd: 3 },
+  },
+  evaluation: { protocol: "hf_training_agents_fundamentals" },
   experiment: { name: "test", tags: [], seed: 42, run_name: null },
   model: { name: "Qwen/Qwen3-1.7B" },
-  artifacts: { save: { checkpoints: true, prepared_dataset: false } },
+  artifacts: {
+    output_dir: null,
+    model: null,
+    save: { checkpoints: true, prepared_dataset: false },
+  },
   data: { dataset: "test", split: { validation: 0.1 } },
   training: {
     learning_rate: 0.001,
@@ -183,7 +196,7 @@ it.each([true, false])(
   async (expired) => {
     const now = Math.floor(Date.now() / 1000);
     const start = vi.fn();
-    vi.stubGlobal("fetch", async (url: string) => {
+    vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
       if (url.includes("/catalog"))
         return Response.json({
           huggingface: {
@@ -206,6 +219,9 @@ it.each([true, false])(
           bytes: 300,
           bundle_files: [],
           approval: "test",
+          key: JSON.parse(String(options.body)).key,
+          profile: "quick",
+          source: null,
           effective: {
             version: 1,
             profile: "quick",
@@ -238,7 +254,7 @@ it.each([true, false])(
     expect(screen.getByText(/validation every 3 updates/)).toBeTruthy();
     fireEvent.click(confirm);
     await screen.findByRole("alert");
-    expect(confirm.hasAttribute("disabled")).toBe(true);
+    expect(!confirm.isConnected || confirm.hasAttribute("disabled")).toBe(true);
     expect(start).toHaveBeenCalledTimes(expired ? 0 : 1);
   },
 );

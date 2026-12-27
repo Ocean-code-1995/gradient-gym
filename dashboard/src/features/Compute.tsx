@@ -1,11 +1,12 @@
 import { profileSummary } from "../profiles";
-import { useEffect, useState } from "react";
+import { useJobReview } from "./compute/useJobReview";
+import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import YAML from "yaml";
 import { api, endpoint, type Recipe, type Run } from "../transport";
 import { InfoHint } from "../ui/InfoHint";
-import { quote, useCatalog, useMonitor, type Offer } from "./jobsTransport";
+import { useCatalog, useMonitor, type Offer } from "./jobsTransport";
 
 type Props = { token: string; open: (id: string) => void };
 function Machine({
@@ -64,7 +65,7 @@ function Machine({
         <input
           type="number"
           min="1"
-          max="999"
+          max="1440"
           value={minutes}
           onChange={(e) => timeout(Number(e.target.value))}
         />
@@ -73,116 +74,74 @@ function Machine({
   );
 }
 
-const settings = z.object({
-  execution: z.object({
-    evaluation: z.object({ hardware: z.string(), timeout: z.string() }),
-    budget: z.object({ max_estimated_cost_usd: z.number() }),
-  }),
-});
+function minutes(timeout: string | undefined) {
+  return timeout ? parseInt(timeout) * (timeout.endsWith("h") ? 60 : 1) : 0;
+}
 export function Compute({
+  generation = 0,
+  change,
   token,
   open,
   config,
   profile,
   source,
-}: { config: Recipe; profile: string; source?: string } & Props) {
+}: {
+  config: Recipe;
+  profile: string;
+  generation?: number;
+  change?: (fn: (r: Recipe) => void) => void;
+  source?: string;
+} & Props) {
   const info = useCatalog(token);
-  const defaults = settings.safeParse(config).data?.execution;
-  const [training, train] = useState("a100-large");
-  const [evaluation, evaluate] = useState(
-    defaults?.evaluation.hardware ?? "l4x1",
-  );
-  const [duration, setDuration] = useState(30);
-  const limit = defaults?.evaluation.timeout ?? "60m";
-  const [evalTime, setEvalTime] = useState(
-    parseInt(limit) * (limit.endsWith("h") ? 60 : 1),
-  );
-  const [budget, setBudget] = useState(
-    defaults?.budget.max_estimated_cost_usd ?? 3,
-  );
-  const [repo, setRepo] = useState<string>();
   const account = info.data?.account;
-  const output = repo ?? (account ? account + "/qwen3-1.7b-mbpp-sft" : "");
-  const cfg = {
-    ...config,
-    execution: {
-      ...(source
-        ? settingsExecution(config)
-        : {
-            provider: "huggingface",
-            device: "auto",
-            require_gpu: true,
-            training: { hardware: training, timeout: duration + "m" },
-          }),
-      evaluation: { hardware: evaluation, timeout: evalTime + "m" },
-      budget: { max_estimated_cost_usd: budget },
-    },
-    ...(source
-      ? {}
-      : {
+  const [override, setOverride] = useState<Recipe>();
+  const base = override ?? config;
+  const repository = base.artifacts.model?.repository ?? "";
+  const output = account
+    ? repository.replace(/^YOUR_USERNAME\//, account + "/")
+    : repository;
+  const cfg =
+    base.artifacts.model && !source
+      ? {
+          ...base,
           artifacts: {
-            ...config.artifacts,
-            save: {
-              ...config.artifacts.save,
-              prepared_dataset: false,
-              checkpoints: true,
-            },
-            model: { repository: output, visibility: "private" },
+            ...base.artifacts,
+            model: { ...base.artifacts.model, repository: output },
           },
-          evaluation: { protocol: "hf_training_agents_fundamentals" },
-        }),
-  };
+        }
+      : base;
+  const { training: trainSpec, evaluation: evalSpec } = cfg.execution;
+  const training = trainSpec?.hardware ?? "";
+  const evaluation = evalSpec?.hardware ?? "";
+  const duration = minutes(trainSpec?.timeout);
+  const evalTime = minutes(evalSpec?.timeout);
+  const budget = cfg.execution.budget?.max_estimated_cost_usd ?? "";
   const yaml = YAML.stringify(cfg);
-  const review = useMutation({
-    mutationFn: async (stage: string) => {
-      const request = {
-        stage,
-        recipe: cfg,
-        profile,
-        source,
-        key: crypto.randomUUID().replaceAll("-", ""),
-        issued: Math.floor(Date.now() / 1000),
-      };
-      const result = await api("jobs/review", quote, request, token);
-      return { request, result, yaml };
-    },
-  });
-  const confirm = useMutation({
-    mutationFn: async () => {
-      if (!review.data || review.data.yaml !== yaml)
-        throw Error("Settings changed. Review again.");
-      const { request, result } = review.data;
-      if (Date.now() >= result.expires * 1000)
-        throw Error("Quote expired. Review again.");
-      return api(
-        "jobs/start",
-        z.object({ id: z.string() }),
-        { request, approval: result.approval },
-        token,
-      );
-    },
-    onSuccess: (r) => open(r.id),
-  });
-  const plan = review.data?.yaml === yaml ? review.data.result : undefined;
-  const deadline = plan?.expires;
-  const [expiredAt, setExpiredAt] = useState<number>();
-  useEffect(() => {
-    if (!deadline) return;
-    const timer = setTimeout(
-      () => setExpiredAt(deadline),
-      Math.max(0, deadline * 1000 - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [deadline]);
-  const expired =
-    !!deadline && (expiredAt === deadline || Date.now() >= deadline * 1000);
-  const busy = review.isPending || confirm.isPending;
-  const offers = info.data?.offers ?? [];
-  function preview(stage: string) {
-    confirm.reset();
-    review.reset();
-    review.mutate(stage);
+  const { preview, confirm, reset, plan, busy, expired, phase, error } =
+    useJobReview(cfg, profile, source, generation, token, open);
+  function edit(fn: (r: Recipe) => void) {
+    reset();
+    if (change) change(fn);
+    else {
+      const next = structuredClone(base);
+      fn(next);
+      setOverride(next);
+    }
   }
+  function machine(
+    stage: "training" | "evaluation",
+    hardware: string,
+    time: number,
+  ) {
+    edit((r) => {
+      r.execution[stage] = {
+        ...r.execution[stage],
+        hardware,
+        timeout: time > 999 && time % 60 === 0 ? time / 60 + "h" : time + "m",
+      };
+    });
+  }
+  const offers = info.data?.offers ?? [];
   return (
     <section className="compute">
       <header>
@@ -193,7 +152,7 @@ export function Compute({
         <button
           disabled={busy || info.isFetching}
           onClick={() => {
-            review.reset();
+            reset();
             void info.refetch();
           }}
         >
@@ -217,18 +176,18 @@ export function Compute({
               title="Training"
               offers={offers}
               sku={training}
-              select={train}
+              select={(v) => machine("training", v, duration)}
               minutes={duration}
-              timeout={setDuration}
+              timeout={(v) => machine("training", training, v)}
             />
           )}
           <Machine
             title="Evaluation"
             offers={offers}
             sku={evaluation}
-            select={evaluate}
+            select={(v) => machine("evaluation", v, evalTime)}
             minutes={evalTime}
-            timeout={setEvalTime}
+            timeout={(v) => machine("evaluation", evaluation, v)}
           />
         </div>
         <div className="grid">
@@ -238,7 +197,14 @@ export function Compute({
               <input
                 placeholder="username/model"
                 value={output}
-                onChange={(e) => setRepo(e.target.value)}
+                onChange={(e) =>
+                  edit((r) => {
+                    r.artifacts.model = {
+                      repository: e.target.value,
+                      visibility: "private",
+                    };
+                  })
+                }
               />
             </label>
           )}
@@ -249,7 +215,13 @@ export function Compute({
               min={0.01}
               step="0.01"
               value={budget}
-              onChange={(e) => setBudget(Number(e.target.value))}
+              onChange={(e) =>
+                edit((r) => {
+                  r.execution.budget = {
+                    max_estimated_cost_usd: Number(e.target.value),
+                  };
+                })
+              }
             />
           </label>
         </div>
@@ -283,23 +255,24 @@ export function Compute({
         </p>
       </details>
       {!source && (
-        <button disabled={busy || !account} onClick={() => preview("probe")}>
+        <button
+          disabled={busy || !account || info.isFetching}
+          onClick={() => preview("probe")}
+        >
           Review 5 min probe
         </button>
       )}
       <button
         className="primary"
-        disabled={busy || !account}
+        disabled={busy || !account || info.isFetching}
         onClick={() => preview(source ? "evaluation" : "training")}
       >
         Review {source ? "evaluation" : "training"} cost
       </button>
-      {review.isPending && (
+      {phase === "review" && (
         <p role="status">Checking access and pinned revisions…</p>
       )}
-      {(review.error || confirm.error) && (
-        <p role="alert">{review.error?.message ?? confirm.error?.message}</p>
-      )}
+      {error && <p role="alert">{error}</p>}
       {plan && (
         <div className="quote">
           <h2>
@@ -329,7 +302,7 @@ export function Compute({
             </div>
           </div>
           <p>
-            One attempt · not a billing cap. Startup, minute rounding and
+            One attempt · not a billing cap. Startup, billing increments and
             retained private storage may add cost. Expires{" "}
             {new Date(plan.expires * 1000).toLocaleTimeString()}.
           </p>
@@ -352,24 +325,20 @@ export function Compute({
             </pre>
           </details>
           {expired && <p role="alert">Quote expired. Review again.</p>}
-          <button disabled={busy} onClick={() => review.reset()}>
+          <button disabled={busy} onClick={() => reset()}>
             Back
           </button>
           <button
             className="primary"
-            disabled={busy || expired || confirm.isError}
-            onClick={() => confirm.mutate()}
+            disabled={busy || expired}
+            onClick={() => void confirm()}
           >
-            {confirm.isPending ? "Submitting…" : "Confirm paid " + plan.stage}
+            {phase === "start" ? "Submitting…" : "Confirm paid " + plan.stage}
           </button>
         </div>
       )}
     </section>
   );
-}
-
-function settingsExecution(config: Recipe) {
-  return z.record(z.string(), z.unknown()).parse(config.execution);
 }
 
 export function RemoteRun({
