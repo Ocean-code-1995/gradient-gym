@@ -1,8 +1,8 @@
-import { endpoint } from "../transport";
+import { endpoint } from "../api/client";
 import { useState } from "react";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
-import { api, sample, type Run } from "../transport";
+import { api, sample, type Run } from "../api/client";
 import { Loss } from "../charts/Loss";
 import { InfoHint } from "../ui/InfoHint";
 const pct = (v: number) => (v * 100).toFixed(2) + "%";

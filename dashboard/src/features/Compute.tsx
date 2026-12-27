@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import YAML from "yaml";
-import { api, endpoint, type Recipe, type Run } from "../transport";
+import { api, endpoint, type Recipe, type Run } from "../api/client";
 import { InfoHint } from "../ui/InfoHint";
 import { useCatalog, useMonitor, type Offer } from "./jobsTransport";
 

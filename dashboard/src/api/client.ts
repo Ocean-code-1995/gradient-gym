@@ -1,6 +1,4 @@
 import { z } from "zod";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 const num = z.number(),
   str = z.string();
 const stage = z
@@ -80,12 +78,12 @@ const job = z.object({
   error: str.nullish(),
 });
 export const jobs = z.array(job);
-const event = z.looseObject({
+export const event = z.looseObject({
   id: num.int().positive(),
   run_id: str,
   version: z.literal(1),
   stage: str,
-  step: num.optional(),
+  step: num.int().nonnegative().optional(),
   loss: num.optional(),
   eval_loss: num.optional(),
   device: str.optional(),
@@ -126,7 +124,7 @@ const remote = z.object({
   size: num.optional(),
   bucket: str,
 });
-const run = job.extend({
+export const run = job.extend({
   actions: z.object({
     resume: str.nullable(),
     evaluate: str.nullable(),
@@ -179,72 +177,4 @@ export async function api<T>(
   if (!res.ok)
     throw new HttpError(res.status, (await res.text()).slice(0, 600));
   return schema.parse(await res.json());
-}
-export function useRun(id: string) {
-  const client = useQueryClient();
-  const [stale, setStale] = useState(false);
-  const query = useQuery({
-    queryKey: ["run", id],
-    queryFn: () => api("runs/" + id, run),
-    enabled: !!id,
-    refetchInterval: stale ? 2000 : false,
-  });
-  const active = ["queued", "running"].includes(query.data?.status ?? "");
-  useEffect(() => {
-    setStale(false);
-    if (!active) return;
-    const url = new URL(endpoint("runs/" + id + "/stream"));
-    url.searchParams.set(
-      "after",
-      String(client.getQueryData<Run>(["run", id])?.events.at(-1)?.id ?? 0),
-    );
-    const stream = new EventSource(url.toString());
-    let closed = false;
-    stream.onerror = () => {
-      if (!closed) setStale(true);
-    };
-    stream.onopen = () => {
-      if (!closed) setStale(false);
-    };
-    stream.onmessage = (e) => {
-      if (closed) return;
-      let raw: unknown;
-      try {
-        raw = JSON.parse(e.data);
-      } catch {
-        raw = null;
-      }
-      const row = event.safeParse(raw);
-      if (!row.success || row.data.run_id !== id) {
-        closed = true;
-        setStale(true);
-        stream.close();
-        void client.invalidateQueries({ queryKey: ["run", id] });
-        return;
-      }
-      const current = client.getQueryData<Run>(["run", id]);
-      if (row.data.id > (current?.events.at(-1)?.id ?? 0) + 1) {
-        setStale(true);
-        void client.invalidateQueries({ queryKey: ["run", id] });
-        return;
-      }
-      client.setQueryData<Run>(["run", id], (old) => {
-        if (!old || old.events.some((x) => x.id === row.data.id)) return old;
-        return {
-          ...old,
-          stage: row.data.stage,
-          events: [...old.events, row.data],
-        };
-      });
-      if (row.data.status) {
-        void client.invalidateQueries({ queryKey: ["run", id] });
-        void client.invalidateQueries({ queryKey: ["jobs"] });
-      }
-    };
-    return () => {
-      closed = true;
-      stream.close();
-    };
-  }, [id, active, client]);
-  return { ...query, stale, active };
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
-import { api, jobs } from "../transport";
+import { api, jobs } from "../api/client";
 import { InfoHint } from "../ui/InfoHint";
 import { Verify } from "./Storage";
 const analysis = z.object({

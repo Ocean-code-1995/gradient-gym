@@ -1,7 +1,8 @@
+import { runKey } from "./runs/useRun";
 import { effectiveProfile } from "../profiles";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { api, type Run } from "../transport";
+import { api, type Run } from "../api/client";
 const n = z.number(),
   s = z.string();
 const offer = z.object({
@@ -84,7 +85,7 @@ export function useMonitor(run: Run, active: boolean, token: string) {
         {},
         token,
       );
-      await client.invalidateQueries({ queryKey: ["run", run.id] });
+      await client.invalidateQueries({ queryKey: runKey(run.id) });
       return state;
     },
   });

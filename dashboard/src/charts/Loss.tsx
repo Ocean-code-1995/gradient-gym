@@ -8,7 +8,7 @@ import {
   ToolboxComponent,
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
-import type { Run } from "../transport";
+import type { Run } from "../api/client";
 use([
   LineChart,
   ScatterChart,
