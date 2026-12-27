@@ -28,7 +28,7 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 ## Checkpoint 1.2.1 — Engineering quality
 
-[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. Dashboard recipe setup and approval merged; monitoring and results awaiting acceptance.
+[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. Dashboard monitoring and results merged; architecture enforcement awaiting acceptance.
 
 ## After the engineering quality series — Data and evaluation
 

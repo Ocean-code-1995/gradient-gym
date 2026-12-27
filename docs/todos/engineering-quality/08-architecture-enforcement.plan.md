@@ -1,6 +1,6 @@
 # PR 08 — Architecture enforcement and CI
 
-**Draft** · [Checkpoint 1.2.1](README.md) · `test/architecture-enforcement`
+**Awaiting acceptance · hosted verification pending** · [Checkpoint 1.2.1](README.md) · `test/architecture-enforcement`
 
 **Depends on:** 01 defines rules. 02–07 supply the boundaries and fixtures to enforce.
 
@@ -36,14 +36,20 @@ Keep one enforcement PR. Require offline boundary tests on the existing CI lane.
 
 ## Implementation and acceptance
 
-1. [ ] Test the rules on intentionally valid and invalid snippets. Cover training/evaluation → pipeline, core → CLI/API, provider SDK leakage and configuration import side effects. Treat type-only imports explicitly.
-2. [ ] Consolidate PR 05 parity cases into reusable fixtures. Add generated grouped-split cases for disjointness, input order, seeds and empty groups. Run the PR 06 provider suite and PR 07 UI tests in CI.
-3. [ ] Probe locked installation and training extras on Python 3.11, 3.12 and 3.13. Resolve incompatibilities explicitly before enforcing a matrix. Run Node checks once, not per Python version.
-4. [ ] Publish coverage summaries without uploading experiment data. Establish baselines before thresholds; tighten mypy incrementally for typed modules and review exceptions.
-5. [ ] Use isolated environments for core and worker probes (worker: uv sync --locked --no-dev --extra training --no-install-project with PYTHONPATH=src for imports). Assert expected module origins and no accidental checkout or dev dependencies.
-6. [ ] **Automated:** Run `make check`, `make test-cov` and `make web` in clean environments. Confirm missing optional UI dependencies do not block core imports. Verify matrix failures propagate and synthetic forbidden imports fail.
+1. [x] Test the rules on intentionally valid and invalid snippets. Cover training/evaluation → pipeline, core → CLI/API, provider SDK leakage and configuration import side effects. Treat type-only imports explicitly.
+2. [x] Consolidate PR 05 parity cases into reusable fixtures. Add generated grouped-split cases for disjointness, input order, seeds and empty groups. Run the PR 06 provider suite and PR 07 UI tests in CI.
+3. [x] Probe locked installation and training extras on Python 3.11, 3.12 and 3.13. Resolve incompatibilities explicitly before enforcing a matrix. Run Node checks once, not per Python version.
+4. [x] Publish coverage summaries without uploading experiment data. Establish baselines before thresholds; tighten mypy incrementally for typed modules and review exceptions.
+5. [x] Use isolated environments for core and worker probes (worker: uv sync --locked --no-dev --extra training --no-install-project with PYTHONPATH=src for imports). Assert expected module origins and no accidental checkout or dev dependencies.
+6. [x] **Automated:** Run `make check`, `make test-cov` and `make web` in clean environments. Confirm missing optional UI dependencies do not block core imports. Verify matrix failures propagate and synthetic forbidden imports fail.
 7. [ ] **Manual:** Inspect a CI summary for each supported interpreter, one dashboard build, visible coverage and actionable rule errors. Confirm tests require no HF credentials, GPU or paid services.
 
-**Implementation evidence:** Not run. Record commands, results and limitations here during implementation. Human acceptance pending.
+**Implementation evidence:** Approved from `378110c`. [Boundary tests](../../../tests/architecture/test_boundaries.py) check explicit imports (including relative and deferred imports), recognized type guards and reserved Jobs operation names. They do not infer dynamic imports or receiver types. The worker is the only domain composition exception; Hub dataset and model calls remain legal. Example diagnostic: `gradient_gym.training.sft:2 -> gradient_gym.pipeline.preparation: let pipeline coordinate domain operations`. Configuration and schema imports also run in an isolated interpreter.
+
+[Saved-run cases](../../../tests/integration/saved_runs.py) feed the CLI/API parity suite. [Generated split cases](../../../tests/unit/test_group_splits.py) cover order, holdouts, infeasible sizes, Quick subsets and seeds. Mypy checks annotated definitions, Any returns and unused ignores more strictly in config, schemas, splitting, training contracts/registry and provider contracts. No new ignores or coverage threshold.
+
+**Local verification:** On macOS arm64, `python3 scripts/ci/probe.py VERSION` passed for 3.11, 3.12 and 3.13 with temporary paths containing spaces. Each checked a non-editable core install and CLI help, then a training-only worker extracted from the tracked archive without an installed project. A simulated install error propagated. Clean 3.13 `make check` with CI coverage and separate `make test-cov` both passed (211 tests, 82% statement coverage). `make web` passed (17 tests, TypeScript and production build). No Hub access, credentials, paid runs or model execution required. Dependency installation can use the network.
+
+**Hosted verification:** Inspect all three compatibility results and the single offline job on the PR. Check that the Markdown summary contains only source coverage and that Node runs once. Lower versions probe installation and imports, not the full suite. No branch protection changes. Human acceptance pending.
 
 **After acceptance:** Document local verification commands in `docs/handbook/engineering-quality.md`.

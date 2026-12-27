@@ -1,6 +1,6 @@
 # Plan 07 (PRs 07a and 07b) — Dashboard architecture
 
-**07a merged · 07b awaiting acceptance** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**07a and 07b merged** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 04–06 provide profiles, operations and normalized provider contracts. Follow the [UI plan](../dashboard-ui.plan.md#proposed-module-ownership).
 
