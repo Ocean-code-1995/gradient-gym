@@ -41,6 +41,20 @@ def test_ratios(validation):
         Split(train=0.9, validation=validation, test=0)
 
 
+def test_quick_group_boundaries():
+    split = Split(train=2 / 3, validation=1 / 3, test=0)
+    groups = partition(set(range(24)), split, "quick")
+    assert len(groups["train"]) == 16 and len(groups["validation"]) == 8
+    with pytest.raises(ValueError, match="15 train"):
+        partition(set(range(23)), split, "quick")
+    with pytest.raises(ValueError, match="7 validation"):
+        partition(set(range(24)), Split(train=0.71, validation=0.29, test=0), "quick")
+    with pytest.raises(ValueError, match="15 train"):
+        partition(
+            set(range(24)), Split(train=0.65, validation=0.33, test=0.02), "quick"
+        )
+
+
 def test_loss_and_schedule():
     r = recipe()
     r.training.loss.name = "sigmoid"

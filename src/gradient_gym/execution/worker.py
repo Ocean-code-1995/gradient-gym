@@ -87,7 +87,12 @@ def main() -> None:
     )
     if job["stage"] == "training":
         profile = job["profile"]
-        report = prepare(path, cfg, profile)
+        reviewed_groups = job.get("training_groups")
+        if profile == "quick" and (
+            type(reviewed_groups) is not int or reviewed_groups < 1
+        ):
+            raise ValueError("Missing reviewed Quick training task count")
+        report = prepare(path, cfg, profile, reviewed_groups=reviewed_groups)
         if report["release_changed"]:
             raise ValueError("Course dataset changed; review the pinned release")
         trained = run_training(path, profile == "quick", worker_cuda=True)

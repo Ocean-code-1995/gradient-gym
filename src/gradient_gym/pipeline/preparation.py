@@ -11,7 +11,12 @@ from gradient_gym.artifacts.layout import (
 )
 from gradient_gym.artifacts.storage import Row, digest, read, save
 from gradient_gym.config.models.recipe import Profile, Recipe
-from gradient_gym.data.loaders.mbpp import COURSE, questions, source
+from gradient_gym.data.loaders.mbpp import (
+    COURSE,
+    course_release_changed,
+    questions,
+    source,
+)
 from gradient_gym.data.splitting.grouped import partition
 from gradient_gym.data.tokenization import encode
 from gradient_gym.schemas.traces import Trace
@@ -52,14 +57,20 @@ def validate(rows: list[Row], recipe: Recipe, profile: Profile) -> Row:
         "counts": counts,
         "rejected": [],
         "release_changed": recipe.data.dataset == COURSE
-        and (len(rows), len(ids)) != (1380, 385),
+        and course_release_changed(len(rows), len(ids)),
     }
 
 
 def prepare(
-    path: Path, recipe: Recipe, profile: Profile, validate_only: bool = False
+    path: Path,
+    recipe: Recipe,
+    profile: Profile,
+    validate_only: bool = False,
+    *,
+    reviewed_groups: int | None = None,
 ) -> Row:
     """Persist source identity, splits, tokenized examples and inspection summary."""
+    revision = recipe.data.revision
     rows = source(recipe)
     report = validate(rows, recipe, profile)
     save(file(path, "resolved.json"), recipe.model_dump())
@@ -67,6 +78,12 @@ def prepare(
     if report["rejected"]:
         raise ValueError(
             f"{len(report['rejected'])} invalid rows: {report['rejected'][:3]}"
+        )
+    if reviewed_groups is not None and (
+        recipe.data.revision != revision or report["unique_tasks"] != reviewed_groups
+    ):
+        raise ValueError(
+            "Training revision or task count differs from the reviewed split"
         )
     if validate_only:
         return report

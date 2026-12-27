@@ -1,6 +1,6 @@
 # Plan 04 (PRs 04a and 04b) — Typed contracts and shared policies
 
-**Draft** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**04a awaiting acceptance · 04b pending** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 02 and 03 establish evaluation and persistence semantics. Supply contracts to 05–07.
 
@@ -43,9 +43,9 @@ Close the paid preflight gap in the current quote path first. Do not couple this
 
 Branch: `fix/quick-preflight`
 
-- [ ] Extract the current split limits and rounding into a pure data helper used by partition and review. Pin the training revision first. Bind the verified distinct count and revision to the reviewed payload and recheck on worker. Keep the existing receipt format.
-- [ ] Use offline task-ID fixtures, including duplicates. Reject 99/1, unavailable evidence or a changed revision before paid dispatch. Check exact boundaries, probe/evaluation bypass and development 100/0. Manually inspect a declined quote and zero provider writes.
-- [ ] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
+- [x] Extract the current split limits and rounding into a pure data helper used by partition and review. Pin the training revision first. Bind the verified distinct count and revision to the reviewed payload and recheck on worker. Keep the existing receipt format.
+- [x] Use offline task-ID fixtures, including duplicates. Reject 99/1, unavailable evidence or a changed revision before paid dispatch. Check exact boundaries, probe/evaluation bypass and development 100/0. Manually inspect a declined quote and zero provider writes.
+- [x] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
 
 ### 04b — Effective profiles and receipts
 
@@ -67,7 +67,9 @@ The checks below detail the two scopes above, not a third PR.
 - **Automated:** Parametrize profiles across split, trainer arguments, overrides and receipt expectations. Change one fixture cadence and assert every consumer agrees. Reject malformed, nonfinite and unknown-version external data.
 - **Manual:** Inspect a synthetic Quick preview and receipt together. Expect exactly 10 updates and 5 validation observations; confirm a 100/0 development preview schedules no validation.
 
-**04a evidence:** Not run. Human acceptance pending.
+**04a evidence:** On base `3237367` the fake Jobs API accepted 99/1 (HTTP 200). It now returns 400. A manual fake review with 1,380 rows and 385 distinct IDs reported 381 train and 4 validation IDs, below the Quick minimum of 8 validation IDs. No run, provider writes or jobs were created. The approved payload binds the pinned recipe revision and training_groups; preparation compares both before tokenization. No receipt format change.
+
+Offline `make check` passed (85 tests, lint, formatting, types, lock); `make web` passed (4 tests, TypeScript, build). Includes exact 16/8 boundaries, duplicate and malformed IDs, changed releases and revisions, missing evidence, 100/0 development, probe and evaluation bypass. Quick review requires the datasets training dependency and may populate the local public dataset cache. No real Hub, GPU or paid test. Human acceptance pending.
 
 **04b evidence:** Not run. Human acceptance pending.
 

@@ -13,7 +13,12 @@ from gradient_gym.artifacts.layout import check_destination, locate, slug
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import Row, digest, read, redact
 from gradient_gym.config.models.recipe import Recipe
-from gradient_gym.data.loaders.mbpp import COURSE, MBPP
+from gradient_gym.data.loaders.mbpp import (
+    COURSE,
+    MBPP,
+    course_group_count,
+)
+from gradient_gym.data.splitting.grouped import allocate_groups
 from gradient_gym.execution.deployment import COURSE_REV, COURSE_SHA, IMAGE, bundle
 from gradient_gym.execution.providers.huggingface import (
     catalog,
@@ -123,6 +128,10 @@ def resolve_inputs(api: Any, root: Path, req: Request, account: str) -> Row:
         cfg.data.benchmark_revision = pinned(
             api.dataset_info(MBPP, revision=cfg.data.benchmark_revision).sha
         )
+        if req.stage == "training" and req.profile == "quick":
+            count = course_group_count(cfg.data.revision)
+            allocate_groups(count, cfg.data.split, req.profile)
+            extra["training_groups"] = count
     return {
         **req.model_dump(),
         "recipe": cfg.model_dump(),

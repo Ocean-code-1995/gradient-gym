@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 from gradient_gym.artifacts.storage import Row, digest
 from gradient_gym.config.models.recipe import Recipe
@@ -17,9 +18,41 @@ def pinned(sha: str | None) -> str:
     return sha
 
 
+def load_course_train(revision: str) -> Any:
+    """Read the same public, revision-pinned training split on both machines."""
+    try:
+        from datasets import load_dataset
+    except ImportError as exc:
+        raise ValueError(
+            "Install the training extra to verify course task IDs (make install)."
+        ) from exc
+    return load_dataset(COURSE, revision=revision, split="train", token=False)
+
+
+def course_group_count(revision: str) -> int:
+    """Count distinct pinned training IDs; the dataset cache may hold full rows."""
+    try:
+        ids = list(load_course_train(revision)["task_id"])
+    except Exception as exc:
+        raise ValueError(
+            "Cannot verify course training task IDs. Check dependencies (make install), "
+            "dataset revision and Hub access, then review again."
+        ) from exc
+    if not ids or any(type(task) is not int for task in ids):
+        raise ValueError("Invalid course training task IDs; check the pinned release")
+    count = len(set(ids))
+    if course_release_changed(len(ids), count):
+        raise ValueError("Course dataset changed; review the pinned release")
+    return count
+
+
+def course_release_changed(rows: int, tasks: int) -> bool:
+    """Match the worker release guard; never use these counts as evidence."""
+    return (rows, tasks) != (1380, 385)
+
+
 def source(recipe: Recipe) -> list[Row]:
     """Resolve Hub references and register an optional local JSONL fingerprint."""
-    from datasets import load_dataset
     from huggingface_hub import HfApi
 
     api = HfApi(token=False)
@@ -30,7 +63,7 @@ def source(recipe: Recipe) -> list[Row]:
     )
     if d.dataset == COURSE:
         d.revision = pinned(api.dataset_info(COURSE, revision=d.revision).sha)
-        return list(load_dataset(COURSE, revision=d.revision, split="train"))
+        return list(load_course_train(d.revision))
     root = Path("data").resolve()
     path = (root / d.dataset).resolve()
     if not path.is_relative_to(root) or path.suffix != ".jsonl":

@@ -23,6 +23,9 @@ from gradient_gym.pipeline import worker as local_worker
     [
         ("huggingface", None),
         ("huggingface", "upload"),
+        ("huggingface", "revision"),
+        ("huggingface", "count"),
+        ("huggingface", "missing"),
         ("local", None),
         ("local", "train_dataset"),
         ("huggingface", "eval_dataset"),
@@ -39,15 +42,19 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     local = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
     local.training = recipe.training
     recipe.model.revision = "a" * 40
+    recipe.data.revision = "d" * 40
     local.model.revision = recipe.model.revision
     job = {
         "recipe": recipe.model_dump(),
         "stage": "training",
         "profile": "quick",
+        "training_groups": 384 if failure == "count" else 385,
         "key": "1" * 32,
         "repo": recipe.artifacts.model.repository,
         "initial": "b" * 40,
     }
+    if failure == "missing":
+        del job["training_groups"]
     archive, _ = bundle(job)
     with zipfile.ZipFile(io.BytesIO(archive)) as files:
         files.extract("job.json", tmp_path)
@@ -95,7 +102,13 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
         }
         for i in range(1380)
     ]
-    monkeypatch.setattr(preparation, "source", lambda _: rows)
+
+    def source(cfg):
+        if failure == "revision":
+            cfg.data.revision = "e" * 40
+        return rows
+
+    monkeypatch.setattr(preparation, "source", source)
     monkeypatch.setattr(preparation, "questions", lambda *_: [])
     monkeypatch.setattr(
         preparation,
@@ -203,6 +216,16 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
         launch = local_worker.main
     else:
         launch = worker.main
+    if failure == "missing":
+        with pytest.raises(ValueError, match="Missing reviewed"):
+            launch()
+        assert not invocations and not receipts and not loads
+        return
+    if failure in ("revision", "count"):
+        with pytest.raises(ValueError, match="reviewed split"):
+            launch()
+        assert not invocations and not receipts and not loads
+        return
     if failure in ("train_dataset", "eval_dataset"):
         with pytest.raises(ValueError, match=r"TRL labels mismatch: task \d+"):
             launch()
