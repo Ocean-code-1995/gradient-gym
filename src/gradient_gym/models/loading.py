@@ -9,7 +9,9 @@ from gradient_gym.artifacts.layout import (
 from gradient_gym.artifacts.storage import emit
 from gradient_gym.config.models.execution import Execution
 from gradient_gym.config.models.recipe import Recipe
-from gradient_gym.execution.hardware import check_placement, describe, select_device
+from gradient_gym.execution.capabilities import describe
+from gradient_gym.execution.devices import select_device
+from gradient_gym.execution.diagnostics import check_placement
 
 
 def load_model(
@@ -46,18 +48,20 @@ def load_model(
         hardware=describe(device, torch),
         precision=str(dtype),
     )
-    cfg = recipe.model
-    tok = AutoTokenizer.from_pretrained(cfg.name, revision=cfg.revision)
-    src = file(path, "candidate") if role == "sft" else cfg.name
+    model_config = recipe.model
+    tokenizer = AutoTokenizer.from_pretrained(
+        model_config.name, revision=model_config.revision
+    )
+    model_source = file(path, "candidate") if role == "sft" else model_config.name
     model = AutoModelForCausalLM.from_pretrained(
-        src,
-        revision=cfg.revision if role != "sft" else None,
+        model_source,
+        revision=model_config.revision if role != "sft" else None,
         dtype=dtype,
         use_safetensors=True,
         attn_implementation="sdpa",
     ).to(device)
     check_placement(model, device)
-    return model, tok
+    return model, tokenizer
 
 
 def preflight(recipe: Recipe, path: Path) -> None:

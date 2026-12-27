@@ -11,6 +11,7 @@ from gradient_gym.execution.deployment import bundle
 def test_worker_imports_from_reviewed_archive(tmp_path):
     archive, names = bundle({"stage": "probe"})
     assert archive == bundle({"stage": "probe"})[0]
+    assert "src/gradient_gym/execution/hardware.py" not in names
     with zipfile.ZipFile(io.BytesIO(archive)) as package:
         assert sorted(names) == sorted(package.namelist())
         package.extractall(tmp_path)
@@ -41,6 +42,9 @@ import sys
 from pathlib import Path
 src=Path.cwd()/"src"
 sys.path.insert(0,str(src))
+import gradient_gym.execution.devices
+import gradient_gym.execution.capabilities
+import gradient_gym.execution.diagnostics
 import gradient_gym.execution.worker
 import gradient_gym.execution.providers.huggingface
 import gradient_gym.pipeline.remote

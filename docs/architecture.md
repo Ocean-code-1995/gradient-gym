@@ -39,6 +39,15 @@ This design describes the intended system. The first release should carry a smal
 
 ## Hardware diagnostics
 
+**Python import migration:** The former `gradient_gym.execution.hardware` re-export module has been removed. Import each name from its owner. This is a breaking change for Python callers only; recipe fields, CLI flags and saved records are unchanged.
+
+```python
+from gradient_gym.config.models.execution import Execution
+from gradient_gym.execution.capabilities import describe
+from gradient_gym.execution.devices import select_device
+from gradient_gym.execution.diagnostics import check_placement, probe
+```
+
 Run `uv sync --extra gpu` and activate the environment. The [execution example](../examples/execution.yaml) shows the defaults. The doctor command reads only the execution section. Command-line options override the corresponding YAML fields.
 
 ```bash

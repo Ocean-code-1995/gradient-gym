@@ -24,7 +24,7 @@ from gradient_gym.artifacts.reader import ExperimentReader
 from gradient_gym.artifacts.storage import Row, events
 from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
 from gradient_gym.config.profiles import EffectiveProfile, resolve_profile
-from gradient_gym.execution.hardware import probe
+from gradient_gym.execution.diagnostics import probe
 from gradient_gym.pipeline.analysis import analyze
 from gradient_gym.pipeline.eligibility import Action, validate_operation
 from gradient_gym.pipeline.history import (

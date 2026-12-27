@@ -3,7 +3,9 @@ from unittest.mock import Mock, patch
 
 import torch
 
-from gradient_gym.execution.hardware import Execution, check_placement, select_device
+from gradient_gym.config.models.execution import Execution
+from gradient_gym.execution.devices import select_device
+from gradient_gym.execution.diagnostics import check_placement
 
 
 class HardwareTests(unittest.TestCase):

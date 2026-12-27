@@ -65,7 +65,11 @@ class Dependencies(ast.NodeVisitor):
         root, _, rest = target.partition(".")
         area = rest.partition(".")[0] if root == "gradient_gym" else ""
         reason = ""
-        if (
+        if target == "gradient_gym.execution.hardware" or target.startswith(
+            "gradient_gym.execution.hardware."
+        ):
+            reason = "use config.models.execution or execution.devices, capabilities or diagnostics"
+        elif (
             self.module == "gradient_gym.execution.launch"
             and root not in sys.stdlib_module_names
         ):
@@ -133,6 +137,12 @@ def test_runtime_boundaries():
             "provider",
         ),
         ("execution.launch", "import pydantic", "stdlib"),
+        (
+            "cli.doctor",
+            "from gradient_gym.execution.hardware import probe",
+            "diagnostics",
+        ),
+        ("execution.worker", "from . import hardware", "devices"),
         (
             "training.base",
             "import typing as t\nif t.TYPE_CHECKING:\n    pass\nelse:\n    from ..pipeline import worker",
