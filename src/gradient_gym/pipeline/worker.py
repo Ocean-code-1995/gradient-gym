@@ -19,7 +19,8 @@ def main() -> None:
         return
     source = run_path(sys.argv[2])
     try:
-        if sys.argv[3] == "training":
+        stage = sys.argv[3]
+        if stage == "training":
             from gradient_gym.pipeline.training import run_training
 
             run_training(
@@ -28,10 +29,15 @@ def main() -> None:
                     read(path / "request.json")["effective"]
                 ),
             )
-        elif sys.argv[3] in ("base", "sft"):
-            from gradient_gym.evaluation.harness import evaluate
+        elif stage in ("base", "sft"):
+            from gradient_gym.pipeline.evaluation import run_evaluation
 
-            evaluate(source, evaluation_dir(source, identity(path)), sys.argv[3], path)
+            run_evaluation(
+                source,
+                evaluation_dir(source, identity(path)),
+                "base" if stage == "base" else "sft",
+                path,
+            )
         else:
             raise ValueError("Unknown worker stage")
     except Exception as exc:

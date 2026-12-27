@@ -163,7 +163,7 @@ def test_all_tests_include_shown_example(monkeypatch):
     from contextlib import nullcontext
     from unittest.mock import Mock
 
-    from gradient_gym.evaluation import harness
+    from gradient_gym.evaluation.evaluators import mbpp
     from gradient_gym.evaluation.scoring import select_tests
 
     task = {
@@ -174,13 +174,15 @@ def test_all_tests_include_shown_example(monkeypatch):
     }
     session = Mock()
     session.execute.side_effect = lambda code: (code in {"pass", "shown"}, "")
-    monkeypatch.setattr(harness, "isolated", lambda _: nullcontext(session))
+    monkeypatch.setattr(mbpp, "isolated", lambda _: nullcontext(session))
     generate = Mock(return_value="done")
-    monkeypatch.setattr(harness, "generate", generate)
+    monkeypatch.setattr(mbpp, "generate", generate)
     tests = select_tests(task)
-    passed, error = harness.attempt(task, tests, [], None, None, "fake")
+    passed, error = mbpp.attempt(
+        task["text"], task["test_setup_code"], tests, [], None, None, "fake"
+    )
     assert not error and (passed, len(tests.scored)) == (1, 3)
-    assert generate.call_args.args[2][0]["content"] == harness.PROMPT_V1.format(
+    assert generate.call_args.args[2][0]["content"] == mbpp.PROMPT_V1.format(
         text="Example", example="shown"
     )
     assert [call.args[0] for call in session.execute.call_args_list] == [

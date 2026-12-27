@@ -123,7 +123,7 @@ def test_runtime_boundaries():
             "pipeline",
         ),
         ("evaluation.metrics.scoring", "from ... import pipeline", "pipeline"),
-        ("evaluation.harness", "import gradient_gym.pipeline as p", "pipeline"),
+        ("evaluation.evaluators.mbpp", "import gradient_gym.pipeline as p", "pipeline"),
         ("execution.devices", "from gradient_gym.pipeline import training", "pipeline"),
         ("artifacts.reader", "from gradient_gym import cli", "domain"),
         ("pipeline.worker", "import gradient_gym.api.app", "domain"),
