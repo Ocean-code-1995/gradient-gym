@@ -28,10 +28,23 @@ function wrapper() {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
 }
-const config = {
+const config: Run["recipe"] = {
+  execution: {
+    provider: "huggingface",
+    device: "auto",
+    require_gpu: true,
+    training: { hardware: "a100-large", timeout: "30m" },
+    evaluation: { hardware: "l4x1", timeout: "1h" },
+    budget: { max_estimated_cost_usd: 3 },
+  },
+  evaluation: { protocol: "hf_training_agents_fundamentals" },
   experiment: { name: "test", tags: [], seed: 42, run_name: null },
   model: { name: "Qwen/Qwen3-1.7B" },
-  artifacts: { save: { checkpoints: true, prepared_dataset: false } },
+  artifacts: {
+    output_dir: null,
+    model: null,
+    save: { checkpoints: true, prepared_dataset: false },
+  },
   data: { dataset: "test", split: { validation: 0.1 } },
   training: {
     learning_rate: 0.001,

@@ -118,6 +118,9 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
                 k: ("Local runs" if k == "default" else f"Custom · {v.name}")
                 for k, v in roots.items()
             },
+            "remote_preset": load_recipe(
+                Path("configs/experiments/mbpp-hf.yaml")
+            ).model_dump(),
             "recipe": load_recipe(
                 Path("configs/experiments/mbpp-sft.yaml")
             ).model_dump(),
