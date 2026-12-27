@@ -1,6 +1,6 @@
 # Training methods: separate configuration, initialization and execution
 
-**Awaiting acceptance · After [Hugging Face Jobs](huggingface-jobs.plan.md), before DPO.** Implementation approved.
+**Merged in #4 · Awaiting acceptance · After [Hugging Face Jobs](huggingface-jobs.plan.md), before DPO.** Implementation approved.
 
 ## Problem and proposed change
 

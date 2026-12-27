@@ -1,6 +1,6 @@
 # Data pipeline refactoring — Reusable preparation
 
-**Awaiting acceptance · Approved from `2b75124`.** After PR 09 of the [engineering quality series](engineering-quality/README.md), before the [Evaluator refactor](evaluator-refactoring.plan.md).
+**Merged in #20 · Awaiting acceptance · Approved from `2b75124`.** After PR 09 of the [engineering quality series](engineering-quality/README.md), before the [Evaluator refactor](evaluator-refactoring.plan.md).
 
 ## Problem and decision
 
