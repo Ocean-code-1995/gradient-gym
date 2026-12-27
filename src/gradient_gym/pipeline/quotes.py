@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from gradient_gym.artifacts.layout import check_destination, locate, slug
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import Row, digest, read, redact
+from gradient_gym.config.methods import validate_training_method
 from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.config.profiles import resolve_profile
 from gradient_gym.data.loaders.mbpp import (
@@ -26,7 +27,6 @@ from gradient_gym.execution.providers.huggingface import (
     private_model,
     writer_token,
 )
-from gradient_gym.training.registry import validate_training_method
 
 
 class Request(BaseModel):

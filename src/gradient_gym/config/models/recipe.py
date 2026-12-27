@@ -7,9 +7,9 @@ from typing import Literal, Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from gradient_gym.config.methods import validate_training_method
 from gradient_gym.config.models.execution import Execution
 from gradient_gym.losses.registry import validate_loss
-from gradient_gym.training.registry import validate_training_method
 
 Profile = Literal["smoke", "quick", "development"]
 

@@ -28,16 +28,17 @@ from gradient_gym.artifacts.storage import (
 )
 from gradient_gym.config.models.recipe import Profile, Recipe
 from gradient_gym.config.profiles import SMOKE, EffectiveProfile
+from gradient_gym.data.prepared import verified
 from gradient_gym.evaluation.comparison.paired import persist
 from gradient_gym.evaluation.protocol import protocol
 from gradient_gym.evaluation.seeds import attempt_seed
-from gradient_gym.pipeline.control import check_cancel
+from gradient_gym.execution.cancellation import check_cancel
 from gradient_gym.pipeline.eligibility import (
     PREPARED_FILES,
     require_source,
     validate_operation,
 )
-from gradient_gym.pipeline.preparation import prepare, verified
+from gradient_gym.pipeline.preparation import prepare
 
 
 def submit(
