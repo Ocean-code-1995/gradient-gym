@@ -11,20 +11,27 @@ function subscribe(listener: () => void) {
   window.addEventListener(event, listener);
   return () => window.removeEventListener(event, listener);
 }
+/** Observe the pending request for this tab and storage root. */
 export function usePending() {
   return useSyncExternalStore(subscribe, read);
 }
+/** Record a paid request before sending it. Reject a second unresolved attempt. */
 export function reserve(key: string) {
   if (read()) throw Error("Resolve the pending attempt first.");
   sessionStorage.setItem(storageKey, key);
   window.dispatchEvent(new Event(event));
 }
+/** Clear only the matching local marker. This does not cancel a provider job. */
 export function clear(key: string) {
   if (read() !== key) return;
   sessionStorage.removeItem(storageKey);
   window.dispatchEvent(new Event(event));
 }
 
+/**
+ * Look up an uncertain start by key without retrying submission. Ignore late
+ * lookups when the request changes or the view unmounts.
+ */
 export function PendingAttempt({ open }: { open: (key: string) => void }) {
   const key = usePending();
   const [retry, refresh] = useState(0);

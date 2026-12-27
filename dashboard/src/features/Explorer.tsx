@@ -24,6 +24,10 @@ function parent(r: Rows[number]) {
   return ["evaluate", "fresh"].includes(r.action) ? r.source : r.id;
 }
 const pct = (x: number) => (100 * x).toFixed(2) + "%";
+/**
+ * Filter history by creation date (exclusive end) and request comparisons
+ * from saved results for the selected IDs, without launching inference.
+ */
 export function Explorer({
   rows,
   token,

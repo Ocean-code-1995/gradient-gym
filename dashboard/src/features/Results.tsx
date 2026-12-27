@@ -7,6 +7,10 @@ import { api, sample, type Run } from "../api/client";
 
 import { InfoHint } from "../ui/InfoHint";
 const pct = (v: number) => (v * 100).toFixed(2) + "%";
+/**
+ * Load examples on inspection. Cancellation acknowledges a request, not worker
+ * termination; later run updates determine the final status.
+ */
 export function Results({
   run,
   theme,

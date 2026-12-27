@@ -1,6 +1,7 @@
 import { endpoint, type Run } from "../../api/client";
 import { InfoHint } from "../../ui/InfoHint";
 const pct = (v: number) => (v * 100).toFixed(2) + "%";
+/** Display paired scores as percentages and the gain and interval in percentage points. */
 export function Comparison({
   result: r,
   id,

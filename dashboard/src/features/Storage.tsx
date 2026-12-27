@@ -87,6 +87,7 @@ export function Storage({
     </section>
   );
 }
+/** Check recorded artifacts on demand rather than on every history refresh. */
 export function Verify({ id }: { id: string }) {
   const q = useQuery({
     queryKey: ["verify", id],

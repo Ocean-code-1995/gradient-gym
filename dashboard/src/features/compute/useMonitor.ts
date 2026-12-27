@@ -2,6 +2,10 @@ import { runKey } from "../runs/useRun";
 import { api, type Run } from "../../api/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+/**
+ * Sync an active remote job every five seconds and refresh run detail on success.
+ * Polling observes an existing attempt; leaving the view does not stop the job.
+ */
 export function useMonitor(run: Run, active: boolean, token: string) {
   const client = useQueryClient();
   return useQuery({

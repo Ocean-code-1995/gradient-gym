@@ -75,6 +75,7 @@ function Machine({
 function minutes(timeout: string | undefined) {
   return timeout ? parseInt(timeout) * (timeout.endsWith("h") ? 60 : 1) : 0;
 }
+/** Select remote hardware and present the backend quote before confirmation. */
 export function Compute({
   generation = 0,
   change,

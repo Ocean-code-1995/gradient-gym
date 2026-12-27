@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity } from "lucide-react";
 import { api, session, jobs } from "../api/client";
 
+/** Route by URL hash and poll run summaries independently of the detail stream. */
 export function App() {
   const [theme, setTheme] = useState(localStorage.getItem("theme") ?? "dark");
   const [navigation, advance] = useState(0);
