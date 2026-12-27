@@ -6,7 +6,6 @@ from random import Random
 
 from gradient_gym.config.models.recipe import Profile, Split
 
-
 QUICK_TRAIN = 16
 QUICK_VALIDATION = 8
 

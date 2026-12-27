@@ -138,6 +138,10 @@ def request_job(monkeypatch):
         "gradient_gym.execution.providers.huggingface.get_token",
         lambda: "dummy-control",
     )
+    monkeypatch.setattr(
+        "gradient_gym.data.loaders.mbpp.load_course_train",
+        lambda revision: {"task_id": [i % 385 for i in range(1380)]},
+    )
     cfg = load_recipe(Path("configs/experiments/mbpp-hf.yaml"))
     cfg.artifacts.model.repository = "tester/private"
     return Request(recipe=cfg, stage="training")
@@ -148,6 +152,10 @@ def test_quote_and_dispatch(tmp_path, request_job):
     plan, data = review(api, tmp_path, request_job)
     assert not api.writes and not api.jobs and not list(tmp_path.iterdir())
     assert plan["exposure"] == 1.2
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        job = json.loads(archive.read("job.json"))
+    assert job["training_groups"] == plan["training_groups"] == 385
+    assert job["recipe"]["data"]["revision"] == "a" * 40
     assert b"dummy-output" not in data
     assert all(
         n in ("uv.lock", "pyproject.toml", "job.json", "launch.py")
@@ -200,7 +208,7 @@ def test_fail_closed(tmp_path, request_job, field):
 
 
 @pytest.mark.parametrize("known", [True, False])
-def test_backfill_and_evaluate(tmp_path, request_job, known):
+def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
     api = Fake()
     plan, _ = review(api, tmp_path, request_job)
     key = submit_remote(api, tmp_path, request_job, plan["approval"])
@@ -262,6 +270,10 @@ def test_backfill_and_evaluate(tmp_path, request_job, known):
     assert len(events(path)) == 17 and len(api.jobs) == 1
     assert not (tmp_path / "downloads").exists()
     assert (download(api, path) / "config.json").read_bytes() == b"{}"
+    monkeypatch.setattr(
+        "gradient_gym.pipeline.quotes.course_group_count",
+        lambda _: pytest.fail("Evaluation read training IDs"),
+    )
     evaluation = Request(recipe=info["recipe"], stage="evaluation", source=key)
     quote, _ = review(api, tmp_path, evaluation)
     ev = submit_remote(api, tmp_path, evaluation, quote["approval"])
@@ -319,6 +331,13 @@ def test_api_quote(tmp_path, request_job, monkeypatch):
         "/api/jobs/review?root=custom", json=request_job.model_dump(), headers=headers
     )
     assert resp.json() == review(api, tmp_path, request_job)[0]
+    request_job.recipe.data.split.train = 0.99
+    request_job.recipe.data.split.validation = 0.01
+    declined = client.post(
+        "/api/jobs/review?root=custom", json=request_job.model_dump(), headers=headers
+    )
+    assert declined.status_code == 400
+    assert "4 validation" in declined.json()["detail"]
     assert not api.writes
     assert client.post("/api/jobs/start", json={}).status_code == 403
     assert "error" in catalogs({"fake": lambda: 1 / 0, "local": lambda: {}})["fake"]
@@ -484,3 +503,63 @@ def test_forbid_mixed_and_cpu(request_job):
     ]:
         with pytest.raises(ValueError):
             Execution(provider="huggingface", **overrides)
+
+
+@pytest.mark.parametrize(
+    "problem", ["unavailable", "malformed", "duplicate", "release", "revision", "split"]
+)
+def test_quick_rereview_rejects_before_dispatch(
+    tmp_path, request_job, monkeypatch, problem
+):
+    api = Fake()
+    quoted, _ = review(api, tmp_path, request_job)
+    revisions = []
+
+    def load(revision):
+        revisions.append(revision)
+        if problem == "unavailable":
+            raise OSError("private error details")
+        if problem == "malformed":
+            return {"task_id": [True, None]}
+        if problem == "duplicate":
+            return {"task_id": [i % 24 for i in range(1380)]}
+        return {
+            "task_id": [i % 385 for i in range(1379 if problem == "release" else 1380)]
+        }
+
+    monkeypatch.setattr("gradient_gym.data.loaders.mbpp.load_course_train", load)
+    if problem == "revision":
+        api.dataset_info = lambda *args, **kwargs: Obj(sha="b" * 40)
+    if problem == "split":
+        request_job.recipe.data.split.train = 0.99
+        request_job.recipe.data.split.validation = 0.01
+    reason = {
+        "unavailable": "Cannot verify",
+        "malformed": "Invalid course",
+        "duplicate": "dataset changed",
+        "release": "dataset changed",
+        "revision": "Quote or inputs changed",
+        "split": "4 validation",
+    }[problem]
+    with pytest.raises(ValueError, match=reason) as error:
+        submit_remote(api, tmp_path, request_job, quoted["approval"])
+    assert "private error" not in str(error.value)
+    assert revisions == [("b" if problem == "revision" else "a") * 40]
+    assert not api.jobs and not api.writes and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("stage", ["probe", "training"])
+def test_no_quick_read_for_probe_or_full_data(
+    tmp_path, request_job, monkeypatch, stage
+):
+    monkeypatch.setattr(
+        "gradient_gym.pipeline.quotes.course_group_count",
+        lambda _: pytest.fail("Unexpected preflight"),
+    )
+    request_job.stage = stage
+    if stage == "training":
+        request_job.profile = "development"
+        request_job.recipe.data.split.train = 1.0
+        request_job.recipe.data.split.validation = 0.0
+    plan, _ = review(Fake(), tmp_path, request_job)
+    assert "training_groups" not in plan
