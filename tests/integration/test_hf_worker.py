@@ -13,6 +13,9 @@ from gradient_gym.artifacts.storage import events, read
 from gradient_gym.artifacts.storage import save as save_json
 from gradient_gym.config.models.recipe import load_recipe
 from gradient_gym.config.profiles import QUICK
+from gradient_gym.data.contracts import ResolvedSource
+from gradient_gym.data.loaders import mbpp
+from gradient_gym.data.preprocessing import sft
 from gradient_gym.execution import worker
 from gradient_gym.execution.deployment import bundle
 from gradient_gym.pipeline import preparation
@@ -107,14 +110,15 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     ]
 
     def source(cfg):
+        cfg = cfg.model_copy(deep=True)
         if failure == "revision":
             cfg.data.revision = "e" * 40
-        return rows
+        return ResolvedSource(cfg, rows)
 
-    monkeypatch.setattr(preparation, "source", source)
-    monkeypatch.setattr(preparation, "questions", lambda *_: [])
+    monkeypatch.setattr(mbpp, "source", source)
+    monkeypatch.setattr(mbpp, "questions", lambda *_: [])
     monkeypatch.setattr(
-        preparation,
+        sft,
         "encode",
         lambda row, *_: {
             "task_id": row["task_id"],
