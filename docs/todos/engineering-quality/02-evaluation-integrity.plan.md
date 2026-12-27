@@ -6,7 +6,7 @@
 
 ## Problem and example
 
-The [local harness](../../../src/gradient_gym/evaluation/harness.py) shows the first test and scores it too. [Baseline validation](../../../src/gradient_gym/pipeline/experiment.py) and [paired comparison](../../../src/gradient_gym/evaluation/comparison/paired.py) independently derive seeds. [Sealing](../../../src/gradient_gym/artifacts/analytics.py) assumes local bootstrap defaults even for imported results.
+The [local harness](../../../src/gradient_gym/evaluation/evaluators/mbpp.py) shows the first test and scores it too. [Baseline validation](../../../src/gradient_gym/pipeline/experiment.py) and [paired comparison](../../../src/gradient_gym/evaluation/comparison/paired.py) independently derive seeds. [Sealing](../../../src/gradient_gym/artifacts/analytics.py) assumes local bootstrap defaults even for imported results.
 
 ```
 Synthetic task: shown passes, two unseen tests fail.

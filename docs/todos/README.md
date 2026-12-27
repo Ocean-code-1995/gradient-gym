@@ -32,8 +32,8 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 ## After the engineering quality series — Data and evaluation
 
-1. [Data pipeline refactoring](data-pipeline-refactoring.plan.md) · Awaiting acceptance. Typed preparation is independent of run storage. Use `DataPipeline` for coordination and `SFTPreprocessor` for supervised examples.
-2. [Evaluator refactoring](evaluator-refactoring.plan.md) · Consume the verified data contract for local MBPP evaluation. Keep comparison and experiment storage separate.
+1. [Data pipeline refactoring](data-pipeline-refactoring.plan.md) · Merged in #20. Typed preparation is independent of run storage. Use `DataPipeline` for coordination and `SFTPreprocessor` for supervised examples.
+2. [Evaluator refactoring](evaluator-refactoring.plan.md) · Awaiting acceptance. Local MBPP consumes verified tasks and tools; comparison and experiment storage remain separate.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
