@@ -1,0 +1,93 @@
+import { Verify } from "../Storage";
+import { Results } from "../Results";
+import { RemoteRun } from "../compute/RemoteRun";
+import { api, type Run, type jobs } from "../../api/client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+import { runKey } from "./useRun";
+import type { useExperimentSubmission } from "../experiments/useExperimentSubmission";
+
+function RecoverWorker({ id, token }: { id: string; token: string }) {
+  const client = useQueryClient();
+  const recovery = useMutation({
+    mutationFn: () =>
+      api(
+        "runs/" + id + "/recover",
+        z.object({ status: z.string() }),
+        {},
+        token,
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: runKey(id) }),
+  });
+  return (
+    <>
+      <button disabled={recovery.isPending} onClick={() => recovery.mutate()}>
+        Recover stopped worker
+      </button>
+      {recovery.error && <p role="alert">{recovery.error.message}</p>}
+    </>
+  );
+}
+export function RunDetail({
+  run,
+  active,
+  token,
+  theme,
+  open,
+  rows,
+  check,
+}: {
+  run: Run;
+  active: boolean;
+  token: string;
+  theme: string;
+  open: (id: string) => void;
+  rows: z.infer<typeof jobs>;
+  check: ReturnType<typeof useExperimentSubmission>["check"];
+}) {
+  const { id, source } = run;
+  return (
+    <>
+      <section>
+        <header>
+          <span>
+            {run.label} · {run.created.slice(0, 19)} UTC
+          </span>
+          {source && <button onClick={() => open(source)}>Source run</button>}
+          {active && !run.remote && <RecoverWorker id={id} token={token} />}
+          <Verify key={id} id={id} />
+        </header>
+        <p>
+          Checkpoint:{" "}
+          {run.remote?.revision
+            ? "private Hub"
+            : run.candidate
+              ? "saved"
+              : "not available"}{" "}
+          · Prepared data: {run.prepared ? "saved" : "not available"}
+        </p>
+        {rows
+          .filter((x) => x.source === id)
+          .map((x) => (
+            <button key={x.id} onClick={() => open(x.id)}>
+              {x.action} · {x.id.slice(0, 8)}
+            </button>
+          ))}
+      </section>
+      {run.remote && (
+        <RemoteRun run={run} active={active} token={token} open={open} />
+      )}
+      <Results
+        key={id}
+        run={run}
+        theme={theme}
+        active={active}
+        token={token}
+        resume={() => void check("resume", run.recipe, run.profile, id)}
+        retest={(fresh) =>
+          void check(fresh ? "fresh" : "evaluate", run.recipe, run.profile, id)
+        }
+      />
+    </>
+  );
+}

@@ -1,3 +1,4 @@
+import { useMonitor } from "./compute/useMonitor";
 import { lossSeries } from "../charts/lossSeries";
 import { historySnapshot, reconcile } from "./runs/events";
 // @vitest-environment jsdom
@@ -14,7 +15,8 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { useRun } from "./runs/useRun";
 import { type Run } from "../api/client";
-import { Compute, RemoteRun } from "./Compute";
+import { RemoteRun } from "./compute/RemoteRun";
+import { Compute } from "./Compute";
 import { Results } from "./Results";
 
 vi.mock("../charts/Loss", () => ({ Loss: () => null }));
@@ -390,4 +392,27 @@ it("projects combined and sparse losses identically live and sealed", () => {
   };
   expect(lossSeries(current.events)).toEqual(expected);
   expect(lossSeries(sealed.events)).toEqual(expected);
+});
+it("keeps a delayed Jobs poll scoped to the previous run", async () => {
+  let resolve: (value: Response) => void = () => {};
+  const late = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  const fetch = vi.fn(async (url: string) =>
+    url.includes("/a/sync") ? late : Response.json({ state: "RUNNING" }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const hook = renderHook(
+    (id: string) => useMonitor(record(id), true, "token"),
+    { initialProps: "a", wrapper: wrapper() },
+  );
+  await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  hook.rerender("b");
+  await waitFor(() => expect(hook.result.current.data?.state).toBe("RUNNING"));
+  await act(async () => {
+    resolve(Response.json({ state: "CANCELED" }));
+    await late;
+  });
+  expect(hook.result.current.data?.state).toBe("RUNNING");
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

@@ -1,0 +1,155 @@
+import { Navigation } from "./Navigation";
+import { RunDetail } from "../features/runs/RunDetail";
+import { LocalReview } from "../features/experiments/LocalReview";
+import { useRun } from "../features/runs/useRun";
+import { PendingAttempt } from "../features/compute/PendingAttempt";
+import { ExperimentSetup } from "../features/experiments/ExperimentSetup";
+import { useExperimentDraft } from "../features/experiments/useExperimentDraft";
+import { useExperimentSubmission } from "../features/experiments/useExperimentSubmission";
+import { Explorer } from "../features/Explorer";
+import { rootID } from "../api/client";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Activity } from "lucide-react";
+import { api, session, jobs } from "../api/client";
+
+export function App() {
+  const [theme, setTheme] = useState(localStorage.getItem("theme") ?? "dark");
+  const [navigation, advance] = useState(0);
+  const [page, select] = useState(location.hash.slice(1));
+  const exploring = page === "explorer";
+  const id = exploring ? "" : page;
+  const auth = useQuery({
+    queryKey: ["session"],
+    queryFn: () => api("session", session),
+    staleTime: Infinity,
+  });
+  const history = useQuery({
+    queryKey: ["jobs"],
+    queryFn: () => api("runs", jobs),
+    refetchInterval: 2500,
+  });
+  const current = useRun(id);
+  function open(key: string) {
+    advance((n) => n + 1);
+    location.hash = key;
+    select(key);
+    submission.invalidate();
+  }
+  const submission = useExperimentSubmission(auth.data?.token ?? "", open);
+  const { review, error } = submission;
+  const draft = useExperimentDraft(
+    auth.data?.recipe,
+    auth.data?.token ?? "",
+    submission.invalidate,
+  );
+
+  useEffect(() => {
+    localStorage.setItem("theme", theme);
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  useEffect(() => {
+    const navigate = () => {
+      select(location.hash.slice(1));
+      submission.invalidate();
+    };
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
+  if (!auth.data)
+    return <main>{auth.error?.message ?? "Connecting to Gradient Gym…"}</main>;
+  const token = auth.data.token;
+  const run = current.data;
+  return (
+    <div className="layout">
+      <Navigation
+        id={id}
+        exploring={exploring}
+        rows={history.data ?? []}
+        open={open}
+      />
+      <main>
+        <PendingAttempt open={open} />
+        <header>
+          <span>
+            Workspace　/　
+            {exploring ? "Explorer" : id ? "Run detail" : "New experiment"}
+          </span>
+          <label>
+            Output root{" "}
+            <select
+              value={rootID}
+              onChange={(e) => {
+                if (
+                  (!draft.dirty && !review && !id) ||
+                  window.confirm(
+                    "Switch output root? Unsaved changes and reviews will be discarded.",
+                  )
+                ) {
+                  advance((n) => n + 1);
+                  submission.invalidate();
+                  location.assign(
+                    "?root=" + encodeURIComponent(e.target.value),
+                  );
+                }
+              }}
+            >
+              {Object.entries(auth.data.roots).map(([key, name]) => (
+                <option value={key} key={key}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <select
+            aria-label="Appearance"
+            value={theme}
+            onChange={(e) => setTheme(e.target.value)}
+          >
+            {["dark", "light", "system"].map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </header>
+        <h1>
+          {exploring ? "Experiment Explorer" : (run?.name ?? "MBPP experiment")}{" "}
+          <Activity />
+        </h1>
+        {current.stale && <p>Connection interrupted · restoring history</p>}
+        {(error || current.error || history.error) && (
+          <p role="alert">
+            {error || current.error?.message || history.error?.message}
+          </p>
+        )}
+        {exploring ? (
+          <Explorer token={token} open={open} rows={history.data ?? []} />
+        ) : review ? (
+          <LocalReview submission={submission} />
+        ) : run ? (
+          <RunDetail
+            key={id + navigation}
+            run={run}
+            active={current.active}
+            theme={theme}
+            token={token}
+            open={open}
+            rows={history.data ?? []}
+            check={submission.check}
+          />
+        ) : id ? (
+          <p>Reading run…</p>
+        ) : (
+          <ExperimentSetup
+            key={navigation}
+            draft={draft}
+            submission={submission}
+            local={auth.data.recipe}
+            remote={auth.data.remote_preset}
+            token={token}
+            open={open}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
