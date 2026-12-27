@@ -32,7 +32,12 @@ def publish(result: dict[str, object]) -> None:
 
 
 def main() -> None:
-    """Run in a clean working directory on the remote host."""
+    """Start the approved stage from the extracted worker archive.
+
+    Course evaluation checks candidate files and the pinned evaluator before
+    publishing aggregate logs. Probe and training instead install the locked
+    training environment and replace this process with the CUDA worker.
+    """
     job = json.loads(Path("job.json").read_text())
     secret = os.environ.pop("GG_UPLOAD", None)
     if job["stage"] == "evaluation":

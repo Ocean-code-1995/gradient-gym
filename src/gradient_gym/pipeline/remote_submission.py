@@ -70,7 +70,16 @@ def fail_staging(api: Services, writer: ExperimentWriter, plan: Row) -> None:
 
 
 def submit_remote(api: Services, root: Path, req: Request, approval: str) -> str:
-    """Persist one intent before any side effect. Never resubmit on ambiguity."""
+    """Dispatch at most one paid job for an approved request identity.
+
+    Rebuild and check the quote before staging. Persist dispatch uncertainty
+    before calling the provider. Reconcile ambiguous outcomes using sync;
+    retrying a matching key must not start another job.
+
+    Returns:
+        Local request ID, even on staging failure or uncertain submission.
+        This is not a provider job ID or proof of successful execution.
+    """
     root = root.resolve()
     try:
         path = locate(req.key, root)

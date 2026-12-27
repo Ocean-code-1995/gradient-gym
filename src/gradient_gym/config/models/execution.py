@@ -15,6 +15,7 @@ class Stage(BaseModel):
 
     @property
     def minutes(self) -> int:
+        """Convert the requested timeout in hours or minutes to whole minutes."""
         return int(self.timeout[:-1]) * (60 if self.timeout.endswith("h") else 1)
 
 
@@ -26,6 +27,13 @@ class Budget(BaseModel):
 
 
 class Execution(BaseModel):
+    """Describe placement intent, not measured device availability.
+
+    Stage overrides must use the same provider. Local runs reject cloud
+    hardware and budgets. Remote jobs require CUDA; CPU diagnostics require
+    an explicit CPU request with require_gpu disabled.
+    """
+
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
     provider: Literal["local", "huggingface"] = "local"
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
@@ -36,6 +44,7 @@ class Execution(BaseModel):
 
     @model_validator(mode="after")
     def check_device(self) -> Self:
+        """Reject mixed providers and conflicting device or budget settings."""
         if self.device == "cpu" and self.require_gpu:
             raise ValueError("CPU requires explicit require_gpu: false")
         if self.provider == "huggingface" and self.device == "mps":

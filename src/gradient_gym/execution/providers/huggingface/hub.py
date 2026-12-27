@@ -37,13 +37,17 @@ def private_model(api: Any, repo: str, revision: str | None = None) -> Any:
 
 @dataclass
 class Hub:
+    """Resolve immutable Hub inputs and inspect private output revisions."""
+
     api: Any
 
     def revision(self, name: str, revision: str, *, dataset: bool = False) -> str:
+        """Resolve the reference against the correct model or dataset namespace."""
         lookup = self.api.dataset_info if dataset else self.api.model_info
         return lookup(name, revision=revision).sha
 
     def output_revision(self, repo: str) -> str:
+        """Require an empty, writable private repository before reviewing training."""
         info = private_model(self.api, repo)
         if any(f.rfilename != ".gitattributes" for f in info.siblings):
             raise ValueError("Use an empty private output repository")
@@ -51,6 +55,7 @@ class Hub:
         return info.sha
 
     def files(self, repo: str, revision: str) -> dict[str, ModelFile]:
+        """Return file sizes and available LFS checksums at the exact private revision."""
         try:
             info = private_model(self.api, repo, revision)
         except EntryNotFoundError as exc:
@@ -61,6 +66,7 @@ class Hub:
         }
 
     def download(self, repo: str, name: str, revision: str, folder: Path) -> Path:
+        """Fetch one file from the specified commit into the requested directory."""
         return Path(
             self.api.hf_hub_download(
                 repo_id=repo, filename=name, revision=revision, local_dir=str(folder)

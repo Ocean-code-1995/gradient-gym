@@ -98,6 +98,7 @@ def provenance(path: Path) -> None:
     """Record code and software without collecting environment variables."""
 
     def git(*args: str) -> str | None:
+        """Read optional Git metadata without requiring a working checkout."""
         try:
             p = subprocess.run(
                 ["git", *args], capture_output=True, text=True, check=False, timeout=4

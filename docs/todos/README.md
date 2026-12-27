@@ -37,7 +37,7 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 ## Developer experience — Documentation & type safety
 
-**PR 01 merged in #22 · PR 02 awaiting acceptance · PRs 03–05 planned before Runpod, DPO and Spectrum.** Deliver five sequential PRs. These are plan numbers, not GitHub PR numbers. Each linked plan owns its examples, implementation checklist, verification and acceptance record.
+**PR 01 merged in #22 · PR 02 merged in #23 · PR 03 awaiting acceptance · PRs 04–05 planned before Runpod, DPO and Spectrum.** Deliver five sequential PRs. These are plan numbers, not GitHub PR numbers. Each linked plan owns its examples, implementation checklist, verification and acceptance record.
 
 | Plan | Outcome |
 |---|---|

@@ -19,7 +19,15 @@ def prepare(
     *,
     reviewed_groups: int | None = None,
 ) -> Row:
-    """Persist source identity, splits, tokenized examples and inspection summary."""
+    """Persist DataPipeline outputs for local and remote training workers.
+
+    Write the resolved recipe and validation report before enforcing row
+    acceptance. Validation-only requests stop before tokenizer allocation.
+
+    Returns:
+        Split diagnostics for validation alone, otherwise the full quality
+        report accompanying the prepared payload.
+    """
     pipeline = DataPipeline(recipe, profile, reviewed_groups=reviewed_groups)
     source = pipeline.load()
     save(file(path, "resolved.json"), source.recipe.model_dump())

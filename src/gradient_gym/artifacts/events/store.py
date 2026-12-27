@@ -15,7 +15,12 @@ TERMINAL = {"succeeded", "failed", "cancelled", "interrupted"}
 
 
 def append(path: Path, stage: str, values: Row) -> Row | None:
-    """Return the committed row, or None for an identical retry."""
+    """Commit one event and assign its run-local cursor inside SQLite.
+
+    An optional event_id deduplicates retries within stage and attempt.
+    An identical retry returns None; changed values under that key fail.
+    The publisher notifies observers only after this transaction returns.
+    """
     if {"id", "run_id", "version", "time"} & values.keys():
         raise ValueError("Event identity and time are assigned by the store")
     payload = dict(
@@ -63,7 +68,12 @@ def append(path: Path, stage: str, values: Row) -> Row | None:
 
 
 def events(path: Path, after: int = 0, *, internal: bool = False) -> list[Row]:
-    """Replay committed observations after a cursor."""
+    """Read events strictly after a run-local cursor, not a training step.
+
+    Live readers use SQLite and hide the terminal event until publication.
+    Finalization uses internal reads to include that event. Sealed runs replay
+    the portable JSONL snapshot without requiring the live database.
+    """
     journal = component(path, "logs/events.jsonl")
     target = file(path, "events.sqlite")
     if read(component(path, "manifest.json"))["status"] != "running":

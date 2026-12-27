@@ -33,7 +33,22 @@ from .serialization import Row, atomic_text, read, save
 
 
 class ExperimentWriter:
-    """Reserve a unique run on construction. Context exit seals its inventory."""
+    """Own one local run from reservation through terminal publication.
+
+    Construction reserves a dated directory. Context entry captures provenance;
+    exit attempts to seal success, cancellation or failure. An error may leave
+    files on disk: the terminal manifest, not directory existence, marks completion.
+
+    Args:
+        experiment: Display name used to group runs.
+        run_name: Label for the dated directory.
+        root_dir: Storage namespace shared with ExperimentReader.
+        seed: Optional experiment seed for provenance.
+        tags: Optional labels for discovery.
+        key: Caller-supplied UUID or None to generate a new run identity.
+        now: Optional timezone-aware creation time, normalized to UTC.
+        parent_run: Source run ID for derived work, if applicable.
+    """
 
     def __init__(
         self,
@@ -119,6 +134,7 @@ class ExperimentWriter:
         return record
 
     def __enter__(self) -> "ExperimentWriter":
+        """Capture provenance and return the reserved writer."""
         self.start()
         return self
 
@@ -128,6 +144,7 @@ class ExperimentWriter:
         error: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
+        """Attempt terminal publication without suppressing the original exception."""
         if error is None:
             self.finish("succeeded")
             return
@@ -168,7 +185,11 @@ class ExperimentWriter:
         self._log("data/split.json", data)
 
     def log_metrics(self, stage: str, step: int, **values: Any) -> None:
-        """Record a sparse observation. Pass event_id for retry deduplication."""
+        """Append measured values without filling missing metrics with zeros.
+
+        Step is an optimizer position, not an event ID. Supply a stable event_id
+        when retrying the same observation within a stage and attempt.
+        """
         if type(step) is not int or step < 0:
             raise ValueError("Expected nonnegative step")
         emit(self.path, stage, step=step, **values)
@@ -184,7 +205,21 @@ class ExperimentWriter:
         self._log("checkpoints/manifest.json", {"digest": key, "retained": True})
 
     def log_evaluation(self, evaluation: Row) -> str:
-        """Validate paired observations and publish a child evaluation."""
+        """Publish paired results as a child of the open experiment run.
+
+        Persist the attempts and protocol, compute the report and seal the
+        child inventory. No model inference runs here.
+
+        Args:
+            evaluation: Shared protocol and recorded base and SFT attempts.
+
+        Returns:
+            Child ID to pass with the parent run ID to
+            ExperimentReader.read_task_scores.
+
+        Raises:
+            ValueError: If comparison rejects missing or incompatible pairs.
+        """
         from gradient_gym.evaluation.comparison.paired import persist
 
         self._open()
@@ -199,7 +234,12 @@ class ExperimentWriter:
         self._log("reports/comparison.json", data)
 
     def finish(self, status: str, **values: Any) -> None:
-        """Apply retention only to generated files and publish manifest last."""
+        """Apply retention and publish the terminal manifest last.
+
+        An identical completed status is a no-op. If publication stopped after
+        the terminal event, retry with its original status. Earlier writes and
+        retention decisions are not rolled back on failure.
+        """
         path = self.path
         if status not in TERMINAL:
             raise ValueError("Invalid terminal state")
@@ -254,7 +294,11 @@ def _terminal_values(row: Row) -> Row:
 
 
 def recover(path: Path) -> str:
-    """Retry publication after the local process group has exited."""
+    """Finalize an abandoned local reservation without restarting training.
+
+    Return the sealed status, retry the recorded terminal event or mark an
+    unfinished run interrupted. Refuse recovery while its process group lives.
+    """
     record = load_manifest(path)
     if record.status != "running":
         return record.status

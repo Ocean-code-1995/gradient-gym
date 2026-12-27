@@ -20,7 +20,22 @@ def submit(
     source: str | None = None,
     root_override: Path | None = None,
 ) -> Path:
-    """Create a job once per key. The worker survives browser closure."""
+    """Validate and reserve a local request before launching a detached worker.
+
+    Args:
+        recipe: Experiment settings copied before recording the request.
+        profile: Schedule to resolve and persist for the worker.
+        action: Operation accepted by local eligibility checks.
+        key: UUID for retries of this exact request within the selected root.
+        source: Parent run ID for resume or saved evaluation.
+        root_override: Configured root taking precedence over the recipe.
+
+    Returns:
+        New or previously reserved run directory, not a completion signal.
+
+    Raises:
+        ValueError: If the operation is ineligible or the key has different inputs.
+    """
     root = (
         root_override
         or Path(recipe.artifacts.output_dir or ROOT).expanduser().resolve()

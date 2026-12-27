@@ -10,7 +10,7 @@ from gradient_gym.execution.diagnostics import probe
 
 
 def main() -> None:
-    """Run a local device diagnostic or resolve a remote plan."""
+    """Check local hardware or validate remote settings without submitting work."""
     parser = argparse.ArgumentParser(prog="gradient-gym")
     doctor = parser.add_subparsers(required=True).add_parser("doctor")
     doctor.add_argument("recipe", nargs="?", type=Path)

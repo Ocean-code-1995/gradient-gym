@@ -9,7 +9,7 @@ from ..contracts import Catalog, Offer
 
 
 def normalize(machine: Any, now: int) -> Offer:
-    """The provider reports total VRAM and a rate per billing unit."""
+    """Convert a machine rate to USD/hour and aggregate VRAM to per-device memory."""
     gpu = machine.accelerator
     count = int(gpu.quantity)
     match = re.fullmatch(r"([0-9.]+)\s*G(?:i)?B", gpu.vram or "", re.I)
@@ -39,6 +39,8 @@ def normalize(machine: Any, now: int) -> Offer:
 
 @dataclass
 class Hardware:
+    """Discover HF offers even when account or billing details are unavailable."""
+
     api: Any
 
     def catalog(self) -> Catalog:

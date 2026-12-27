@@ -40,7 +40,11 @@ class Model(Contract):
 
 
 class Split(Contract):
-    """Group allocations, not row quotas."""
+    """Allocate fractions of distinct task IDs, not individual trace rows.
+
+    Training must be positive. Validation and test may be zero; actual counts
+    depend on rounding and profile limits in grouped splitting.
+    """
 
     strategy: Literal["grouped"] = "grouped"
     group_by: Literal["task_id"] = "task_id"
@@ -51,6 +55,7 @@ class Split(Contract):
 
     @model_validator(mode="after")
     def ratios(self) -> Self:
+        """Require fractions to sum to one within floating-point tolerance."""
         if not math.isclose(self.train + self.validation + self.test, 1):
             raise ValueError("Split ratios must sum to one")
         return self
@@ -95,7 +100,11 @@ class Loss(Contract):
 
 
 class Training(Contract):
-    """SFT options passed through to pinned TRL."""
+    """Specify SFT limits before applying profile overrides.
+
+    Length is in tokens, batch size in examples per device and validation
+    cadence in optimizer updates. Omit eval_steps for training-only data.
+    """
 
     optimizer: Literal["adamw_torch", "adafactor"] = "adamw_torch"
     method: str
@@ -117,6 +126,7 @@ class Training(Contract):
 
     @model_validator(mode="after")
     def objective(self) -> Self:
+        """Check method, provider, loss and supervision targets as one combination."""
         validate_loss(
             self.method, self.loss.provider, self.loss.name, self.loss.targets
         )
@@ -153,7 +163,12 @@ class Artifacts(Contract):
 
 
 class Recipe(Contract):
-    """Shared API and CLI configuration."""
+    """Validate shared CLI and dashboard settings before resolving a profile.
+
+    Optional course evaluation and private model destinations belong to remote
+    execution. A valid recipe does not imply that the source has enough task
+    groups or that a device is available.
+    """
 
     artifacts: Artifacts = Field(default_factory=Artifacts)
     experiment: Experiment
@@ -165,6 +180,7 @@ class Recipe(Contract):
 
     @model_validator(mode="after")
     def schedule(self) -> Self:
+        """Reject remote-only options locally and validation cadence without a holdout."""
         if self.execution.provider == "local" and (
             self.evaluation or self.artifacts.model
         ):

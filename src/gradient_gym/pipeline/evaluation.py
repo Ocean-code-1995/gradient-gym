@@ -65,7 +65,18 @@ def run_evaluation(
     *,
     evaluator: Evaluator | None = None,
 ) -> None:
-    """Verify the benchmark before loading either model in its own process."""
+    """Evaluate one role in a fresh worker using verified source inputs.
+
+    Args:
+        path: Source run with prepared data and any saved candidate.
+        folder: Child evaluation directory holding the shared protocol.
+        role: Original base or fine-tuned candidate.
+        job: Current request directory for cancellation and progress.
+        evaluator: Optional test implementation of the observation contract.
+
+    Partial files retain completed attempts on interruption. Only a complete
+    set of compatible observations is published for paired comparison.
+    """
     info = read(folder / "protocol.json")
     recipe = Recipe.model_validate(read(file(path, "resolved.json")))
     data = verified(path)

@@ -128,7 +128,11 @@ def saved_actions(
     *,
     resume_only: bool = False,
 ) -> dict[str, str | None]:
-    """Return a denial reason per action, or null when the action is allowed."""
+    """Return denial reasons keyed by action, using None for an allowed action.
+
+    Resume needs compatible prepared inputs. Evaluation also needs tasks and
+    an intact candidate. A missing checkpoint need not prevent resume.
+    """
     reasons: dict[str, str | None] = {}
     try:
         manifest = load_manifest(path)
@@ -167,7 +171,7 @@ def require_source(
     profile: Profile,
     effective: EffectiveProfile,
 ) -> Path:
-    """Resolve and recheck the selected parent immediately before use."""
+    """Recheck the sealed source before use; a successful preview is not a lease."""
     path = locate(source, root)
     reason = saved_actions(
         path, recipe, profile, effective, resume_only=action == "resume"

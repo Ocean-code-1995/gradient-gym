@@ -77,7 +77,12 @@ def _read_attempt(api: Services, remote: Path, key: str) -> Row:
 
 
 def sync(api: Services, path: Path, cancel: bool = False) -> Row:
-    """Serialize recovery, cancellation and receipt publication with dispatch."""
+    """Reconcile one registered attempt under the dispatch lock.
+
+    May import progress, retry receipt publication, clean up owned staging
+    or request cancellation. Never submit another job. An unresolved provider
+    state is not evidence that it is safe to retry dispatch.
+    """
     with component(path, ".live/monitor.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         record = load_manifest(path)

@@ -19,7 +19,11 @@ def check_placement(model: Any, device: Any) -> None:
 
 
 def probe(config: Execution) -> dict[str, str]:
-    """Return diagnostics or raise if the requested hardware failed."""
+    """Test local placement and a tiny forward and backward pass.
+
+    Remote configuration returns a plan-only message without contacting the
+    provider. Neither outcome estimates full training memory requirements.
+    """
     if config.provider == "huggingface":
         return {"Plan only": "Worker hardware unverified. No job submitted."}
     import torch

@@ -24,7 +24,15 @@ os.execvp('python',['python','launch.py'])
 
 
 def bundle(payload: Row) -> tuple[bytes, list[str]]:
-    """Use tracked sources, including working edits but never untracked local files."""
+    """Package the reviewed worker from tracked paths and current file contents.
+
+    Include Python sources, project metadata, the lock, job payload and launcher.
+    Uncommitted edits to tracked files change the archive digest, even when
+    only documentation changed. Never include the local run directory.
+
+    Returns:
+        Reproducible ZIP bytes for staging and the list of archive entries.
+    """
     names = subprocess.check_output(
         ["git", "ls-files", "--", "src/gradient_gym/*.py", "uv.lock", "pyproject.toml"],
         cwd=ROOT,

@@ -41,7 +41,12 @@ def seal_evaluation(
     origin: str | None = None,
     bootstrap: tuple[int, int] | None = None,
 ) -> None:
-    """Publish a child inventory without changing the parent."""
+    """Publish an evaluation inventory independently of the parent manifest.
+
+    A paired comparison produces derived task scores. Baseline-only and
+    aggregate course records need not contain them. An existing child
+    manifest prevents republication; it does not trigger verification.
+    """
     if (folder / "manifest.json").exists():
         return
     meta = read(folder / "identity.json")

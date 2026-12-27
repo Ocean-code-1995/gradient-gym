@@ -37,7 +37,14 @@ def bound(value: str) -> datetime:
 
 
 class ExperimentReader:
-    """Discover dated runs within a selected root."""
+    """Discover portable runs and read their recorded outputs without inference.
+
+    Reading a table does not check its digest. Call verify before relying on
+    sealed artifacts or their linked evaluations.
+
+    Args:
+        root_dir: Namespace in which to resolve full run IDs across UTC dates.
+    """
 
     def __init__(self, root_dir: Path | str = ROOT) -> None:
         self.root = Path(root_dir).expanduser().resolve()
@@ -81,7 +88,15 @@ class ExperimentReader:
         return sorted({r["experiment"] for r in self.list_runs()})
 
     def verify(self, run_id: str) -> list[str]:
-        """Check sealed artifacts and child evaluations."""
+        """Check the sealed run inventory and its linked and local evaluations.
+
+        Returns:
+            Missing or modified paths and detected identity problems. An empty
+            list means the checked inventories match, not that a model is eligible.
+
+        Raises:
+            ValueError: If a required record is still running or incompatible.
+        """
         path = locate(run_id, self.root)
         errors = verify(path)
         reference = component(path, "evaluation.json")
@@ -108,7 +123,11 @@ class ExperimentReader:
         return errors
 
     def read_metrics(self, run_id: str) -> pa.Table:
-        """Project live metrics or return a sealed table in its recorded schema."""
+        """Read sealed Parquet when available, otherwise project journal events.
+
+        Training and validation can share an optimizer step. Missing observations
+        are not zeros; a projected row count is not a journal cursor.
+        """
         path = locate(run_id, self.root)
         f = component(path, "training/metrics.parquet")
         if load_manifest(path).status != "running" and f.exists():
@@ -116,6 +135,15 @@ class ExperimentReader:
         return metric_table(events(path))
 
     def read_task_scores(self, run_id: str, evaluation_id: str) -> pa.Table:
-        """Read the recorded per-task outcomes."""
+        """Read per-task scores for one paired child, without verifying hashes.
+
+        Args:
+            run_id: Run that owns the evaluation directory.
+            evaluation_id: Full child ID, independent of its creation date.
+
+        Raises:
+            FileNotFoundError: If the child or table is absent. Aggregate course
+                reports do not provide local task rows.
+        """
         folder = evaluation_dir(locate(run_id, self.root), evaluation_id)
         return pq.read_table(component(folder, "task_scores.parquet"))

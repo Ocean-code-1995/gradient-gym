@@ -7,7 +7,16 @@ from gradient_gym.config.models.execution import Execution
 
 
 def select_device(config: Execution, torch: Any) -> Any:
-    """Select an available device; CPU requires two explicit settings."""
+    """Resolve the worker device without silent CPU fallback.
+
+    Local auto selection tries CUDA then MPS. CPU diagnostics require an
+    explicit CPU request and require_gpu disabled. Real model loading has
+    a separate accelerator requirement.
+
+    Raises:
+        RuntimeError: If no requested device is available or MPS permits
+            implicit CPU fallback.
+    """
     candidates = ["cuda", "mps"] if config.provider == "local" else ["cuda"]
     if config.device != "auto":
         candidates = [config.device]

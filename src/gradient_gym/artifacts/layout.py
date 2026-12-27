@@ -97,7 +97,7 @@ def run_path(key: str) -> Path:
 
 
 def file(path: Path, name: str) -> Path:
-    """Resolve shared pipeline filenames for either layout."""
+    """Map a logical artifact name to its checked path within the run."""
     mapping = {
         "prepared.json": "data/prepared.json",
         "dataset-report.json": "data/quality.json",
@@ -115,7 +115,11 @@ def file(path: Path, name: str) -> Path:
 def evaluation_dir(
     path: Path, key: str, create: bool = False, now: datetime | None = None
 ) -> Path:
-    """Resolve child evaluations independently of the parent date."""
+    """Find a child by full ID across dates, optionally reserving a new one.
+
+    The parent owns the directory, but a later evaluation gets its own UTC
+    creation date and inventory. Reservation alone does not seal a result.
+    """
     key = uuid.UUID(key).hex
     base = component(path, "evaluations")
     for f in base.glob("????-??-??/*/identity.json"):

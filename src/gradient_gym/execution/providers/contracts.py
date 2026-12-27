@@ -45,11 +45,17 @@ class Catalog(BaseModel):
 
 
 class Discovery(Protocol):
-    def catalog(self) -> Catalog: ...
+    """Expose time-limited offers independently of paid job controls."""
+
+    def catalog(self) -> Catalog:
+        """Fetch offers and any available account credit without reserving hardware."""
+        ...
 
 
 @dataclass(frozen=True)
 class JobRef:
+    """Bind the provider job ID to the original account and local request key."""
+
     account: str
     key: str
     job_id: str
@@ -65,33 +71,87 @@ class Status:
 
 
 class JobControl(Protocol):
-    def account(self) -> str: ...
-    def find(self, account: str, key: str) -> list[JobRef]: ...
-    def submit(self, plan: Row) -> str: ...
-    def status(self, account: str, job_id: str) -> Status: ...
-    def cancel(self, ref: JobRef) -> None: ...
-    def logs(self, ref: JobRef) -> Iterable[str]: ...
+    """Control one provider attempt after the coordinator checks authorization.
+
+    The coordinator owns approval and reconciliation. A failed response to
+    submit does not prove that the provider rejected the request.
+    """
+
+    def account(self) -> str:
+        """Identify the active account for comparison with the reviewed owner."""
+        ...
+
+    def find(self, account: str, key: str) -> list[JobRef]:
+        """Return matches for reconciliation without choosing among ambiguous jobs."""
+        ...
+
+    def submit(self, plan: Row) -> str:
+        """Dispatch an approved stage once and return its provider job ID."""
+        ...
+
+    def status(self, account: str, job_id: str) -> Status:
+        """Read normalized state and elapsed time when available."""
+        ...
+
+    def cancel(self, ref: JobRef) -> None:
+        """Request cancellation without assuming the machine has been released."""
+        ...
+
+    def logs(self, ref: JobRef) -> Iterable[str]:
+        """Read available provider output for live observation import."""
+        ...
 
 
 class Transfers(Protocol):
-    def destination(self, account: str, key: str) -> str: ...
-    def stage(self, plan: Row, data: bytes) -> None: ...
-    def cleanup(self, bucket: str, owner: str) -> str: ...
-    def receipt(self, bucket: str, folder: Path) -> None: ...
-    def journal(self, bucket: str, folder: Path) -> list[Path]: ...
+    """Exchange worker inputs and durable outputs independently of model storage."""
+
+    def destination(self, account: str, key: str) -> str:
+        """Name the staging location for an account and request without creating it."""
+        ...
+
+    def stage(self, plan: Row, data: bytes) -> None:
+        """Upload reviewed bundle bytes to private attempt storage."""
+        ...
+
+    def cleanup(self, bucket: str, owner: str) -> str:
+        """Remove only owned staging data or return a manual inspection outcome."""
+        ...
+
+    def receipt(self, bucket: str, folder: Path) -> None:
+        """Fetch the worker result and completion digest for local verification."""
+        ...
+
+    def journal(self, bucket: str, folder: Path) -> list[Path]:
+        """Fetch flushed event files for ordered backfill after a monitoring gap."""
+        ...
 
 
 @dataclass(frozen=True)
 class ModelFile:
+    """Describe file size in bytes and the provider checksum when available."""
+
     size: int
     sha256: str | None
 
 
 class Repository(Protocol):
-    def revision(self, name: str, revision: str, *, dataset: bool = False) -> str: ...
-    def output_revision(self, repo: str) -> str: ...
-    def files(self, repo: str, revision: str) -> dict[str, ModelFile]: ...
-    def download(self, repo: str, name: str, revision: str, folder: Path) -> Path: ...
+    """Pin model and dataset inputs separately from job and staging lifecycles."""
+
+    def revision(self, name: str, revision: str, *, dataset: bool = False) -> str:
+        """Resolve the selected dataset or model reference to a commit."""
+        ...
+
+    def output_revision(self, repo: str) -> str:
+        """Check the training destination and return its starting revision."""
+        ...
+
+    def files(self, repo: str, revision: str) -> dict[str, ModelFile]:
+        """List file metadata for the requested checkpoint revision."""
+        ...
+
+    def download(self, repo: str, name: str, revision: str, folder: Path) -> Path:
+        """Materialize one pinned file and return its local path."""
+        ...
 
 
 @dataclass(frozen=True)

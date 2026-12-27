@@ -57,7 +57,11 @@ def _select(root: Path, keys: list[str]) -> list[ReplaySource]:
 
 
 def analyze(root: Path, keys: list[str], draws: int = DEFAULT_DRAWS) -> Row:
-    """Compute all paired results before reserving an output directory."""
+    """Replay verified paired evaluations into a separate comparison record.
+
+    Compute every result before reserving output. The requested resample
+    count changes the analysis, not inference or the original evaluation.
+    """
     sources = _select(root, keys)
     first = sources[0]
     results: list[Row] = []
