@@ -5,9 +5,21 @@ description: "Write, test or review Python code in Gradient Gym, including typin
 
 # Python Engineering
 
-Annotate production functions and methods, including private helpers and return values. Use descriptive verbs such as validate_split_ratios. Give public modules, classes and functions Google-style docstrings documenting assumptions, units, returns and exceptions where relevant. Cite mathematical definitions.
+## Signatures and contracts
 
-Use strict Pydantic models for external contracts, frozen dataclasses for internal multi-field results, protocols for interchangeable boundaries, and functions for stateless calculations. Avoid a hierarchy for a single algorithm. Apply the [ownership rubric](../repo-architecture/SKILL.md#dependency-review) to functions around 40–50 lines. Keep SDK-specific types at the adapter edge; validate values before passing typed results inward.
+Annotate production parameters and returns, including positional-only, keyword-only, variadic, nested and private functions, callbacks and constructors (`-> None`). Omit implicit `self` and `cls`. Type yielded values with `Iterator[T]` or `AsyncIterator[T]` as appropriate. Keep framework signatures compatible and runtime-resolvable where FastAPI or Pydantic inspects them.
+
+Use strict Pydantic models for external validation, frozen dataclasses for internal results, `TypedDict` for stable dictionary shapes, `Literal` for closed choices and protocols for interchangeable behavior. Prefer read-only collection interfaces when callers need not supply mutable containers. Keep generic JSON at serialization boundaries; justify `Any` at dynamic SDK edges instead of hiding uncertainty with casts or new heavy imports.
+
+## Google-style docstrings
+
+Cover public modules, classes, functions and methods. Apply the [ownership test](../repo-architecture/SKILL.md#document-ownership-at-the-boundary). Start functions with an imperative summary. Explain significant side effects, assumptions and corrective actions. Use `Args:`, `Returns:` or `Yields:`, `Raises:` and `Attributes:` as needed. Do not repeat type hints, implicit receivers or obvious None returns. Document construction once on the class. For numerical routines, include relevant shapes, units, denominators, edge cases, interpretation and references for mathematical definitions.
+
+Empty package markers need no filler. An unchanged inherited contract or trivial framework callback need not repeat the original documentation; document changed semantics and user-visible routes. Keep private helpers concise. Type test fixtures, helpers and returns; explain subtle scenarios or invariants, not self-explanatory test names. These are review standards, not claims of complete lint coverage.
+
+## Implementation
+
+Use descriptive verbs such as `validate_split_ratios`. Prefer functions for stateless calculations. Avoid a hierarchy for a single algorithm. Apply the [ownership rubric](../repo-architecture/SKILL.md#dependency-review) to functions around 40–50 lines. Keep SDK-specific types at the adapter edge; validate values before passing typed results inward.
 
 Follow the [algorithm naming convention](../../../docs/architecture.md): spell out concrete methods such as `SupervisedFineTuning`; keep `sft` for the YAML identifier and module. A stage is a workflow step, not an algorithm. In [sft.py](../../../src/gradient_gym/training/sft.py), keep TRL configuration and trainer construction as separate helpers on the same method: both implement one algorithm and configuration can be tested without initializing a trainer. Move shared cancellation and prepared-input checks to their domain owners rather than splitting the class by size.
 
