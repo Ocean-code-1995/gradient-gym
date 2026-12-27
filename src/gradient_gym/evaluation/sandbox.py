@@ -43,13 +43,25 @@ def image_id() -> str:
 
 
 class Session:
-    """Bounded JSON line exchange with a single disposable interpreter."""
+    """Exchange bounded messages with one disposable Python interpreter.
+
+    Args:
+        proc: Running sandbox process with piped stdin and stdout. The
+            isolated context owns shutdown, including on attempt failure.
+    """
 
     def __init__(self, proc: subprocess.Popen[bytes]):
         self.proc = proc
 
     def execute(self, code: str) -> tuple[bool, str]:
-        """Return status and capped output. Timeouts terminate the attempt."""
+        """Execute code in the current attempt's persistent Python scope.
+
+        Returns:
+            Success flag and capped output or exception text.
+
+        Raises:
+            TimeoutError: If no complete response arrives within eight seconds.
+        """
         import os
         import time
 
@@ -75,7 +87,12 @@ class Session:
 
 @contextmanager
 def isolated(image: str) -> Iterator[Session]:
-    """No credentials, host files, network, capabilities or writable root."""
+    """Start a networkless, read-only container for one benchmark attempt.
+
+    Yields:
+        A session shared across tool turns and scoring. Closing the context
+        ends the process; no Python state is shared with the next attempt.
+    """
     name = "gg-" + uuid.uuid4().hex
     args = [
         "docker",

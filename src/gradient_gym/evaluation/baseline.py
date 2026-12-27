@@ -37,7 +37,16 @@ def valid_baseline(rows: list[Row], info: Row) -> bool:
 
 
 def reusable_baseline(previous: Path, info: Row) -> list[Row] | None:
-    """Return compatible scores, rejecting incomplete or altered cache entries."""
+    """Find sealed baseline scores compatible with the current protocol.
+
+    Returns:
+        Complete base attempts, or None when there is no cached baseline
+        or the protocol changed. The coordinator then runs fresh inference.
+
+    Raises:
+        ValueError: If matching records fail integrity or completeness checks.
+            Request a fresh evaluation rather than trusting partial scores.
+    """
     if not (previous / "evaluation.json").exists():
         return None
     original = evaluation_dir(previous, identity(previous))

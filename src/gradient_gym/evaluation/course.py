@@ -10,7 +10,20 @@ from gradient_gym.execution.launch import COURSE_COMMAND_V1
 
 
 def course_report(path: Path, plan: Row, data: Row) -> None:
-    """Preserve official summary; never infer task scores from aggregate data."""
+    """Seal an aggregate course report without synthesizing local attempts.
+
+    Only the audited script and command receive known sampling and bootstrap
+    metadata. Aggregate logs cannot support local per-task bootstrap replay.
+
+    Args:
+        path: Evaluation job run that will reference the sealed child.
+        plan: Source and revision metadata updated with scores and comparison.
+        data: Official worker logs and command identity.
+
+    Raises:
+        ValueError: If either score is missing or invalid, or the comparison
+            counts do not cover all 257 course tasks.
+    """
     logs = data["logs"]
     compare = (
         next(

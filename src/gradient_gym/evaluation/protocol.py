@@ -13,7 +13,11 @@ from .seeds import SEED_POLICY
 
 
 def evaluator_digest(root: Path) -> str:
-    """Hash relative paths and sources, including nested evaluation helpers."""
+    """Hash relative paths and Python source text under the evaluation root.
+
+    Even a docstring edit changes baseline compatibility. This does not
+    prevent offline replay using an intact historical protocol and scores.
+    """
     return digest(
         {
             p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
@@ -43,7 +47,17 @@ def benchmark_identity(config: Recipe, data: Row) -> Row:
 
 
 def protocol(config: Recipe, data: Row, profile: EffectiveProfile) -> Row:
-    """Fingerprint all shared comparison inputs, including tool runtime."""
+    """Build the shared protocol used for baseline reuse and paired scoring.
+
+    Args:
+        config: Resolved base revision, execution settings and experiment seed.
+        data: Verified benchmark tasks and tools from preparation.
+        profile: Effective profile and number of attempts per task.
+
+    Returns:
+        Role-independent settings and fingerprints, including device, image,
+        generation policy and evaluator source. Candidate identity is separate.
+    """
     import torch
 
     from gradient_gym.evaluation.sandbox import image_id
