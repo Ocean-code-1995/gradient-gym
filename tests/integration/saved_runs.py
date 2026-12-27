@@ -8,15 +8,15 @@ from fastapi.testclient import TestClient
 
 from gradient_gym.api.app import build
 from gradient_gym.artifacts.layout import file
-from gradient_gym.artifacts.storage import candidate_digest, digest, save
+from gradient_gym.artifacts.storage import Row, candidate_digest, digest, save
 from gradient_gym.artifacts.writer import ExperimentWriter
 from gradient_gym.cli import main as cli
-from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
 from gradient_gym.config.profiles import resolve_profile
 from gradient_gym.pipeline import experiment, processes
 
 
-def saved_parent(root, case):
+def saved_parent(root: Path, case: str) -> tuple[ExperimentWriter, Recipe, Row]:
     recipe = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
     recipe.artifacts.save.prepared_dataset = case not in ("prepare", "expired")
     recipe.artifacts.save.checkpoints = case != "discarded"
@@ -24,7 +24,7 @@ def saved_parent(root, case):
         recipe.data.split.train = 1.0
         recipe.data.split.validation = 0.0
         recipe.training.eval_steps = None
-    mode = "smoke" if case == "smoke" else "development"
+    mode: Profile = "smoke" if case == "smoke" else "development"
     action = (
         case
         if case in ("prepare", "baseline", "validate", "resume", "evaluate", "fresh")
@@ -112,7 +112,9 @@ def saved_parent(root, case):
 
 
 @pytest.fixture
-def adapters(tmp_path, monkeypatch):
+def adapters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[TestClient, Mock]:
     origin = "http://127.0.0.1:8765"
     client = TestClient(build(8765, tmp_path), base_url=origin)
     client.headers.update(

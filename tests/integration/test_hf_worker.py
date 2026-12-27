@@ -3,15 +3,17 @@
 import io
 import sys
 import zipfile
+from collections.abc import Iterable
+from pathlib import Path
 from types import SimpleNamespace as Obj
 
 import pytest
 
 from gradient_gym.artifacts import ExperimentWriter
 from gradient_gym.artifacts.layout import locate
-from gradient_gym.artifacts.storage import events, read
+from gradient_gym.artifacts.storage import Row, events, read
 from gradient_gym.artifacts.storage import save as save_json
-from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.config.models.recipe import Recipe, load_recipe
 from gradient_gym.config.profiles import QUICK
 from gradient_gym.data.contracts import ResolvedSource
 from gradient_gym.data.loaders import mbpp
@@ -35,12 +37,19 @@ from gradient_gym.pipeline import worker as local_worker
         ("huggingface", "eval_dataset"),
     ],
 )
-def test_training_worker(tmp_path, monkeypatch, provider, failure):
-    from pathlib import Path
+def test_training_worker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: str, failure: str | None
+) -> None:
 
     import torch
     import transformers
     import trl.chat_template_utils
+    from transformers import (
+        TrainerCallback,
+        TrainerControl,
+        TrainerState,
+        TrainingArguments,
+    )
 
     recipe = load_recipe(Path("configs/experiments/mbpp-hf.yaml"))
     local = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
@@ -48,7 +57,8 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     recipe.model.revision = "a" * 40
     recipe.data.revision = "d" * 40
     local.model.revision = recipe.model.revision
-    job = {
+    assert recipe.artifacts.model is not None
+    job: Row = {
         "recipe": recipe.model_dump(),
         "stage": "training",
         "receipt_version": 1,
@@ -87,7 +97,7 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
         "gradient_gym.models.loading.check_placement", lambda model, device: None
     )
     monkeypatch.setattr("gradient_gym.artifacts.events.publication.OUTPUT", tmp_path)
-    receipts = []
+    receipts: list[Row] = []
     monkeypatch.setattr(worker, "publish", receipts.append)
     tool = {
         "type": "function",
@@ -109,7 +119,7 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
         for i in range(1380)
     ]
 
-    def source(cfg):
+    def source(cfg: Recipe) -> ResolvedSource:
         cfg = cfg.model_copy(deep=True)
         if failure == "revision":
             cfg.data.revision = "e" * 40
@@ -138,24 +148,32 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     )
 
     model = torch.nn.Linear(1, 1)
-    model.model = Obj(layers=[Obj(self_attn=Obj(q_proj=model))])
-    model.config = Obj(use_cache=True)
-    model.device = model.weight.device
-    model.dtype = model.weight.dtype
-    model.gradient_checkpointing_enable = lambda **kw: None
+    monkeypatch.setattr(
+        model, "model", Obj(layers=[Obj(self_attn=Obj(q_proj=model))]), raising=False
+    )
+    monkeypatch.setattr(model, "config", Obj(use_cache=True), raising=False)
+    monkeypatch.setattr(model, "device", model.weight.device, raising=False)
+    monkeypatch.setattr(model, "dtype", model.weight.dtype, raising=False)
+    monkeypatch.setattr(
+        model, "gradient_checkpointing_enable", lambda **kw: None, raising=False
+    )
 
-    def save(folder, **kw):
+    def save(folder: Path, **kw: object) -> None:
         folder.mkdir()
         (folder / "model.safetensors").write_bytes(b"test")
         (folder / "config.json").write_text("{}")
 
-    model.save_pretrained = save
-    model.to = lambda device: (
-        model if str(device) == "cuda:0" else pytest.fail("expected CUDA")
+    monkeypatch.setattr(model, "save_pretrained", save, raising=False)
+    monkeypatch.setattr(
+        model,
+        "to",
+        lambda device: (
+            model if str(device) == "cuda:0" else pytest.fail("expected CUDA")
+        ),
     )
     loads = []
 
-    def load(repo, **kw):
+    def load(repo: str, **kw: object) -> torch.nn.Linear:
         loads.append((repo, kw["revision"]))
         return model
 
@@ -163,23 +181,36 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
 
     invocations = []
 
-    def trainer(**kwargs):
-        assert kwargs["args"].max_steps == 10 and kwargs["args"].eval_steps == 2
+    def trainer(
+        *,
+        args: Obj,
+        callbacks: list[TrainerCallback],
+        train_dataset: Iterable[object],
+        eval_dataset: Iterable[object],
+        **kwargs: object,
+    ) -> Obj:
+        assert args.max_steps == 10 and args.eval_steps == 2
 
-        def dataset(name):
+        def dataset(name: str) -> list[dict[str, list[int]]]:
             return [
                 {"input_ids": [1], "labels": [-100 if failure == name else 1]}
-                for _ in kwargs[name]
+                for _ in (train_dataset if name == "train_dataset" else eval_dataset)
             ]
 
-        def run():
+        def run() -> Obj:
             invocations.append("train")
-            (callback,) = kwargs["callbacks"]
+            (callback,) = callbacks
+            training_args = TrainingArguments(
+                output_dir=str(tmp_path), use_cpu=True, report_to="none"
+            )
+            control = TrainerControl()
             for step in range(1, 11):
-                state = Obj(global_step=step, max_steps=10)
-                callback.on_log(None, state, None, logs={"loss": 0.5})
+                state = TrainerState(global_step=step, max_steps=10)
+                callback.on_log(training_args, state, control, logs={"loss": 0.5})
                 if step % 2 == 0:
-                    callback.on_log(None, state, None, logs={"eval_loss": 0.0})
+                    callback.on_log(
+                        training_args, state, control, logs={"eval_loss": 0.0}
+                    )
             model.weight.data.add_(1)
             return Obj(global_step=10, training_loss=0.1, metrics={})
 
@@ -198,9 +229,9 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     monkeypatch.setattr(trl, "SFTTrainer", trainer)
     monkeypatch.setattr(trl, "SFTConfig", Obj)
 
-    def upload(**kw):
+    def upload(*, allow_patterns: list[str], **kw: object) -> Obj:
         assert kw["parent_commit"] == job["initial"]
-        assert set(kw["allow_patterns"]) == {
+        assert set(allow_patterns) == {
             "config.json",
             "tokenizer.json",
             "model.safetensors",

@@ -7,7 +7,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from gradient_gym.api.app import build
-from gradient_gym.artifacts.storage import digest, emit, events
+from gradient_gym.artifacts.storage import Row, digest, emit, events
 from gradient_gym.config.models.recipe import Recipe, Split, load_recipe
 from gradient_gym.config.profiles import QUICK, resolve_profile
 from gradient_gym.data.splitting.grouped import partition
@@ -15,11 +15,11 @@ from gradient_gym.data.validation.traces import validate
 from gradient_gym.evaluation.comparison.paired import compare, persist, replay
 
 
-def recipe():
+def recipe() -> Recipe:
     return load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
 
 
-def test_groups():
+def test_groups() -> None:
     spec = recipe().data.split
     groups = partition(set(range(385)), spec, resolve_profile(recipe(), "development"))
     assert len(groups["train"]) == 346 and len(groups["validation"]) == 39
@@ -40,12 +40,12 @@ def test_groups():
 
 
 @pytest.mark.parametrize("validation", [float("nan"), -1, 0.2])
-def test_ratios(validation):
+def test_ratios(validation: float) -> None:
     with pytest.raises(ValueError):
         Split(train=0.9, validation=validation, test=0)
 
 
-def test_quick_group_boundaries():
+def test_quick_group_boundaries() -> None:
     split = Split(train=2 / 3, validation=1 / 3, test=0)
     groups = partition(set(range(24)), split, QUICK)
     assert len(groups["train"]) == 16 and len(groups["validation"]) == 8
@@ -57,7 +57,7 @@ def test_quick_group_boundaries():
         partition(set(range(24)), Split(train=0.65, validation=0.33, test=0.02), QUICK)
 
 
-def test_loss_and_schedule():
+def test_loss_and_schedule() -> None:
     r = recipe()
     r.training.loss.name = "sigmoid"
     with pytest.raises(ValueError, match="trl/nll"):
@@ -68,7 +68,7 @@ def test_loss_and_schedule():
         Recipe.model_validate(r.model_dump())
 
 
-def test_trace_contract():
+def test_trace_contract() -> None:
     tool = {
         "type": "function",
         "function": {
@@ -81,7 +81,7 @@ def test_trace_contract():
         "type": "function",
         "function": {"name": "run_python", "arguments": {"code": "x=1"}},
     }
-    rows = [
+    rows: list[Row] = [
         {
             "task_id": i,
             "tools": [tool],
@@ -105,7 +105,7 @@ def test_trace_contract():
     )
 
 
-def test_paired(tmp_path):
+def test_paired(tmp_path: Path) -> None:
     spec = {"profile": "development", "ids": [1, 2, 3], "attempts": 1}
     rows = [
         {
@@ -137,7 +137,7 @@ def test_paired(tmp_path):
     assert compare([dict(r, passed=1) for r in rows], spec)["interval_pp"] == [0, 0]
 
 
-def test_duplicate_steps(tmp_path):
+def test_duplicate_steps(tmp_path: Path) -> None:
     from gradient_gym.artifacts import ExperimentWriter
 
     path = ExperimentWriter("metrics", root_dir=tmp_path).path
@@ -146,7 +146,7 @@ def test_duplicate_steps(tmp_path):
     assert len(events(path)) == 2 and events(path, 1)[0]["eval_loss"] == 0
 
 
-def test_origin_and_validation():
+def test_origin_and_validation() -> None:
     origin = "http://127.0.0.1:8765"
     client = TestClient(build(8765), base_url=origin)
     data = client.get("/api/session").json()
@@ -159,14 +159,14 @@ def test_origin_and_validation():
     assert client.post("/api/check", headers=headers, json={}).status_code == 422
 
 
-def test_all_tests_include_shown_example(monkeypatch):
+def test_all_tests_include_shown_example(monkeypatch: pytest.MonkeyPatch) -> None:
     from contextlib import nullcontext
     from unittest.mock import Mock
 
     from gradient_gym.evaluation.evaluators import mbpp
     from gradient_gym.evaluation.scoring import select_tests
 
-    task = {
+    task: Row = {
         "task_id": 11,
         "text": "Example",
         "test_setup_code": "",
@@ -195,7 +195,7 @@ def test_all_tests_include_shown_example(monkeypatch):
         select_tests(dict(task, test_list=[]))
 
 
-def test_seed_sequence_and_protocol_mismatch():
+def test_seed_sequence_and_protocol_mismatch() -> None:
     from gradient_gym.evaluation.seeds import attempt_seed
 
     assert [attempt_seed(0, 11, i) for i in range(3)] == [1111, 1112, 1113]
@@ -219,7 +219,7 @@ def test_seed_sequence_and_protocol_mismatch():
         compare(rows, dict(spec, scoring_policy="different"))
 
 
-def test_reviewed_profile(tmp_path, monkeypatch):
+def test_reviewed_profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("gradient_gym.api.app.ROOT", tmp_path)
     origin = "http://127.0.0.1:8765"
     client = TestClient(build(8765), base_url=origin)

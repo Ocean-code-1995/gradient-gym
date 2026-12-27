@@ -10,7 +10,7 @@ import pytest
 from gradient_gym.artifacts import ExperimentReader, ExperimentWriter
 from gradient_gym.artifacts.analytics import seal_evaluation
 from gradient_gym.artifacts.layout import evaluation_dir
-from gradient_gym.artifacts.storage import events, read, save
+from gradient_gym.artifacts.storage import Row, events, read, save
 from gradient_gym.config.models.recipe import load_recipe
 from gradient_gym.config.profiles import QUICK
 from gradient_gym.evaluation.comparison.paired import persist, replay
@@ -19,7 +19,7 @@ from gradient_gym.pipeline.history import details, evaluation_path, history
 from gradient_gym.pipeline.smoke import smoke
 
 
-def test_portable_evaluation(tmp_path, monkeypatch):
+def test_portable_evaluation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     now = datetime(2025, 1, 1, 23, 59, tzinfo=UTC)
     root = tmp_path / "original"
     monkeypatch.setattr("gradient_gym.pipeline.smoke.time.sleep", lambda _: None)
@@ -84,7 +84,7 @@ def test_portable_evaluation(tmp_path, monkeypatch):
     assert set(comparisons.rglob("*")) == existing
 
 
-def test_only_dated_runs_and_evaluations_are_visible(tmp_path):
+def test_only_dated_runs_and_evaluations_are_visible(tmp_path: Path) -> None:
     key = uuid4().hex
     flat = tmp_path / key
     flat.mkdir()
@@ -101,7 +101,7 @@ def test_only_dated_runs_and_evaluations_are_visible(tmp_path):
     assert (flat / "request.json").read_text() == "{}"
 
 
-def test_baseline_has_no_bootstrap(tmp_path):
+def test_baseline_has_no_bootstrap(tmp_path: Path) -> None:
     with ExperimentWriter("baseline", root_dir=tmp_path) as writer:
         folder = evaluation_dir(writer.path, writer.run_id, True)
         save(folder / "protocol.json", {"profile": "quick"})
@@ -112,7 +112,7 @@ def test_baseline_has_no_bootstrap(tmp_path):
         assert meta["origin"] == "baseline"
 
 
-def test_legacy_replay_preserves_source(tmp_path):
+def test_legacy_replay_preserves_source(tmp_path: Path) -> None:
     from gradient_gym.artifacts.analytics import parquet
 
     spec = {"profile": "development", "ids": [11], "attempts": 1, "seed": 0}
@@ -139,7 +139,9 @@ def test_legacy_replay_preserves_source(tmp_path):
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
-def test_local_protocol_and_report(tmp_path, monkeypatch):
+def test_local_protocol_and_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from gradient_gym.artifacts.storage import digest
     from gradient_gym.evaluation.protocol import protocol
 
@@ -187,7 +189,7 @@ def test_local_protocol_and_report(tmp_path, monkeypatch):
         protocol(cfg, data, QUICK)
 
 
-def test_sparse_metrics_match_live_and_portable_reads(tmp_path):
+def test_sparse_metrics_match_live_and_portable_reads(tmp_path: Path) -> None:
     import pyarrow.parquet as pq
 
     reader = ExperimentReader(tmp_path)
@@ -228,7 +230,7 @@ def test_sparse_metrics_match_live_and_portable_reads(tmp_path):
     assert reader.verify(w.run_id) == []
 
 
-def test_read_historical_metrics_without_normalizing(tmp_path):
+def test_read_historical_metrics_without_normalizing(tmp_path: Path) -> None:
     from gradient_gym.artifacts.analytics import parquet
 
     with ExperimentWriter("legacy", root_dir=tmp_path) as w:
@@ -243,7 +245,9 @@ def test_read_historical_metrics_without_normalizing(tmp_path):
     assert reader.verify(w.run_id) == []
 
 
-def test_manifest_last_and_terminal_retry(tmp_path, monkeypatch):
+def test_manifest_last_and_terminal_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from gradient_gym.artifacts import writer
 
     run = ExperimentWriter("publication", root_dir=tmp_path)
@@ -252,7 +256,7 @@ def test_manifest_last_and_terminal_retry(tmp_path, monkeypatch):
     live = reader.read_metrics(run.run_id)
     manifest = run.path / "manifest.json"
 
-    def interrupt(path, record):
+    def interrupt(path: Path, record: Row) -> None:
         assert path == manifest
         assert record["status"] == "succeeded"
         assert (run.path / "training/metrics.parquet").exists()

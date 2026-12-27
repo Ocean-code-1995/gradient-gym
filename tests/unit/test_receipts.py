@@ -4,11 +4,12 @@ from pathlib import Path
 
 import pytest
 
+from gradient_gym.artifacts.storage import Row
 from gradient_gym.execution.contracts import ReceiptError, validate_receipt
 
 
 @pytest.fixture
-def receipt():
+def receipt() -> tuple[Row, Row]:
     profile = {
         "version": 1,
         "profile": "quick",
@@ -65,7 +66,7 @@ def receipt():
         {"stage": "probe"},
     ],
 )
-def test_invalid_metric(receipt, patch):
+def test_invalid_metric(receipt: tuple[Row, Row], patch: Row) -> None:
     plan, data = receipt
     data["events"][1].update(patch)
     with pytest.raises(ValueError):
@@ -85,7 +86,7 @@ def test_invalid_metric(receipt, patch):
         "duplicate",
     ],
 )
-def test_invalid_schedule(receipt, case):
+def test_invalid_schedule(receipt: tuple[Row, Row], case: str) -> None:
     plan, data = receipt
     validate_receipt(plan, data)
     events = data["events"]
@@ -109,7 +110,7 @@ def test_invalid_schedule(receipt, case):
         validate_receipt(plan, data)
 
 
-def test_original_contract_only(receipt):
+def test_original_contract_only(receipt: tuple[Row, Row]) -> None:
     plan, data = receipt
     for key in ("version", "stage", "effective"):
         del data[key]

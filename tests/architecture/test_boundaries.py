@@ -29,7 +29,7 @@ HEAVY = {
 class Dependencies(ast.NodeVisitor):
     """Trace explicit imports and reserved SDK operation names, not dynamic code."""
 
-    def __init__(self, module: str):
+    def __init__(self, module: str) -> None:
         self.module = module
         self.package = module.rpartition(".")[0]
         self.layer = module.split(".")[1]
@@ -106,7 +106,7 @@ def violations(module: str, source: str) -> list[str]:
     return visitor.errors
 
 
-def test_runtime_boundaries():
+def test_runtime_boundaries() -> None:
     errors = []
     for path in sorted((SRC / "gradient_gym").rglob("*.py")):
         module = ".".join(path.relative_to(SRC).with_suffix("").parts)
@@ -150,7 +150,7 @@ def test_runtime_boundaries():
         ),
     ],
 )
-def test_forbidden_edge(module, source, owner):
+def test_forbidden_edge(module: str, source: str, owner: str) -> None:
     errors = violations("gradient_gym." + module, source)
     assert len(errors) == 1
     assert module + ":" in errors[0] and " -> " in errors[0] and owner in errors[0]
@@ -180,11 +180,11 @@ def test_forbidden_edge(module, source, owner):
         ("execution.providers.huggingface.jobs", "api.inspect_job(job_id)"),
     ],
 )
-def test_allowed_edge(module, source):
+def test_allowed_edge(module: str, source: str) -> None:
     assert not violations("gradient_gym." + module, source)
 
 
-def test_configuration_imports_are_lightweight():
+def test_configuration_imports_are_lightweight() -> None:
     import subprocess
 
     subprocess.run(

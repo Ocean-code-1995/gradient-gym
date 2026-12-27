@@ -3,14 +3,16 @@
 import asyncio
 import json
 import secrets
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.middleware.base import RequestResponseEndpoint
 
 from gradient_gym.artifacts.layout import (
     ROOT,
@@ -108,7 +110,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
     register(app, selected, resolve)
 
     @app.middleware("http")
-    async def gate(request: Request, call_next):
+    async def gate(request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Check the loopback host and require matching origin and token for non-GET requests."""
         if request.headers.get("host") != host:
             return JSONResponse({"detail": "Wrong host"}, 403)
@@ -263,7 +265,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
         """
         path = resolve(key, root)
 
-        async def generate():
+        async def generate() -> AsyncIterator[str]:
             """Stop polling after client disconnect or delivery of a terminal event."""
             cursor = max(int(request.headers.get("last-event-id", "0")), after)
             while not await request.is_disconnected():

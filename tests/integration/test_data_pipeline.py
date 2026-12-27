@@ -7,31 +7,35 @@ from types import SimpleNamespace
 import pytest
 
 from gradient_gym.artifacts.layout import file
-from gradient_gym.artifacts.storage import digest, read, save
-from gradient_gym.config.models.recipe import Split, load_recipe
-from gradient_gym.config.profiles import resolve_profile
+from gradient_gym.artifacts.storage import Row, digest, read, save
+from gradient_gym.config.models.recipe import Recipe, Split, load_recipe
+from gradient_gym.config.profiles import EffectiveProfile, resolve_profile
 from gradient_gym.data.pipeline import DataPipeline
 from gradient_gym.data.preprocessing.sft import SFTPreprocessor
 from gradient_gym.pipeline import experiment
 from gradient_gym.pipeline.preparation import inspect, prepare
+
+PipelineInputs = tuple[Recipe, EffectiveProfile, list[Row]]
 
 
 class Tokenizer:
     eos_token_id = 3
     pad_token_id = 0
 
-    def apply_chat_template(self, messages, **kwargs):
+    def apply_chat_template(
+        self, messages: list[Row], **kwargs: object
+    ) -> dict[str, list[int]]:
         return {"input_ids": [1, 2, 3, 4], "assistant_masks": [0, 1, 1, 0]}
 
-    def decode(self, ids):
+    def decode(self, ids: list[int]) -> str:
         return "reply"
 
-    def convert_ids_to_tokens(self, ids):
+    def convert_ids_to_tokens(self, ids: list[int]) -> list[str]:
         return list(map(str, ids))
 
 
 @pytest.fixture
-def inputs(monkeypatch):
+def inputs(monkeypatch: pytest.MonkeyPatch) -> PipelineInputs:
     recipe = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
     tool = {
         "type": "function",
@@ -53,10 +57,10 @@ def inputs(monkeypatch):
         for i in range(10)
     ]
 
-    def info(self, name, **kwargs):
+    def info(_client: object, name: str, **kwargs: object) -> SimpleNamespace:
         return SimpleNamespace(sha="pinned-" + name)
 
-    def dataset(name, *args, **kwargs):
+    def dataset(name: str, *args: object, **kwargs: object) -> list[Row]:
         assert kwargs["revision"] == "pinned-" + name
         if name == recipe.data.dataset:
             return rows
@@ -84,7 +88,7 @@ def inputs(monkeypatch):
     return recipe, resolve_profile(recipe, "development"), rows
 
 
-def test_preparation_contract(tmp_path, inputs):
+def test_preparation_contract(tmp_path: Path, inputs: PipelineInputs) -> None:
     recipe, profile, rows = inputs
     report = prepare(tmp_path, recipe, profile)
     payload = read(file(tmp_path, "prepared.json"))
@@ -120,7 +124,9 @@ def test_preparation_contract(tmp_path, inputs):
         inspect(tmp_path, 1)
 
 
-def test_stages_match_automated_run(inputs, tmp_path, monkeypatch):
+def test_stages_match_automated_run(
+    inputs: PipelineInputs, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     recipe, profile, rows = inputs
     original = recipe.model_dump()
     monkeypatch.chdir(tmp_path)
@@ -138,16 +144,16 @@ def test_stages_match_automated_run(inputs, tmp_path, monkeypatch):
         pipeline.prepare(splits)
 
 
-def test_reject_mismatched_or_changed_inputs(inputs):
+def test_reject_mismatched_or_changed_inputs(inputs: PipelineInputs) -> None:
     recipe, profile, rows = inputs
     pipeline = DataPipeline(recipe, profile)
     source = pipeline.load()
     other = DataPipeline(recipe, profile.model_copy(update={"attempts": 4}))
     foreign = other.load()
     with pytest.raises(ValueError, match="report"):
-        pipeline.split(source, None)
+        pipeline.split(source, None)  # type: ignore[arg-type]  # Missing report at runtime.
     with pytest.raises(ValueError, match="splits"):
-        pipeline.prepare(None)
+        pipeline.prepare(None)  # type: ignore[arg-type]  # Missing splits at runtime.
     with pytest.raises(ValueError, match="source"):
         pipeline.validate(foreign)
     with pytest.raises(ValueError, match="report"):
@@ -164,7 +170,9 @@ def test_reject_mismatched_or_changed_inputs(inputs):
         pipeline.validate(source)
 
 
-def test_validation_gates_before_tokenizer(tmp_path, inputs, monkeypatch):
+def test_validation_gates_before_tokenizer(
+    tmp_path: Path, inputs: PipelineInputs, monkeypatch: pytest.MonkeyPatch
+) -> None:
     recipe, profile, rows = inputs
     monkeypatch.setattr(
         "transformers.AutoTokenizer.from_pretrained",
@@ -181,7 +189,9 @@ def test_validation_gates_before_tokenizer(tmp_path, inputs, monkeypatch):
     assert not file(tmp_path, "prepared.json").exists()
 
 
-def test_local_file_and_training_only(tmp_path, inputs, monkeypatch):
+def test_local_file_and_training_only(
+    tmp_path: Path, inputs: PipelineInputs, monkeypatch: pytest.MonkeyPatch
+) -> None:
     recipe, _, rows = inputs
     monkeypatch.chdir(tmp_path)
     Path("data").mkdir()
@@ -217,7 +227,14 @@ def test_local_file_and_training_only(tmp_path, inputs, monkeypatch):
         ([0, 1, 1, 1], "<tool_response>", 4, "leaked context"),
     ],
 )
-def test_invalid_supervision(inputs, monkeypatch, mask, decoded, limit, error):
+def test_invalid_supervision(
+    inputs: PipelineInputs,
+    monkeypatch: pytest.MonkeyPatch,
+    mask: list[int],
+    decoded: str,
+    limit: int,
+    error: str,
+) -> None:
     _, _, rows = inputs
     tokenizer = Tokenizer()
     monkeypatch.setattr(
@@ -230,7 +247,9 @@ def test_invalid_supervision(inputs, monkeypatch, mask, decoded, limit, error):
         SFTPreprocessor(tokenizer).transform(rows, limit)
 
 
-def test_native_trl_label_parity(inputs, monkeypatch):
+def test_native_trl_label_parity(
+    inputs: PipelineInputs, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Run pinned TRL dataset preparation without allocating model weights."""
     from datasets import Dataset
     from tokenizers import Tokenizer as Backend
@@ -289,7 +308,13 @@ def test_native_trl_label_parity(inputs, monkeypatch):
     trainer = SimpleNamespace(chat_template=template, completion_only_loss=False)
     for name, raw in prepared.payload["raw"].items():
         native = SFTTrainer._prepare_dataset(
-            trainer, Dataset.from_list(raw), tokenizer, args, False, None, name
+            trainer,  # type: ignore[arg-type]  # Minimal trainer double avoids loading weights.
+            Dataset.from_list(raw),
+            tokenizer,
+            args,  # type: ignore[arg-type]  # Only preparation settings are exercised.
+            False,
+            None,
+            name,
         )
         check_parity(
             native,

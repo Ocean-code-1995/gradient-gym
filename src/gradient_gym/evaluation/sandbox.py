@@ -50,7 +50,7 @@ class Session:
             isolated context owns shutdown, including on attempt failure.
     """
 
-    def __init__(self, proc: subprocess.Popen[bytes]):
+    def __init__(self, proc: subprocess.Popen[bytes]) -> None:
         self.proc = proc
 
     def execute(self, code: str) -> tuple[bool, str]:

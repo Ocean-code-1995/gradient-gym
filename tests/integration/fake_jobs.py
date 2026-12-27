@@ -6,19 +6,20 @@ from types import SimpleNamespace as Obj
 
 import pytest
 
-from gradient_gym.artifacts.storage import save
+from gradient_gym.artifacts.storage import Row, save
 from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.execution.providers.contracts import Services
 from gradient_gym.pipeline.quotes import Request
 
 
 class Fake:
     @property
-    def services(self):
+    def services(self) -> Services:
         from gradient_gym.execution.providers.huggingface import client
 
         return client(self)
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.gpu = Obj(model="A100", manufacturer="Nvidia", quantity="1", vram="80 GB")
         self.machine = Obj(
             accelerator=self.gpu,
@@ -30,15 +31,15 @@ class Fake:
             ram="128 GB",
             ephemeral_storage="100 GB",
         )
-        self.writes = []
-        self.jobs = []
+        self.writes: list[str | tuple[str, str] | list[tuple[bytes, str]]] = []
+        self.jobs: list[Obj] = []
         self.balance = 8.0
-        self.logs = []
-        self.outputs = {}
-        self.files = {}
+        self.logs: list[str] = []
+        self.outputs: Row = {}
+        self.files: dict[str, bytes] = {}
         self.lost = False
 
-    def list_jobs_hardware(self):
+    def list_jobs_hardware(self) -> list[Obj]:
         return [
             self.machine,
             Obj(
@@ -52,19 +53,19 @@ class Fake:
             ),
         ]
 
-    def whoami(self):
+    def whoami(self) -> dict[str, str]:
         return {"name": "tester"}
 
-    def get_credits(self, **kw):
+    def get_credits(self, **kw: object) -> Obj:
         return Obj(balance_usd=self.balance)
 
-    def list_jobs(self, **kw):
+    def list_jobs(self, **kw: object) -> list[Obj]:
         return [job for job in self.jobs if job.labels == kw["labels"]]
 
-    def auth_check(self, **kw):
+    def auth_check(self, **kw: object) -> None:
         assert kw["write"]
 
-    def model_info(self, repo, **kw):
+    def model_info(self, repo: str, **kw: object) -> Obj:
         return Obj(
             id=repo,
             private=True,
@@ -83,21 +84,21 @@ class Fake:
 
     dataset_info = model_info
 
-    def create_bucket(self, bucket, **kw):
+    def create_bucket(self, bucket: str, **kw: object) -> None:
         assert kw["private"] and not kw["exist_ok"]
         self.description = kw["description"]
         self.writes.append(bucket)
 
-    def bucket_info(self, bucket):
+    def bucket_info(self, bucket: str) -> Obj:
         return Obj(private=True, id=bucket, description=self.description)
 
-    def delete_bucket(self, bucket, **kw):
+    def delete_bucket(self, bucket: str, **kw: object) -> None:
         self.writes.append(("delete", bucket))
 
-    def batch_bucket_files(self, bucket, add):
+    def batch_bucket_files(self, bucket: str, add: list[tuple[bytes, str]]) -> None:
         self.writes.append(add)
 
-    def run_job(self, **kw):
+    def run_job(self, **kw: object) -> Obj:
         assert kw["attempts"] == 1
         self.jobs.append(
             Obj(
@@ -112,27 +113,29 @@ class Fake:
             raise TimeoutError()
         return self.jobs[-1]
 
-    def inspect_job(self, job_id, **kw):
+    def inspect_job(self, job_id: str, **kw: object) -> Obj:
         return self.jobs[int(job_id)]
 
-    def fetch_job_logs(self, **kw):
+    def fetch_job_logs(self, **kw: object) -> list[str]:
         return self.logs
 
-    def cancel_job(self, **kw):
+    def cancel_job(self, **kw: object) -> None:
         self.writes.append("cancel")
 
-    def download_bucket_files(self, bucket, files, **kw):
+    def download_bucket_files(
+        self, bucket: str, files: list[tuple[str, Path]], **kw: object
+    ) -> None:
         save(files[0][1], self.outputs)
         files[1][1].write_text(hashlib.sha256(files[0][1].read_bytes()).hexdigest())
 
-    def hf_hub_download(self, filename, local_dir, **kw):
+    def hf_hub_download(self, filename: str, local_dir: Path, **kw: object) -> Path:
         path = Path(local_dir) / filename
         path.write_bytes(self.files[filename])
         return path
 
 
 @pytest.fixture
-def request_job(monkeypatch):
+def request_job(monkeypatch: pytest.MonkeyPatch) -> Request:
     monkeypatch.setenv("GG_HF_MODEL_TOKEN", "dummy-output")
     monkeypatch.setattr(
         "gradient_gym.execution.providers.huggingface.hub.get_token",
@@ -143,5 +146,6 @@ def request_job(monkeypatch):
         lambda revision: {"task_id": [i % 385 for i in range(1380)]},
     )
     cfg = load_recipe(Path("configs/experiments/mbpp-hf.yaml"))
+    assert cfg.artifacts.model is not None
     cfg.artifacts.model.repository = "tester/private"
-    return Request(recipe=cfg, stage="training")
+    return Request(source=None, recipe=cfg, stage="training")
