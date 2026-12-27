@@ -1,6 +1,6 @@
 # PR 08 — Architecture enforcement and CI
 
-**Awaiting acceptance · hosted verification pending** · [Checkpoint 1.2.1](README.md) · `test/architecture-enforcement`
+**Merged in #18** · [Checkpoint 1.2.1](README.md) · `test/architecture-enforcement`
 
 **Depends on:** 01 defines rules. 02–07 supply the boundaries and fixtures to enforce.
 
@@ -50,6 +50,6 @@ Keep one enforcement PR. Require offline boundary tests on the existing CI lane.
 
 **Local verification:** On macOS arm64, `python3 scripts/ci/probe.py VERSION` passed for 3.11, 3.12 and 3.13 with temporary paths containing spaces. Each checked a non-editable core install and CLI help, then a training-only worker extracted from the tracked archive without an installed project. A simulated install error propagated. Clean 3.13 `make check` with CI coverage and separate `make test-cov` both passed (211 tests, 82% statement coverage). `make web` passed (17 tests, TypeScript and production build). No Hub access, credentials, paid runs or model execution required. Dependency installation can use the network.
 
-**Hosted verification:** Inspect all three compatibility results and the single offline job on the PR. Check that the Markdown summary contains only source coverage and that Node runs once. Lower versions probe installation and imports, not the full suite. No branch protection changes. Human acceptance pending.
+**Hosted verification:** [CI run](https://github.com/Ocean-code-1995/gradient-gym/actions/runs/52081943096) passed all three Python compatibility probes and the offline job (211 tests, 82% statement coverage, Markdown summary written, 17 web tests and one build). Verified via job logs, not manual inspection of the rendered summary. Lower versions probe installation and imports, not the full suite.
 
 **After acceptance:** Document local verification commands in `docs/handbook/engineering-quality.md`.
