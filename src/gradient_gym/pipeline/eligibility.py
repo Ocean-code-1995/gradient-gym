@@ -177,12 +177,14 @@ def require_source(
     return path
 
 
-def validate_operation(
-    root: Path, recipe: Recipe, profile: Profile, action: str, source: str | None
-) -> EffectiveProfile:
-    """Reject invalid local requests before creating a record or starting a worker."""
-    if action not in get_args(Action) or (action in SAVED_ACTIONS) != (
-        source is not None
+def validate_shape(
+    recipe: Recipe, profile: Profile, action: str, source: str | None
+) -> None:
+    """Check invariant local action rules at submission and worker startup."""
+    if (
+        source == ""
+        or action not in get_args(Action)
+        or (action in SAVED_ACTIONS) != (bool(source))
     ):
         raise ValueError("Only resume, evaluate and fresh require a saved source")
     if recipe.execution.provider != "local":
@@ -193,6 +195,13 @@ def validate_operation(
         raise ValueError("Baseline needs a validation split")
     if redact(recipe.model_dump()) != recipe.model_dump():
         raise ValueError("Remove credentials from experiment metadata")
+
+
+def validate_operation(
+    root: Path, recipe: Recipe, profile: Profile, action: str, source: str | None
+) -> EffectiveProfile:
+    """Reject invalid local requests before creating a record or starting a worker."""
+    validate_shape(recipe, profile, action, source)
     effective = resolve_profile(recipe, profile)
     if source is not None:
         require_source(root, source, action, recipe, profile, effective)

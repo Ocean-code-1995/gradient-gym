@@ -2,6 +2,8 @@
 
 from collections.abc import Callable
 
+from gradient_gym.config.methods import validate_training_method
+
 from .base import TrainingMethod
 
 
@@ -12,15 +14,6 @@ def _create_sft_method() -> TrainingMethod:
 
 
 TRAINING_METHODS: dict[str, Callable[[], TrainingMethod]] = {"sft": _create_sft_method}
-
-
-def validate_training_method(method: str) -> None:
-    """Raise ValueError before loss selection or allocation for unknown methods."""
-    if method not in TRAINING_METHODS:
-        choices = ", ".join(sorted(TRAINING_METHODS))
-        raise ValueError(
-            f"training.method: unsupported {method!r}; choose from: {choices}"
-        )
 
 
 def resolve_training_method(method: str) -> TrainingMethod:

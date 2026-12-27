@@ -1,4 +1,4 @@
-"""Cooperative cancellation at safe boundaries."""
+"""Cooperative cancellation at safe execution boundaries."""
 
 from pathlib import Path
 

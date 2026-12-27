@@ -19,6 +19,11 @@ def test_lazy_resolution():
             "-c",
             """
 import sys
+from gradient_gym.config.models.recipe import Recipe
+from gradient_gym.config.methods import METHOD_IDS
+assert "gradient_gym.training.registry" not in sys.modules
+from gradient_gym.training.registry import TRAINING_METHODS
+assert METHOD_IDS == TRAINING_METHODS.keys()
 from gradient_gym.training.registry import resolve_training_method
 from gradient_gym.training.base import TrainingMethod
 method = resolve_training_method('sft')

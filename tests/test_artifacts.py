@@ -3,7 +3,7 @@
 import pytest
 
 from gradient_gym.artifacts.storage import candidate_digest, digest
-from gradient_gym.pipeline.experiment import valid_baseline
+from gradient_gym.evaluation.baseline import valid_baseline
 from gradient_gym.training.sft import check_parity
 
 

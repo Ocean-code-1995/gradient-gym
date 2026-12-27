@@ -18,6 +18,7 @@ from gradient_gym.data.loaders.mbpp import (
     questions,
     source,
 )
+from gradient_gym.data.prepared import verified
 from gradient_gym.data.splitting.grouped import partition
 from gradient_gym.data.tokenization import encode
 from gradient_gym.schemas.traces import Trace
@@ -140,14 +141,6 @@ def prepare(
     )
     save(path / "data/dataset.json", recipe.data.model_dump())
     return report
-
-
-def verified(path: Path) -> Row:
-    """Reject stale or modified prepared inputs."""
-    payload = read(file(path, "prepared.json"))
-    if digest(payload) != read(file(path, "dataset-report.json"))["prepared_hash"]:
-        raise ValueError("Prepared data changed; prepare again")
-    return payload
 
 
 def inspect(path: Path, sample: int) -> list[Row]:

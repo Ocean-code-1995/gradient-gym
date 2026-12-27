@@ -15,14 +15,14 @@ from gradient_gym.config.models.recipe import load_recipe
 from gradient_gym.config.profiles import QUICK
 from gradient_gym.evaluation.comparison.paired import persist, replay
 from gradient_gym.pipeline.analysis import analyze
-from gradient_gym.pipeline.experiment import smoke
 from gradient_gym.pipeline.history import details, evaluation_path, history
+from gradient_gym.pipeline.smoke import smoke
 
 
 def test_portable_evaluation(tmp_path, monkeypatch):
     now = datetime(2025, 1, 1, 23, 59, tzinfo=UTC)
     root = tmp_path / "original"
-    monkeypatch.setattr("gradient_gym.pipeline.experiment.time.sleep", lambda _: None)
+    monkeypatch.setattr("gradient_gym.pipeline.smoke.time.sleep", lambda _: None)
     cfg = load_recipe(Path("configs/experiments/mbpp-sft.yaml")).model_dump()
     keys = []
     for name in ["one", "two"]:
@@ -74,11 +74,14 @@ def test_portable_evaluation(tmp_path, monkeypatch):
     assert read(evaluation_path(path) / "manifest.json")["metadata"] == metadata
     assert (copy / initial["path"] / "report.md").read_text() == initial["report"]
     assert pq.read_table(copy / again["path"] / "results.parquet").num_rows == 2
+    comparisons = (copy / initial["path"]).parents[1]
+    existing = set(comparisons.rglob("*"))
     with pytest.raises(ValueError, match="one evaluation"):
         analyze(copy, keys * 2)
     (evaluation_path(path) / "attempts.parquet").write_bytes(b"damaged")
     with pytest.raises(ValueError, match="Damaged"):
         analyze(copy, keys)
+    assert set(comparisons.rglob("*")) == existing
 
 
 def test_only_dated_runs_and_evaluations_are_visible(tmp_path):

@@ -27,7 +27,6 @@ from gradient_gym.config.profiles import EffectiveProfile, resolve_profile
 from gradient_gym.execution.hardware import probe
 from gradient_gym.pipeline.analysis import analyze
 from gradient_gym.pipeline.eligibility import Action, validate_operation
-from gradient_gym.pipeline.experiment import submit
 from gradient_gym.pipeline.history import (
     TERMINAL,
     cancel,
@@ -36,6 +35,7 @@ from gradient_gym.pipeline.history import (
     history,
 )
 from gradient_gym.pipeline.preparation import inspect
+from gradient_gym.pipeline.submission import submit
 
 
 class Selection(BaseModel):

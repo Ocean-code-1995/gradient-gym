@@ -18,9 +18,9 @@ from gradient_gym.artifacts.layout import (
 from gradient_gym.artifacts.storage import Row, events, read
 from gradient_gym.config.models.recipe import Recipe, load_recipe
 from gradient_gym.evaluation.comparison.paired import replay
-from gradient_gym.pipeline.experiment import submit
 from gradient_gym.pipeline.history import TERMINAL, cancel, evaluation_path, history
 from gradient_gym.pipeline.preparation import inspect
+from gradient_gym.pipeline.submission import submit
 
 
 def render_report(result: Row) -> None:
