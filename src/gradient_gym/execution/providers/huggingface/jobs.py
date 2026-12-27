@@ -1,0 +1,117 @@
+"""Map Jobs labels, execution options and status to the coordinator contract."""
+
+import time
+from collections.abc import Iterable
+from dataclasses import dataclass
+from typing import Any
+
+from huggingface_hub import Volume
+
+from gradient_gym.artifacts.storage import Row
+
+from ...deployment import BOOTSTRAP
+from ..contracts import JobRef, Status
+from .hub import writer_token
+
+
+def _reference(job: Any) -> JobRef:
+    owner = getattr(getattr(job, "owner", None), "name", None)
+    key = (job.labels or {}).get("gradient-gym")
+    if not (
+        isinstance(owner, str)
+        and owner
+        and isinstance(key, str)
+        and key
+        and isinstance(job.id, str)
+        and job.id
+    ):
+        raise ValueError("Provider identity mismatch")
+    return JobRef(owner, key, job.id)
+
+
+@dataclass
+class Jobs:
+    api: Any
+
+    def account(self) -> str:
+        return self.api.whoami()["name"]
+
+    def find(self, account: str, key: str) -> list[JobRef]:
+        return [
+            _reference(j)
+            for j in self.api.list_jobs(namespace=account, labels={"gradient-gym": key})
+            if (j.labels or {}).get("gradient-gym") == key
+        ]
+
+    def status(self, account: str, job_id: str) -> Status:
+        job = self.api.inspect_job(namespace=account, job_id=job_id)
+        state = job.status.stage
+        if state not in {
+            "SCHEDULING",
+            "RUNNING",
+            "CANCELED",
+            "COMPLETED",
+            "DELETED",
+            "ERROR",
+        }:
+            raise ValueError("Unknown provider stage; inspect Jobs manually")
+        elapsed = None
+        if getattr(job, "started_at", None):
+            end = job.finished_at.timestamp() if job.finished_at else time.time()
+            elapsed = max(0, int(end - job.started_at.timestamp()))
+        return Status(_reference(job), state, elapsed)
+
+    def cancel(self, ref: JobRef) -> None:
+        self.api.cancel_job(namespace=ref.account, job_id=ref.job_id)
+
+    def logs(self, ref: JobRef) -> Iterable[str]:
+        return self.api.fetch_job_logs(
+            namespace=ref.account, job_id=ref.job_id, follow=False
+        )
+
+    def submit(self, plan: Row) -> str:
+        """Mount private inputs read-only. Never forward a Jobs token."""
+        volumes = [
+            Volume(
+                type="bucket",
+                source=plan["bucket"],
+                path=part,
+                mount_path="/" + part,
+                read_only=part == "input",
+            )
+            for part in ("input", "output")
+        ]
+        if plan["stage"] == "evaluation":
+            volumes.append(
+                Volume(
+                    type="model",
+                    source=plan["repo"],
+                    revision=plan["revision"],
+                    mount_path="/models/sft",
+                    read_only=True,
+                )
+            )
+            volumes.append(
+                Volume(
+                    type="model",
+                    source=plan["recipe"]["model"]["name"],
+                    revision=plan["recipe"]["model"]["revision"],
+                    mount_path="/models/base",
+                    read_only=True,
+                )
+            )
+        return str(
+            self.api.run_job(
+                namespace=plan["account"],
+                image=plan["image"],
+                command=["python", "-c", BOOTSTRAP, plan["sha256"]],
+                volumes=volumes,
+                flavor=plan["sku"],
+                timeout=plan["minutes"] * 60,
+                attempts=1,
+                labels={"gradient-gym": plan["key"]},
+                secrets={"GG_UPLOAD": writer_token()}
+                if plan["stage"] == "training"
+                else None,
+            ).id
+        )

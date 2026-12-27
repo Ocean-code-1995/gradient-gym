@@ -21,15 +21,15 @@ class Crash(BaseException):
 @pytest.fixture
 def approved(tmp_path, request_job):
     api = Fake()
-    plan, _ = review(api, tmp_path, request_job)
+    plan, _ = review(api.services, tmp_path, request_job)
     return api, plan["approval"]
 
 
 @pytest.mark.parametrize("field", ["profile", "stage", "issued", "recipe", "source"])
 def test_replay_binds_original_payload(tmp_path, request_job, approved, field):
     api, approval = approved
-    key = submit_remote(api, tmp_path, request_job, approval)
-    assert submit_remote(api, tmp_path, request_job, approval) == key
+    key = submit_remote(api.services, tmp_path, request_job, approval)
+    assert submit_remote(api.services, tmp_path, request_job, approval) == key
     changed = request_job.model_copy(deep=True)
     if field == "recipe":
         changed.recipe.model.revision = "a" * 40  # identical resolved revision
@@ -45,7 +45,7 @@ def test_replay_binds_original_payload(tmp_path, request_job, approved, field):
             }[field],
         )
     with pytest.raises(ValueError, match="already used"):
-        submit_remote(api, tmp_path, changed, approval)
+        submit_remote(api.services, tmp_path, changed, approval)
     assert len(api.jobs) == 1 and len(api.writes) == 2
 
 
@@ -72,21 +72,23 @@ def test_crash_at_dispatch_boundary(
     with monkeypatch.context() as patch:
         patch.setattr(remote_submission, "save", inject)
         with pytest.raises(Crash):
-            submit_remote(api, tmp_path, request_job, approval)
+            submit_remote(api.services, tmp_path, request_job, approval)
     path = locate(request_job.key, tmp_path)
-    assert submit_remote(api, tmp_path, request_job, approval) == request_job.key
+    assert (
+        submit_remote(api.services, tmp_path, request_job, approval) == request_job.key
+    )
     if point == "staging":
-        assert sync(api, path)["cleanup"] == "removed"
+        assert sync(api.services, path)["cleanup"] == "removed"
         assert load_manifest(path).status == "failed"
         assert api.writes[-1] == ("delete", "tester/gg-" + request_job.key)
     elif point == "marked":
         with pytest.raises(ValueError, match="Uncertain"):
-            sync(api, path)
+            sync(api.services, path)
         assert load_manifest(path).status == "running"
         assert len(api.writes) == 2
     else:
-        assert sync(api, path)["job_id"] == "0"
-        assert not sync(api, path)["released"]
+        assert sync(api.services, path)["job_id"] == "0"
+        assert not sync(api.services, path)["released"]
     assert len(api.jobs) == int(point in ("accepted", "saved"))
 
 
@@ -96,7 +98,9 @@ def test_crash_at_dispatch_boundary(
 def test_ambiguous_identity_cannot_cancel(tmp_path, request_job, approved, case):
     api, approval = approved
     api.lost = True
-    path = locate(submit_remote(api, tmp_path, request_job, approval), tmp_path)
+    path = locate(
+        submit_remote(api.services, tmp_path, request_job, approval), tmp_path
+    )
     if case == "account":
         api.whoami = lambda: {"name": "other"}
     elif case == "owner":
@@ -112,7 +116,7 @@ def test_ambiguous_identity_cannot_cancel(tmp_path, request_job, approved, case)
             id="different", owner=api.jobs[0].owner, labels=api.jobs[0].labels
         )
     with pytest.raises(ValueError):
-        sync(api, path, cancel=True)
+        sync(api.services, path, cancel=True)
     assert "cancel" not in api.writes and read(path / "remote.json")["job_id"] is None
     assert load_manifest(path).status == "running"
 
@@ -123,7 +127,9 @@ def test_pending_cancel_survives_disconnect(
 ):
     api, approval = approved
     api.lost = True
-    path = locate(submit_remote(api, tmp_path, request_job, approval), tmp_path)
+    path = locate(
+        submit_remote(api.services, tmp_path, request_job, approval), tmp_path
+    )
     with monkeypatch.context() as patch:
         patch.setattr(
             api,
@@ -131,13 +137,13 @@ def test_pending_cancel_survives_disconnect(
             Mock(side_effect=TimeoutError),
         )
         with pytest.raises(TimeoutError):
-            sync(api, path, cancel=True)
+            sync(api.services, path, cancel=True)
     assert read(path / "remote.json")["cancel_pending"]
-    assert sync(api, path)["cancel_pending"]
-    assert not sync(api, path, cancel=True)["released"]
+    assert sync(api.services, path)["cancel_pending"]
+    assert not sync(api.services, path, cancel=True)["released"]
     assert api.writes.count("cancel") == 1 and len(api.jobs) == 1
     api.jobs[0].status.stage = "CANCELED"
-    assert sync(api, path)["released"]
+    assert sync(api.services, path)["released"]
     assert load_manifest(path).status == "cancelled"
 
 
@@ -162,11 +168,11 @@ def test_staging_cleanup(tmp_path, request_job, approved, monkeypatch, case):
         with monkeypatch.context() as patch:
             patch.setattr(api, "delete_bucket", Mock(side_effect=Crash))
             with pytest.raises(Crash):
-                submit_remote(api, tmp_path, request_job, approval)
+                submit_remote(api.services, tmp_path, request_job, approval)
     else:
-        submit_remote(api, tmp_path, request_job, approval)
+        submit_remote(api.services, tmp_path, request_job, approval)
     path = locate(request_job.key, tmp_path)
-    plan = sync(api, path)
+    plan = sync(api.services, path)
     assert plan["cleanup"] == (
         "inspect manually" if case in ("foreign", "unknown") else "removed"
     )
@@ -180,7 +186,9 @@ def test_unknown_state_never_means_safe_to_clean(
     tmp_path, request_job, approved, damage
 ):
     api, approval = approved
-    path = locate(submit_remote(api, tmp_path, request_job, approval), tmp_path)
+    path = locate(
+        submit_remote(api.services, tmp_path, request_job, approval), tmp_path
+    )
     target = path / "remote.json"
     if damage == "missing":
         target.unlink()
@@ -194,7 +202,7 @@ def test_unknown_state_never_means_safe_to_clean(
         plan.update(state="staging", job_id=None)
         save(target, plan)
     with pytest.raises(ValueError, match="inspect Jobs"):
-        sync(api, path, cancel=True)
+        sync(api.services, path, cancel=True)
     assert len(api.writes) == 2 and len(api.jobs) == 1
     assert load_manifest(path).status == "running"
 
@@ -203,7 +211,9 @@ def test_cancel_with_missing_remote_state(tmp_path, request_job, approved):
     from gradient_gym.pipeline.history import cancel
 
     api, approval = approved
-    path = locate(submit_remote(api, tmp_path, request_job, approval), tmp_path)
+    path = locate(
+        submit_remote(api.services, tmp_path, request_job, approval), tmp_path
+    )
     (path / "remote.json").unlink()
     with pytest.raises(ValueError, match="inspect Jobs"):
         cancel(path)
@@ -214,13 +224,15 @@ def test_resume_terminal_publication(tmp_path, request_job, approved, monkeypatc
     from gradient_gym.artifacts import writer
 
     api, approval = approved
-    path = locate(submit_remote(api, tmp_path, request_job, approval), tmp_path)
+    path = locate(
+        submit_remote(api.services, tmp_path, request_job, approval), tmp_path
+    )
     api.jobs[0].status.stage = "CANCELED"
     with monkeypatch.context() as patch:
         patch.setattr(writer, "export", Mock(side_effect=Crash))
         with pytest.raises(Crash):
-            sync(api, path)
+            sync(api.services, path)
     api.inspect_job = Mock(side_effect=AssertionError("already terminal"))
-    assert sync(api, path)["released"]
+    assert sync(api.services, path)["released"]
     assert load_manifest(path).status == "cancelled"
     assert len(api.jobs) == 1

@@ -4,26 +4,21 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any
 
-from huggingface_hub.errors import EntryNotFoundError
-
-from gradient_gym.artifacts.analytics import seal_evaluation
 from gradient_gym.artifacts.events.observation import Observation
-from gradient_gym.artifacts.layout import component, evaluation_dir, identity, locate
+from gradient_gym.artifacts.layout import component, identity
 from gradient_gym.artifacts.manifest import fingerprint, load_manifest
 from gradient_gym.artifacts.storage import (
     Row,
-    atomic_text,
     emit,
     events,
     read,
     redact,
     save,
 )
+from gradient_gym.evaluation.course import course_report
 from gradient_gym.execution.contracts import validate_receipt
-from gradient_gym.execution.launch import COURSE_COMMAND_V1
-from gradient_gym.execution.providers.huggingface import private_model
+from gradient_gym.execution.providers.contracts import Services
 
 from .quotes import pinned
 
@@ -68,14 +63,14 @@ def ingest(path: Path, rows: list[Row], final: bool = False) -> bool:
     return True
 
 
-def validate_files(api: Any, plan: Row) -> int:
+def validate_files(api: Services, plan: Row) -> int:
     """Verify pinned file metadata and large-file SHA256 without copying weights."""
-    info = private_model(api, plan["repo"], pinned(plan["revision"]))
+    entries = api.repository.files(plan["repo"], pinned(plan["revision"]))
     files = plan["files"]
     weights = [n for n in files if n.endswith(".safetensors")]
     if not weights or "config.json" not in files:
         raise ValueError("Missing model files")
-    entries = {f.rfilename: f for f in info.siblings}
+
     size = 0
     for name, expected in files.items():
         if not re.fullmatch(
@@ -83,100 +78,23 @@ def validate_files(api: Any, plan: Row) -> int:
         ) or not re.fullmatch("[a-f0-9]{64}", expected):
             raise ValueError("Invalid file reference")
         f = entries[name]
-        if name in weights and (not f.lfs or f.lfs.sha256 != expected):
+        if name in weights and f.sha256 != expected:
             raise ValueError("Weight digest mismatch")
         size += f.size
     return size
-
-
-def course_report(path: Path, plan: Row, data: Row) -> None:
-    """Preserve official summary; never infer task scores from aggregate data."""
-    logs = data["logs"]
-    compare = (
-        next(
-            line
-            for line in reversed(logs)
-            if line.startswith("[compare] /models/sft - /models/base:")
-        )
-        if any(
-            line.startswith("[compare] /models/sft - /models/base:") for line in logs
-        )
-        else ""
-    )
-    scores = {
-        name: float(score)
-        for name, score in re.findall(
-            r"\[eval\] RESULT /models/(base|sft): mean fraction of hidden tests passed = ([0-9.]+)",
-            "\n".join(logs),
-        )
-    }
-    if set(scores) != {"base", "sft"} or not all(0 <= v <= 1 for v in scores.values()):
-        raise ValueError("Missing official scores")
-    plan["scores"] = scores
-    counts = re.search(r"better/worse/tied (\d+)/(\d+)/(\d+)", compare)
-    if not counts or sum(map(int, counts.groups())) != 257:
-        raise ValueError("Incomplete course result")
-    # This digest, not the moving deployment default, identifies the audited script.
-    known = (
-        plan["course_sha"]
-        == "f252460c40be0232f70cbb84737aa8d7066d2ccc63fbae640cf001beab63d403"
-        and plan["course_revision"] == "65b2aa74e5b3e6bb1abaea2228ee7cdb3220a4c1"
-        and data["command"] == COURSE_COMMAND_V1
-    )
-    owner = locate(plan["source"], path.parents[3])
-    folder = evaluation_dir(owner, identity(path), True)
-    save(
-        folder / "protocol.json",
-        {k: plan[k] for k in ("course_revision", "course_sha", "revision", "repo")}
-        | {"command": data["command"], "tasks": 257}
-        | (
-            {"attempts": 3, "scoring_policy": "mbpp-all-tests-including-example-v1"}
-            if known
-            else {}
-        ),
-    )
-    save(folder / "course.json", logs)
-    atomic_text(
-        folder / "report.md",
-        "# Fundamentals · 257 tasks"
-        + (
-            " × 3 samples\n\nAll tests count, including the shown example."
-            if known
-            else ""
-        )
-        + "\n\n"
-        + "\n".join("    " + line for line in logs)
-        + "\n",
-    )
-    seal_evaluation(
-        owner, folder, origin="course", bootstrap=(5000, 0) if known else None
-    )
-    save(
-        path / "evaluation.json", {"run": identity(owner), "evaluation": identity(path)}
-    )
-    plan["comparison"] = compare
 
 
 class ReceiptPending(Exception):
     """The output mount has not flushed both receipt files."""
 
 
-def complete(api: Any, path: Path, plan: Row) -> None:
+def complete(api: Services, path: Path, plan: Row) -> None:
     """A completed job is not successful until its receipt validates."""
-    if not api.bucket_info(plan["bucket"]).private:
-        raise ValueError("Output bucket is not private")
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "result.json"
         try:
-            api.download_bucket_files(
-                plan["bucket"],
-                [
-                    ("output/result.json", target),
-                    ("output/result.sha256", Path(tmp) / "sha256"),
-                ],
-                raise_on_missing_files=True,
-            )
-        except (EntryNotFoundError, FileNotFoundError) as exc:
+            api.transfers.receipt(plan["bucket"], Path(tmp))
+        except FileNotFoundError as exc:
             raise ReceiptPending from exc
         if fingerprint(target) != (Path(tmp) / "sha256").read_text().strip():
             raise ValueError("Receipt checksum mismatch")
@@ -209,7 +127,7 @@ def complete(api: Any, path: Path, plan: Row) -> None:
             save(component(path, name), data["metadata"][name])
 
 
-def download(api: Any, path: Path) -> Path:
+def download(api: Services, path: Path) -> Path:
     """Explicit local materialization outside the sealed source record."""
     plan = read(path / "remote.json")
     if load_manifest(path).status != "succeeded" or plan["stage"] != "training":
@@ -224,32 +142,16 @@ def download(api: Any, path: Path) -> Path:
     dest.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         for name, expected in plan["files"].items():
-            f = api.hf_hub_download(
-                repo_id=plan["repo"],
-                filename=name,
-                revision=plan["revision"],
-                local_dir=tmp,
-            )
+            f = api.repository.download(plan["repo"], name, plan["revision"], Path(tmp))
             if fingerprint(Path(f)) != expected:
                 raise ValueError("Checkpoint checksum mismatch")
         Path(tmp).rename(dest)
     return dest
 
 
-def backfill(api: Any, plan: Row) -> list[Row]:
+def backfill(api: Services, plan: Row) -> list[Row]:
     """Retrieve flushed observations after log expiry or an interrupted worker."""
-    if not api.bucket_info(plan["bucket"]).private:
-        raise ValueError("Expected private bucket")
     with tempfile.TemporaryDirectory() as tmp:
-        items = [
-            (item.path, Path(tmp) / Path(item.path).name)
-            for item in api.list_bucket_tree(
-                plan["bucket"], prefix="output/", recursive=True
-            )
-            if re.fullmatch(r"output/event-\d{8}\.json", item.path)
+        return [
+            read(local) for local in api.transfers.journal(plan["bucket"], Path(tmp))
         ]
-        if items:
-            api.download_bucket_files(
-                plan["bucket"], items, raise_on_missing_files=True
-            )
-        return [read(local) for _, local in sorted(items)]

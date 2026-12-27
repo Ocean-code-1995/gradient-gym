@@ -5,15 +5,12 @@ import os
 import time
 import uuid
 from pathlib import Path
-from typing import Any
-
-from huggingface_hub.errors import BucketNotFoundError
 
 from gradient_gym.artifacts import ExperimentWriter
 from gradient_gym.artifacts.layout import component, locate
 from gradient_gym.artifacts.storage import Row, emit, read, save
 from gradient_gym.config.profiles import EffectiveProfile
-from gradient_gym.execution.deployment import dispatch, stage_bundle
+from gradient_gym.execution.providers.contracts import Services
 
 from .quotes import Request, request_identity, review
 
@@ -49,7 +46,7 @@ def _existing(path: Path, req: Request, approval: str) -> str:
     return req.key
 
 
-def fail_staging(api: Any, writer: ExperimentWriter, plan: Row) -> None:
+def fail_staging(api: Services, writer: ExperimentWriter, plan: Row) -> None:
     """Remove only a provably owned private staging bucket before dispatch."""
     remote = writer.path / "remote.json"
     plan["state"] = "deployment failed"
@@ -57,20 +54,10 @@ def fail_staging(api: Any, writer: ExperimentWriter, plan: Row) -> None:
     bucket = plan["bucket"]
     cleanup = "inspect manually"
     try:
-        if (
-            api.whoami()["name"] == plan["account"]
-            and bucket == f"{plan['account']}/gg-{writer.run_id}"
-        ):
-            info = api.bucket_info(bucket)
-            if (
-                info.private
-                and info.id == bucket
-                and info.description == plan["staging_owner"]
-            ):
-                api.delete_bucket(bucket, missing_ok=True)
-                cleanup = "removed"
-    except BucketNotFoundError:
-        cleanup = "absent"
+        if api.jobs.account() == plan[
+            "account"
+        ] and bucket == api.transfers.destination(plan["account"], writer.run_id):
+            cleanup = api.transfers.cleanup(bucket, plan["staging_owner"])
     except Exception:
         # Never infer ownership or successful deletion from a provider error.
         pass
@@ -82,7 +69,7 @@ def fail_staging(api: Any, writer: ExperimentWriter, plan: Row) -> None:
     )
 
 
-def submit_remote(api: Any, root: Path, req: Request, approval: str) -> str:
+def submit_remote(api: Services, root: Path, req: Request, approval: str) -> str:
     """Persist one intent before any side effect. Never resubmit on ambiguity."""
     root = root.resolve()
     try:
@@ -112,11 +99,8 @@ def submit_remote(api: Any, root: Path, req: Request, approval: str) -> str:
         fcntl.flock(lock, fcntl.LOCK_EX)
         _register(writer, req, plan)
         try:
-            stage_bundle(api, plan, data)
-            if (
-                api.whoami()["name"] != plan["account"]
-                or time.time() >= plan["expires"]
-            ):
+            api.transfers.stage(plan, data)
+            if api.jobs.account() != plan["account"] or time.time() >= plan["expires"]:
                 raise ValueError("Account or expiry changed during staging")
         except Exception:
             fail_staging(api, writer, plan)
@@ -124,7 +108,7 @@ def submit_remote(api: Any, root: Path, req: Request, approval: str) -> str:
         plan.update(state="submission uncertain", dispatch_attempted=True)
         _persist_intent(path, plan)
         try:
-            job_id = dispatch(api, plan)
+            job_id = api.jobs.submit(plan)
         except Exception:
             return req.key
         plan.update(state="submitted", job_id=job_id)

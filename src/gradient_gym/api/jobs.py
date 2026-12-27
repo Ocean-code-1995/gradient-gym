@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from gradient_gym.artifacts.storage import Row
 from gradient_gym.execution.providers import catalogs
-from gradient_gym.execution.providers.huggingface import catalog, client
+from gradient_gym.execution.providers.huggingface import client
 from gradient_gym.pipeline.quotes import Request, review
 from gradient_gym.pipeline.remote import submit_remote, sync
 from gradient_gym.pipeline.remote_results import download
@@ -44,7 +44,10 @@ def register(
     @app.post("/api/jobs/catalog")
     def machines() -> Row:
         return catalogs(
-            {"local": lambda: {"offers": []}, "huggingface": lambda: catalog(client())}
+            {
+                "local": lambda: {"offers": []},
+                "huggingface": lambda: client().discovery.catalog().model_dump(),
+            }
         )
 
     @app.post("/api/jobs/review")

@@ -12,6 +12,12 @@ from gradient_gym.pipeline.quotes import Request
 
 
 class Fake:
+    @property
+    def services(self):
+        from gradient_gym.execution.providers.huggingface import client
+
+        return client(self)
+
     def __init__(self):
         self.gpu = Obj(model="A100", manufacturer="Nvidia", quantity="1", vram="80 GB")
         self.machine = Obj(
@@ -129,7 +135,7 @@ class Fake:
 def request_job(monkeypatch):
     monkeypatch.setenv("GG_HF_MODEL_TOKEN", "dummy-output")
     monkeypatch.setattr(
-        "gradient_gym.execution.providers.huggingface.get_token",
+        "gradient_gym.execution.providers.huggingface.hub.get_token",
         lambda: "dummy-control",
     )
     monkeypatch.setattr(
