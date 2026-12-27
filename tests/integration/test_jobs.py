@@ -4,7 +4,10 @@ import hashlib
 import io
 import json
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace as Obj
+from typing import Literal, Never
+from unittest.mock import Mock
 
 import pytest
 from fake_jobs import Fake
@@ -15,14 +18,14 @@ from gradient_gym.api.app import build
 from gradient_gym.artifacts import ExperimentReader
 from gradient_gym.artifacts.layout import evaluation_dir, locate
 from gradient_gym.artifacts.manifest import load_manifest
-from gradient_gym.artifacts.storage import events, read, save
+from gradient_gym.artifacts.storage import Row, events, read, save
 from gradient_gym.execution.providers import catalogs
 from gradient_gym.pipeline.quotes import Request, review
 from gradient_gym.pipeline.remote import submit_remote, sync
 from gradient_gym.pipeline.remote_results import download
 
 
-def test_quote_and_dispatch(tmp_path, request_job):
+def test_quote_and_dispatch(tmp_path: Path, request_job: Request) -> None:
     api = Fake()
     plan, data = review(api.services, tmp_path, request_job)
     assert not api.writes and not api.jobs and not list(tmp_path.iterdir())
@@ -59,7 +62,9 @@ def test_quote_and_dispatch(tmp_path, request_job):
     "field",
     ["balance", "missing", "stock", "vram", "multi", "budget", "stale", "permission"],
 )
-def test_fail_closed(tmp_path, request_job, field):
+def test_fail_closed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, request_job: Request, field: str
+) -> None:
     api = Fake()
     if field == "balance":
         api.balance = 0
@@ -76,14 +81,16 @@ def test_fail_closed(tmp_path, request_job, field):
     if field == "stale":
         request_job.issued -= 400
     if field == "permission":
-        api.get_credits = None
+        monkeypatch.setattr(api, "get_credits", None)
     with pytest.raises(ValueError):
         review(api.services, tmp_path, request_job)
     assert not api.writes and not api.jobs
 
 
 @pytest.mark.parametrize("known", [True, False])
-def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
+def test_backfill_and_evaluate(
+    tmp_path: Path, request_job: Request, known: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
     api = Fake()
     from gradient_gym.config import profiles
 
@@ -98,7 +105,7 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
     path = locate(key, tmp_path)
     assert read(path / "config/overrides.json") == changed.overrides("training")
     monkeypatch.setattr(profiles, "QUICK", original)
-    rows = []
+    rows: list[Row] = []
     for step in range(1, 11):
         for metric in (
             ["loss", "eval_loss"] if step % interval == 0 or step == 10 else ["loss"]
@@ -218,7 +225,9 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
         assert "bootstrap_draws" not in meta and "bootstrap_seed" not in meta
 
 
-def test_api_quote(tmp_path, request_job, monkeypatch):
+def test_api_quote(
+    tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch
+) -> None:
     api = Fake()
     monkeypatch.setattr("gradient_gym.api.jobs.client", lambda: api.services)
     url = "http://127.0.0.1:8765"
@@ -237,10 +246,17 @@ def test_api_quote(tmp_path, request_job, monkeypatch):
     assert "4 validation" in declined.json()["detail"]
     assert not api.writes
     assert client.post("/api/jobs/start", json={}).status_code == 403
-    assert "error" in catalogs({"fake": lambda: 1 / 0, "local": lambda: {}})["fake"]
+    assert (
+        "error"
+        in catalogs({"fake": Mock(side_effect=ZeroDivisionError), "local": lambda: {}})[
+            "fake"
+        ]
+    )
 
 
-def test_live_gap_recovery_after_restart(tmp_path, request_job, monkeypatch):
+def test_live_gap_recovery_after_restart(
+    tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch
+) -> None:
     api = Fake()
     plan, _ = review(api.services, tmp_path, request_job)
     key = submit_remote(api.services, tmp_path, request_job, plan["approval"])
@@ -274,7 +290,7 @@ def test_live_gap_recovery_after_restart(tmp_path, request_job, monkeypatch):
     assert len(api.jobs) == 1
 
 
-def test_corrupt_receipt(tmp_path, request_job):
+def test_corrupt_receipt(tmp_path: Path, request_job: Request) -> None:
     api = Fake()
     request_job.stage = "probe"
     plan, _ = review(api.services, tmp_path, request_job)
@@ -287,7 +303,12 @@ def test_corrupt_receipt(tmp_path, request_job):
     assert load_manifest(path).status == "failed"
 
 
-def test_cli_review_and_decline(tmp_path, monkeypatch, request_job, capsys):
+def test_cli_review_and_decline(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    request_job: Request,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     import sys
 
     from gradient_gym.cli import jobs
@@ -310,7 +331,9 @@ def test_cli_review_and_decline(tmp_path, monkeypatch, request_job, capsys):
     assert not api.writes and not api.jobs and not list(tmp_path.iterdir())
 
 
-def test_no_implicit_write_access(tmp_path, request_job, monkeypatch):
+def test_no_implicit_write_access(
+    tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch
+) -> None:
     api = Fake()
     monkeypatch.setenv("GG_HF_MODEL_TOKEN", "dummy-control")
     with pytest.raises(ValueError, match="distinct"):
@@ -321,7 +344,7 @@ def test_no_implicit_write_access(tmp_path, request_job, monkeypatch):
     assert not api.writes
 
 
-def test_cancel_race_and_restart(tmp_path, request_job):
+def test_cancel_race_and_restart(tmp_path: Path, request_job: Request) -> None:
     api = Fake()
     request_job.stage = "probe"
     plan, _ = review(api.services, tmp_path, request_job)
@@ -353,7 +376,9 @@ def test_cancel_race_and_restart(tmp_path, request_job):
 
 
 @pytest.mark.parametrize("arrives", [True, False])
-def test_delayed_receipt(tmp_path, request_job, monkeypatch, arrives):
+def test_delayed_receipt(
+    tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch, arrives: bool
+) -> None:
     from huggingface_hub.errors import EntryNotFoundError
 
     api = Fake()
@@ -363,11 +388,11 @@ def test_delayed_receipt(tmp_path, request_job, monkeypatch, arrives):
     path = locate(key, tmp_path)
     api.jobs[0].status.stage = "COMPLETED"
 
-    def missing(*args, **kw):
+    def missing(*args: object, **kw: object) -> Never:
         raise EntryNotFoundError("Still flushing")
 
     download_receipt = api.download_bucket_files
-    api.download_bucket_files = missing
+    monkeypatch.setattr(api, "download_bucket_files", missing)
     pending = sync(api.services, path)
     assert pending["state"] == "Synchronizing artifacts" and pending["released"]
     assert load_manifest(path).status == "running"
@@ -377,7 +402,7 @@ def test_delayed_receipt(tmp_path, request_job, monkeypatch, arrives):
         == deadline
     )
     if arrives:
-        api.download_bucket_files = download_receipt
+        monkeypatch.setattr(api, "download_bucket_files", download_receipt)
         api.outputs = {
             "version": 1,
             "stage": request_job.stage,
@@ -400,13 +425,14 @@ def test_delayed_receipt(tmp_path, request_job, monkeypatch, arrives):
     assert len(api.jobs) == 1 and "cancel" not in api.writes
 
 
-def test_forbid_mixed_and_cpu(request_job):
+def test_forbid_mixed_and_cpu(request_job: Request) -> None:
     from gradient_gym.config.models.execution import Execution
 
-    for overrides in [
+    cases: list[Row] = [
         {"device": "cpu", "require_gpu": False},
         {"training": {"provider": "local", "hardware": "a100-large", "timeout": "5m"}},
-    ]:
+    ]
+    for overrides in cases:
         with pytest.raises(ValueError):
             Execution(provider="huggingface", **overrides)
 
@@ -415,13 +441,13 @@ def test_forbid_mixed_and_cpu(request_job):
     "problem", ["unavailable", "malformed", "duplicate", "release", "revision", "split"]
 )
 def test_quick_rereview_rejects_before_dispatch(
-    tmp_path, request_job, monkeypatch, problem
-):
+    tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch, problem: str
+) -> None:
     api = Fake()
     quoted, _ = review(api.services, tmp_path, request_job)
     revisions = []
 
-    def load(revision):
+    def load(revision: str) -> dict[str, list[int | None]]:
         revisions.append(revision)
         if problem == "unavailable":
             raise OSError("private error details")
@@ -435,7 +461,9 @@ def test_quick_rereview_rejects_before_dispatch(
 
     monkeypatch.setattr("gradient_gym.data.loaders.mbpp.load_course_train", load)
     if problem == "revision":
-        api.dataset_info = lambda *args, **kwargs: Obj(sha="b" * 40)
+        monkeypatch.setattr(
+            api, "dataset_info", lambda *args, **kwargs: Obj(sha="b" * 40)
+        )
     if problem == "split":
         request_job.recipe.data.split.train = 0.99
         request_job.recipe.data.split.validation = 0.01
@@ -456,8 +484,11 @@ def test_quick_rereview_rejects_before_dispatch(
 
 @pytest.mark.parametrize("stage", ["probe", "training"])
 def test_no_quick_read_for_probe_or_full_data(
-    tmp_path, request_job, monkeypatch, stage
-):
+    tmp_path: Path,
+    request_job: Request,
+    monkeypatch: pytest.MonkeyPatch,
+    stage: Literal["probe", "training"],
+) -> None:
     monkeypatch.setattr(
         "gradient_gym.pipeline.quotes.course_group_count",
         lambda _: pytest.fail("Unexpected preflight"),
