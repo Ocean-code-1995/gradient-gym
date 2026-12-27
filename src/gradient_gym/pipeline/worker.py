@@ -29,9 +29,11 @@ def main() -> None:
                 ),
             )
         elif sys.argv[3] in ("base", "sft"):
-            from gradient_gym.evaluation.harness import evaluate
+            from gradient_gym.pipeline.evaluation import run_evaluation
 
-            evaluate(source, evaluation_dir(source, identity(path)), sys.argv[3], path)
+            run_evaluation(
+                source, evaluation_dir(source, identity(path)), sys.argv[3], path
+            )
         else:
             raise ValueError("Unknown worker stage")
     except Exception as exc:

@@ -10,8 +10,9 @@ from gradient_gym.artifacts.layout import file
 from gradient_gym.artifacts.storage import digest, read, save
 from gradient_gym.config.models.recipe import load_recipe
 from gradient_gym.config.profiles import QUICK
-from gradient_gym.evaluation import harness
+from gradient_gym.evaluation.evaluators import mbpp
 from gradient_gym.evaluation.protocol import protocol
+from gradient_gym.pipeline import evaluation
 
 
 @pytest.fixture
@@ -40,8 +41,8 @@ def setup_run(tmp_path, monkeypatch):
     save(file(tmp_path, "resolved.json"), recipe.model_dump())
     save(file(tmp_path, "prepared.json"), data)
     save(file(tmp_path, "dataset-report.json"), {"prepared_hash": digest(data)})
-    monkeypatch.setattr(harness, "load_model", Mock(return_value=(Mock(), Mock())))
-    monkeypatch.setattr(harness, "emit", Mock())
+    monkeypatch.setattr(evaluation, "load_model", Mock(return_value=(Mock(), Mock())))
+    monkeypatch.setattr(evaluation, "emit", Mock())
     monkeypatch.setattr("transformers.set_seed", Mock())
     return info
 
@@ -62,11 +63,11 @@ def test_attempt_contract(tmp_path, setup_run, monkeypatch, role):
         finally:
             closed.append(True)
 
-    monkeypatch.setattr(harness, "isolated", sandbox)
+    monkeypatch.setattr(mbpp, "isolated", sandbox)
     reply = '<tool_call>{"name":"run_python","arguments":{"code":"bad"}}</tool_call>'
     generate = Mock(side_effect=[reply, "done"])
-    monkeypatch.setattr(harness, "generate", generate)
-    harness.evaluate(tmp_path, tmp_path, role, tmp_path)
+    monkeypatch.setattr(mbpp, "generate", generate)
+    evaluation.run_evaluation(tmp_path, tmp_path, role, tmp_path)
     rows = read(tmp_path / f"{role}.json")
     assert rows == read(tmp_path / f"{role}.partial.json")
     assert rows[0].pop("seconds") >= 0
@@ -92,8 +93,8 @@ def test_attempt_contract(tmp_path, setup_run, monkeypatch, role):
         call("hidden"),
     ]
     messages = generate.call_args.args[2]
-    assert messages[0]["content"] == harness.PROMPT_V1.format(
+    assert messages[0]["content"] == mbpp.PROMPT_V1.format(
         text="Example", example="shown"
     )
     assert messages[-1] == {"role": "tool", "content": "result"}
-    harness.emit.assert_called_once_with(tmp_path, role, done=1, total=1, mean=0.5)
+    evaluation.emit.assert_called_once_with(tmp_path, role, done=1, total=1, mean=0.5)

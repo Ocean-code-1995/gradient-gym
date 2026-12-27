@@ -1,22 +1,17 @@
-"""Local Transformers MBPP development harness; not the official course job."""
+"""Local MBPP generation and isolated tool sessions, not the course job."""
 
 import json
 import re
 import time
-from pathlib import Path
+from collections.abc import Iterator
 from typing import Any
 
-from gradient_gym.artifacts.layout import (
-    file,
-)
-from gradient_gym.artifacts.storage import Row, digest, emit, read, save
-from gradient_gym.config.models.recipe import Recipe
-from gradient_gym.data.prepared import verified
-from gradient_gym.evaluation.sandbox import isolated
-from gradient_gym.evaluation.scoring import TaskTests, select_tests
-from gradient_gym.evaluation.seeds import attempt_seed
-from gradient_gym.execution.cancellation import check_cancel
-from gradient_gym.models.loading import load_model
+from gradient_gym.artifacts.storage import Row
+
+from ..contracts import EvaluationContext, Observation
+from ..sandbox import isolated
+from ..scoring import TaskTests
+from ..seeds import attempt_seed
 
 PROMPT_V1 = """You are an expert Python programmer solving a task inside a live Python session.
 
@@ -57,14 +52,20 @@ def generate(model: Any, tok: Any, messages: list[Row], tools: list[Row]) -> str
 
 
 def attempt(
-    problem: Row, tests: TaskTests, tools: list[Row], model: Any, tok: Any, image: str
+    text: str,
+    setup: str,
+    tests: TaskTests,
+    tools: list[Row],
+    model: Any,
+    tok: Any,
+    image: str,
 ) -> tuple[int, str]:
     """Execute only structured tool calls in a fresh isolated interpreter."""
-    prompt = PROMPT_V1.format(text=problem["text"], example=tests.example)
+    prompt = PROMPT_V1.format(text=text, example=tests.example)
     messages: list[Row] = [{"role": "user", "content": prompt}]
     error = ""
     with isolated(image) as session:
-        if not session.execute(problem["test_setup_code"] or "pass")[0]:
+        if not session.execute(setup or "pass")[0]:
             raise RuntimeError("Invalid test setup")
         try:
             for _ in range(TURNS):
@@ -101,47 +102,39 @@ def attempt(
             return 0, "timeout"
 
 
-def evaluate(path: Path, folder: Path, role: str, job: Path) -> None:
-    """Record durable progress and per-attempt outcomes with deterministic seeds."""
-    from transformers import set_seed
+class MBPPEvaluator:
+    """Run each task in a fresh session, with the same seeds for both roles."""
 
-    protocol = read(folder / "protocol.json")
-    recipe = Recipe.model_validate(read(file(path, "resolved.json")))
-    data = verified(path)
-    tasks = [(problem, select_tests(problem)) for problem in data["tasks"]]
-    model, tok = load_model(recipe, path, role, job)
-    model.eval()
-    rows = []
-    for problem, tests in tasks:
-        for i in range(protocol["attempts"]):
-            check_cancel(job)
-            seed = attempt_seed(protocol["seed"], problem["task_id"], i)
-            set_seed(seed)
-            start = time.monotonic()
-            count, error = attempt(
-                problem, tests, data["tools"], model, tok, protocol["image"]
-            )
-            total = len(tests.scored)
-            rows.append(
-                {
-                    "role": role,
-                    "task_id": problem["task_id"],
-                    "attempt": i,
-                    "seed": seed,
-                    "passed": count,
-                    "total": total,
-                    "score": count / total,
-                    "error": error,
-                    "seconds": time.monotonic() - start,
-                    "protocol": digest(protocol),
-                }
-            )
-            save(folder / f"{role}.partial.json", rows)
-            emit(
-                job,
-                role,
-                done=len(rows),
-                total=len(data["tasks"]) * protocol["attempts"],
-                mean=sum(r["score"] for r in rows) / len(rows),
-            )
-    save(folder / f"{role}.json", rows)
+    def evaluate(self, context: EvaluationContext) -> Iterator[Observation]:
+        """Stream completed attempts; cancellation stops before the next one."""
+        from transformers import set_seed
+
+        settings = context.settings
+        for task in context.tasks:
+            for index in range(settings.attempts):
+                context.check_cancel()
+                seed = attempt_seed(settings.seed, task.task_id, index)
+                set_seed(seed)
+                start = time.monotonic()
+                passed, error = attempt(
+                    task.text,
+                    task.setup,
+                    task.tests,
+                    context.tools,
+                    context.model,
+                    context.tokenizer,
+                    settings.image,
+                )
+                total = len(task.tests.scored)
+                yield Observation(
+                    role=context.role,
+                    task_id=task.task_id,
+                    attempt=index,
+                    seed=seed,
+                    passed=passed,
+                    total=total,
+                    score=passed / total,
+                    error=error,
+                    seconds=time.monotonic() - start,
+                    protocol=settings.fingerprint,
+                )

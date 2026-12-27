@@ -22,11 +22,30 @@ def evaluator_digest(root: Path) -> str:
     )
 
 
+def benchmark_identity(config: Recipe, data: Row) -> Row:
+    """Bind worker inputs to the same settings used by MBPP generation."""
+    from .evaluators.mbpp import GENERATION, PROMPT_V1, TURNS
+
+    return {
+        "model": config.model.model_dump(),
+        "ids": [p["task_id"] for p in data["tasks"]],
+        "tasks": digest(data["tasks"]),
+        "tools": digest(data["tools"]),
+        "seed": config.experiment.seed,
+        "tokenizer": config.model.revision,
+        "prompt": digest(PROMPT_V1),
+        "generation": dict(GENERATION),
+        "turns": TURNS,
+        "scoring_policy": SCORING_POLICY,
+        "seed_policy": SEED_POLICY,
+        "harness": evaluator_digest(Path(__file__).parent),
+    }
+
+
 def protocol(config: Recipe, data: Row, profile: EffectiveProfile) -> Row:
     """Fingerprint all shared comparison inputs, including tool runtime."""
     import torch
 
-    from gradient_gym.evaluation.harness import GENERATION, PROMPT_V1, TURNS
     from gradient_gym.evaluation.sandbox import image_id
     from gradient_gym.execution.capabilities import describe
     from gradient_gym.execution.devices import select_device
@@ -36,24 +55,13 @@ def protocol(config: Recipe, data: Row, profile: EffectiveProfile) -> Row:
     device = select_device(config.execution, torch)
     return {
         "profile": profile.profile,
-        "model": config.model.model_dump(),
-        "ids": [p["task_id"] for p in data["tasks"]],
-        "tasks": digest(data["tasks"]),
-        "tools": digest(data["tools"]),
-        "seed": config.experiment.seed,
+        **benchmark_identity(config, data),
         "image": image_id(),
-        "tokenizer": config.model.revision,
         "device": str(device),
         "hardware": describe(device, torch),
         "platform": platform.platform(),
         "attempts": profile.attempts,
-        "prompt": digest(PROMPT_V1),
-        "generation": GENERATION,
-        "turns": TURNS,
         "versions": {
             p: version(p) for p in ("transformers", "torch", "trl", "datasets")
         },
-        "scoring_policy": SCORING_POLICY,
-        "seed_policy": SEED_POLICY,
-        "harness": evaluator_digest(Path(__file__).parent),
     }
