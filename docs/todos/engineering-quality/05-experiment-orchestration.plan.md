@@ -1,6 +1,6 @@
 # Plan 05 (PRs 05a and 05b) — Experiment orchestration
 
-**05a awaiting acceptance · 05b planned** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**05a merged · 05b awaiting acceptance** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 02–04 provide scoring, storage and profile contracts. Expose shared operations for 06 and 07.
 
@@ -50,9 +50,9 @@ Branch: `fix/run-eligibility`
 
 Branch: `refactor/experiment-orchestration`
 
-- [ ] Extract process, cancellation and evaluation boundaries. Isolate replay output from calculation. Move only adapter code needed to remove duplicated orchestration; no wholesale route reshuffle.
-- [ ] Run parity fixtures plus malformed request, busy worker, failed launch, cancellation, baseline reuse and missing candidate cases. Run temporary Smoke and reopen the report. Verify failure cannot seal a successful child.
-- [ ] Record offline checks, manual results and limitations separately for this PR. Re-run the first PR’s fixtures before closing the plan.
+- [x] Extract process, cancellation and evaluation boundaries. Isolate replay output from calculation. Move only adapter code needed to remove duplicated orchestration; no wholesale route reshuffle.
+- [x] Run parity fixtures plus malformed request, busy worker, failed launch, cancellation, baseline reuse and missing candidate cases. Run temporary Smoke and reopen the report. Verify failure cannot seal a successful child.
+- [x] Record offline checks, manual results and limitations separately for this PR. Re-run the first PR’s fixtures before closing the plan.
 
 ## Combined acceptance reference
 
@@ -70,8 +70,12 @@ The checks below detail the two scopes above, not a third PR.
 
 Offline `make check` passed (130 tests, lint, formatting, types, lock). `make web` passed (5 tests, TypeScript, production build). The source matrix exercises 23 cases across CLI, preview, repeated API submission and details. Additional checks cover conflicting keys, data changed after preview, cached versus fresh base inference, a metadata change during inference, and failed-child isolation.
 
-Manual check: run `gradient-gym run configs/experiments/mbpp-sft.yaml --profile smoke --output-dir DIR` in temporary storage, then `gradient-gym report --evaluation ID --output-dir DIR`. The synthetic report reopened. Both `evaluate --run ID --compare-base` in that root and a loopback TestClient submission refused synthetic reuse (CLI exit 2, HTTP 400). One original run remained, with zero API worker launches. No real GPU, Hub or paid job. Human acceptance pending.
+Manual check: run `gradient-gym run configs/experiments/mbpp-sft.yaml --profile smoke --output-dir DIR` in temporary storage, then `gradient-gym report --evaluation ID --output-dir DIR`. The synthetic report reopened. Both `evaluate --run ID --compare-base` in that root and a loopback TestClient submission refused synthetic reuse (CLI exit 2, HTTP 400). One original run remained, with zero API worker launches. No real GPU, Hub or paid job. Merged in PR #12.
 
-**05b evidence:** Not run. Human acceptance pending.
+**05b evidence:** Implemented with approval from main at `724aa55`. Submission, process launch, lifecycle and Smoke now have separate owners. The existing worker entry point remains unchanged. Training and evaluation use data verification and execution cancellation directly. Evaluation owns baseline eligibility; analysis verifies lineage and computes results before artifact publication. The evaluator source fingerprint changes with this refactor: previous reports remain replayable, but an older baseline may require new inference.
+
+Offline `make check` passed (140 tests, including 05a parity, lazy method discovery, missing or malformed requests, failed launch, lock contention, cancellation, missing weights, baseline reuse, failed-child isolation and rejected replay; lint, formatting, types, lock). `make web` passed (5 tests, TypeScript and production build). A failed record with an unreadable request remains available by ID through the artifact reader; it cannot supply a dashboard recipe.
+
+Repeated the temporary CLI Smoke and report commands above with a detached worker. Both commands exited 0 and showed the same synthetic results. CLI and loopback API denied reuse (exit 2 and HTTP 400); one original record remained and the API launched no worker. No live GPU, Hub or paid run. Human acceptance pending.
 
 **After acceptance:** Update the operation and recovery examples in `docs/handbook/mbpp-sft.md`.
