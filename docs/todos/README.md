@@ -33,7 +33,21 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 ## After the engineering quality series — Data and evaluation
 
 1. [Data pipeline refactoring](data-pipeline-refactoring.plan.md) · Merged in #20. Typed preparation is independent of run storage. Use `DataPipeline` for coordination and `SFTPreprocessor` for supervised examples.
-2. [Evaluator refactoring](evaluator-refactoring.plan.md) · Awaiting acceptance. Local MBPP consumes verified tasks and tools; comparison and experiment storage remain separate.
+2. [Evaluator refactoring](evaluator-refactoring.plan.md) · Merged in #21. Local MBPP consumes verified tasks and tools; comparison and experiment storage remain separate.
+
+## Developer experience — Documentation & type safety
+
+**PR 01 awaiting acceptance · PRs 02–05 planned before Runpod, DPO and Spectrum.** Deliver five sequential PRs. These are plan numbers, not GitHub PR numbers. Each linked plan owns its examples, implementation checklist, verification and acceptance record.
+
+| Plan | Outcome |
+|---|---|
+| [01 · Documentation and typing standards](developer-experience/01-standards.plan.md) | Set the Google-style and typing conventions, repeat the audit and agree on exceptions. |
+| [02 · ML domain documentation](developer-experience/02-ml-domain.plan.md) | Explain data, training and evaluation contracts, statistical assumptions and baseline invalidation. |
+| [03 · Application and infrastructure documentation](developer-experience/03-application-infrastructure.plan.md) | Document storage, orchestration, configuration, provider, CLI and API responsibilities. |
+| [04 · Type precision and test quality](developer-experience/04-type-precision-tests.plan.md) | Complete Python annotations and narrow stable payloads without breaking historical records. |
+| [05 · Frontend and automated enforcement](developer-experience/05-frontend-enforcement.plan.md) | Document shared dashboard APIs and introduce verified Ruff and mypy checks. |
+
+Keep behavior, prompt text, stored formats and statistical methods stable. Changes under `evaluation/` can invalidate baseline reuse even when only docstrings change. Preserve historical replay and document when fresh inference is needed.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
