@@ -1,98 +1,12 @@
-import { endpoint } from "../api/client";
+import { Comparison } from "./evaluation/Comparison";
+import { LossPanel } from "./runs/LossPanel";
 import { useState } from "react";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import { api, sample, type Run } from "../api/client";
-import { Loss } from "../charts/Loss";
+
 import { InfoHint } from "../ui/InfoHint";
 const pct = (v: number) => (v * 100).toFixed(2) + "%";
-function Comparison({
-  result: r,
-  id,
-}: {
-  result: NonNullable<Run["result"]>;
-  id: string;
-}) {
-  return (
-    <section>
-      <header>
-        <h2>
-          Paired comparison <InfoHint topic="compare" />
-        </h2>
-        <a href={endpoint("runs/" + id + "/report")}>Export report ↗</a>
-      </header>
-      <div className="metrics">
-        {[
-          ["Base", pct(r.base)],
-          ["Full SFT", pct(r.sft)],
-          ["Change", r.gain_pp.toFixed(2) + " pp"],
-          [
-            "95% interval",
-            r.interval_pp.map((v) => v.toFixed(2)).join(" … ") + " pp",
-          ],
-        ].map(([label, val]) => (
-          <div key={label}>
-            {label}
-            <strong>{val}</strong>
-          </div>
-        ))}
-      </div>
-      <svg
-        viewBox="0 0 440 48"
-        style={{ width: "100%", maxWidth: 660 }}
-        role="img"
-        aria-label="Paired gain and 95 percent confidence interval in percentage points"
-      >
-        <path
-          d="M20 24H420 M220 6V42"
-          stroke="var(--sub)"
-          strokeDasharray="3 4"
-        />
-        <line
-          x1={220 + 2 * r.interval_pp[0]}
-          x2={220 + 2 * r.interval_pp[1]}
-          y1={24}
-          y2={24}
-          stroke="currentColor"
-          strokeWidth={3}
-        />
-        <circle cx={220 + 2 * r.gain_pp} cy={24} r={5} fill="currentColor" />
-      </svg>
-      <p>
-        <b>{r.verdict}</b> · {r.scope} · {r.tasks.length} tasks ×{" "}
-        {r.protocol.attempts}{" "}
-        {r.protocol.attempts === 1 ? "attempt" : "attempts"}
-      </p>
-      <details>
-        <summary>
-          {r.better} improved · {r.worse} regressed · {r.tied} tied
-        </summary>
-        <table>
-          <thead>
-            <tr>
-              <th>MBPP task</th>
-              <th>Base</th>
-              <th>SFT</th>
-              <th>Δ pp</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...r.tasks]
-              .sort((a, b) => a.gain - b.gain)
-              .map((t) => (
-                <tr key={t.task_id}>
-                  <td>{t.task_id}</td>
-                  <td>{pct(t.base)}</td>
-                  <td>{pct(t.sft)}</td>
-                  <td>{(t.gain * 100).toFixed(2)}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </details>
-    </section>
-  );
-}
 export function Results({
   run,
   theme,
@@ -116,10 +30,7 @@ export function Results({
   });
   const [notice, setNotice] = useState("");
   const last = run.events.at(-1);
-  const recent = <K extends "loss" | "eval_loss" | "device" | "step">(key: K) =>
-    [...run.events].reverse().find((e) => e[key] != null)?.[key];
-  const train = recent("loss"),
-    valid = recent("eval_loss");
+
   return (
     <>
       <section>
@@ -225,38 +136,7 @@ export function Results({
         )}
       </section>
       {run.result && <Comparison result={run.result} id={run.id} />}
-      {(train != null ||
-        (active && ["run", "resume", "training"].includes(run.action))) && (
-        <section>
-          <header>
-            <h2>
-              Loss <InfoHint topic="loss" />
-            </h2>
-            <span>
-              <b>━ Training</b>　<span className="val">◆ Validation</span>
-            </span>
-          </header>
-          <div className="metrics">
-            <div>
-              Step<strong>{recent("step") ?? "—"}</strong>
-            </div>
-            <div>
-              Train<strong>{train?.toFixed(4) ?? "—"}</strong>
-            </div>
-            <div>
-              Validation<strong>{valid?.toFixed(4) ?? "—"}</strong>
-            </div>
-            <div>
-              Device<strong>{recent("device") ?? "—"}</strong>
-            </div>
-          </div>
-          {train != null ? (
-            <Loss events={run.events} theme={theme} />
-          ) : (
-            <p>Waiting for measured training points</p>
-          )}
-        </section>
-      )}
+      <LossPanel run={run} active={active} theme={theme} />
       <section>
         <details>
           <summary>Event history · {run.events.length}</summary>

@@ -1,3 +1,4 @@
+import { lossSeries } from "../charts/lossSeries";
 import { historySnapshot, reconcile } from "./runs/events";
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -355,4 +356,38 @@ it("preserves a newer stream cursor when history returns late", () => {
       JSON.stringify({ id: 3, run_id: "b", version: 1, stage: "training" }),
     ),
   ).toBeUndefined();
+});
+it("projects combined and sparse losses identically live and sealed", () => {
+  const run = record("a");
+  const row = { run_id: "a", version: 1 as const, stage: "training" };
+  const updates = [
+    { ...row, id: 2, step: 3, loss: 0, eval_loss: 0.2 },
+    { ...row, id: 3, step: 4, loss: 0.1 },
+    { ...row, id: 4, step: 4, eval_loss: 0 },
+    { ...row, id: 5, stage: "base", step: 1, loss: 9 },
+  ];
+  let current = run;
+  for (const e of updates) {
+    const next = reconcile(current, JSON.stringify(e));
+    if (!next) throw Error("event rejected");
+    current = next;
+  }
+  const sealed = historySnapshot(
+    "a",
+    { ...run, status: "succeeded", events: [...run.events, ...updates] },
+    current,
+  );
+  const expected = {
+    train: [
+      [2, 0.3],
+      [3, 0],
+      [4, 0.1],
+    ],
+    validation: [
+      [3, 0.2],
+      [4, 0],
+    ],
+  };
+  expect(lossSeries(current.events)).toEqual(expected);
+  expect(lossSeries(sealed.events)).toEqual(expected);
 });
