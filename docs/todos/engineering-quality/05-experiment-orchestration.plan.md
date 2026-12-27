@@ -1,6 +1,6 @@
 # Plan 05 (PRs 05a and 05b) — Experiment orchestration
 
-**Draft** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**05a awaiting acceptance · 05b planned** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 02–04 provide scoring, storage and profile contracts. Expose shared operations for 06 and 07.
 
@@ -42,9 +42,9 @@ Change action eligibility separately from moving workers. Keep request and error
 
 Branch: `fix/run-eligibility`
 
-- [ ] Centralize action checks across CLI, API, preview and submission. Include action availability in run details and adapt strict clients now. Keep existing process boundaries.
-- [ ] Drive the source matrix via both adapters, including expired retention, changed files, successful prepare with retention disabled, failed runs and fresh versus cached baselines. Manually verify a denied operation starts no worker and creates no record.
-- [ ] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
+- [x] Centralize action checks across CLI, API, preview and submission. Include action availability in run details and adapt strict clients now. Keep existing process boundaries.
+- [x] Drive the source matrix via both adapters, including expired retention, changed files, successful prepare with retention disabled, failed runs and fresh versus cached baselines. Manually verify a denied operation starts no worker and creates no record.
+- [x] Record offline checks, manual results and limitations separately for this PR. Verify the current client and worker still function without the second PR.
 
 ### 05b — Worker and evaluation orchestration
 
@@ -66,7 +66,11 @@ The checks below detail the two scopes above, not a third PR.
 - **Automated:** Drive matching CLI and TestClient requests with fake workers. Check identical decisions for missing prepared data, modified candidates, incompatible recipes and duplicates. Test fresh versus reused baseline, cancellation and failed launch.
 - **Manual:** Run local Smoke in temporary storage; reopen its report. Submit an invalid saved-run operation through both adapters and expect rejection without a new run or worker.
 
-**05a evidence:** Not run. Human acceptance pending.
+**05a evidence:** Implemented with approval on top of PR #11. Local run details return `actions` with a null value for each permitted action and a reason string otherwise. Preview and submission check the selected root, sealed request, profile, recipe and prepared inputs. Evaluation additionally verifies retained weights and performance. Only run details and saved operations perform these integrity checks; hashing large checkpoints can take time. Sources lacking a recorded effective profile cannot be reused.
+
+Offline `make check` passed (130 tests, lint, formatting, types, lock). `make web` passed (5 tests, TypeScript, production build). The source matrix exercises 23 cases across CLI, preview, repeated API submission and details. Additional checks cover conflicting keys, data changed after preview, cached versus fresh base inference, a metadata change during inference, and failed-child isolation.
+
+Manual check: run `gradient-gym run configs/experiments/mbpp-sft.yaml --profile smoke --output-dir DIR` in temporary storage, then `gradient-gym report --evaluation ID --output-dir DIR`. The synthetic report reopened. Both `evaluate --run ID --compare-base` in that root and a loopback TestClient submission refused synthetic reuse (CLI exit 2, HTTP 400). One original run remained, with zero API worker launches. No real GPU, Hub or paid job. Human acceptance pending.
 
 **05b evidence:** Not run. Human acceptance pending.
 

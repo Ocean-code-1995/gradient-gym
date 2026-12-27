@@ -16,17 +16,17 @@ from gradient_gym.artifacts.layout import (
     ROOT,
     check_destination,
     component,
-    file,
     locate,
     slug,
     stamp,
 )
 from gradient_gym.artifacts.reader import ExperimentReader
-from gradient_gym.artifacts.storage import Row, events, read
+from gradient_gym.artifacts.storage import Row, events
 from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
 from gradient_gym.config.profiles import EffectiveProfile, resolve_profile
 from gradient_gym.execution.hardware import probe
 from gradient_gym.pipeline.analysis import analyze
+from gradient_gym.pipeline.eligibility import Action, validate_operation
 from gradient_gym.pipeline.experiment import submit
 from gradient_gym.pipeline.history import (
     TERMINAL,
@@ -60,9 +60,7 @@ class Job(BaseModel):
     recipe: Recipe
     profile: Profile
     effective: EffectiveProfile | None = None
-    action: Literal[
-        "run", "validate", "prepare", "baseline", "resume", "evaluate", "fresh"
-    ]
+    action: Action
     key: str
     source: str | None = None
 
@@ -147,7 +145,9 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
                 path=relative,
                 free=free,
                 warning=warning,
-                effective=resolve_profile(job.recipe, job.profile),
+                effective=validate_operation(
+                    dest, job.recipe, job.profile, job.action, job.source
+                ),
             )
         except (OSError, ValueError) as exc:
             raise HTTPException(400, str(exc)) from exc
@@ -181,24 +181,6 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
                 job.recipe, job.profile
             ):
                 raise ValueError("Profile changed. Review settings again.")
-            if job.action in ("evaluate", "fresh", "resume"):
-                if not job.source:
-                    raise ValueError("Choose a saved run")
-                path = resolve(job.source, root)
-                prior = read(path / "request.json")
-                if (
-                    not (
-                        file(
-                            path,
-                            "prepared.json" if job.action == "resume" else "candidate",
-                        )
-                    ).exists()
-                    or prior["profile"] != job.profile
-                    or Recipe.model_validate(prior["recipe"]) != job.recipe
-                ):
-                    raise ValueError("Saved candidate or settings mismatch")
-            elif job.source or job.profile == "smoke" and job.action != "run":
-                raise ValueError("Invalid request")
             submit(
                 job.recipe, job.profile, job.action, job.key, job.source, selected(root)
             )

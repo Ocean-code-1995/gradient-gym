@@ -110,6 +110,11 @@ const remote = z.object({
   bucket: str,
 });
 const run = job.extend({
+  actions: z.object({
+    resume: str.nullable(),
+    evaluate: str.nullable(),
+    fresh: str.nullable(),
+  }),
   remote: remote.optional(),
   recipe,
   events: z.array(event),
