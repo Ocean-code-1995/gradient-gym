@@ -1,6 +1,6 @@
 # Plan 04 (PRs 04a and 04b) — Typed contracts and shared policies
 
-**04a awaiting acceptance · 04b pending** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
+**04a merged · 04b awaiting acceptance** · [Checkpoint 1.2.1](README.md) · Two sequential PRs; land a before branching b.
 
 **Depends on:** 02 and 03 establish evaluation and persistence semantics. Supply contracts to 05–07.
 
@@ -51,9 +51,9 @@ Branch: `fix/quick-preflight`
 
 Branch: `refactor/typed-contracts`
 
-- [ ] Pass the resolved limits into the 04a helper without a second default. Ship typed preview, saved settings, bundle, trainer and receipt reader together. Leave SDK type conversion to 06b.
-- [ ] Vary cadence once and check every consumer. Reject null, nonfinite and incorrect counts; retain zero. Exercise an identifiable old job and an unknown schema. Inspect the default 10 updates and 5 validations.
-- [ ] Record offline checks, manual results and limitations separately for this PR. Re-run the first PR’s fixtures before closing the plan.
+- [x] Pass the resolved limits into the 04a helper without a second default. Ship typed preview, saved settings, bundle, trainer and receipt reader together. Leave SDK type conversion to 06b.
+- [x] Vary cadence once and check every consumer. Reject null, nonfinite and incorrect counts; retain zero. Exercise an identifiable old job and an unknown schema. Inspect the default 10 updates and 5 validations.
+- [x] Record offline checks, manual results and limitations separately for this PR. Re-run the first PR’s fixtures before closing the plan.
 
 ## Combined acceptance reference
 
@@ -69,8 +69,12 @@ The checks below detail the two scopes above, not a third PR.
 
 **04a evidence:** On base `3237367` the fake Jobs API accepted 99/1 (HTTP 200). It now returns 400. A manual fake review with 1,380 rows and 385 distinct IDs reported 381 train and 4 validation IDs, below the Quick minimum of 8 validation IDs. No run, provider writes or jobs were created. The approved payload binds the pinned recipe revision and training_groups; preparation compares both before tokenization. No receipt format change.
 
-Offline `make check` passed (85 tests, lint, formatting, types, lock); `make web` passed (4 tests, TypeScript, build). Includes exact 16/8 boundaries, duplicate and malformed IDs, changed releases and revisions, missing evidence, 100/0 development, probe and evaluation bypass. Quick review requires the datasets training dependency and may populate the local public dataset cache. No real Hub, GPU or paid test. Human acceptance pending.
+Offline `make check` passed (85 tests, lint, formatting, types, lock); `make web` passed (4 tests, TypeScript, build). Includes exact 16/8 boundaries, duplicate and malformed IDs, changed releases and revisions, missing evidence, 100/0 development, probe and evaluation bypass. Quick review requires the datasets training dependency and may populate the local public dataset cache. No real Hub, GPU or paid test. Merged in PR #10.
 
-**04b evidence:** Not run. Human acceptance pending.
+**04b evidence:** The local preview, request, training quote, bundle, overrides and training receipt share a version 1 effective profile. Group limits count distinct tasks; null means all allocated groups. Step limits and cadence count optimizer updates; null means epoch-based training or no periodic validation respectively. With validation data, SFT evaluates at finish if needed. Attempts are per local evaluation task (zero for training only); the official course evaluator has its own protocol. Smoke is synthetic.
+
+Receipt v1 checks the stage and attempt key. Training additionally checks the recorded profile, finite observations, update count and performance (seconds, parameter count and optional peak bytes). A missing or null required measurement fails; zero is valid. Unversioned imports require the pre-change bundle file inventory and course digest, plus reviewed count evidence for Quick. This identifies the supported layout, not the contents of arbitrary modified source files. Unknown contracts fail with an inspection diagnostic and no automatic resubmission.
+
+Manual offline API review paired Quick (16/8 groups, one attempt) with a synthetic receipt: updates 1–10 and validation at 2, 4, 6, 8, 10. Development 100/0 returned no cadence and zero attempts. A changed cadence fixture checks steps 3, 6, 9 and final step 10 after defaults change back. Offline `make check` passed (103 tests including 04a, lint, formatting, types and lock). `make web` passed (4 tests, TypeScript, production build). No live Hub, GPU or paid run. Human acceptance pending.
 
 **After acceptance:** Explain requested versus effective settings in `docs/handbook/experiment-profiles.md`.
