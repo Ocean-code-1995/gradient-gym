@@ -1,6 +1,7 @@
 """Register a reviewed attempt before staging; dispatch at most once."""
 
 import fcntl
+import os
 import time
 import uuid
 from pathlib import Path
@@ -17,6 +18,19 @@ from gradient_gym.execution.deployment import dispatch, stage_bundle
 from .quotes import Request, request_identity, review
 
 
+def _persist_intent(path: Path, plan: Row) -> None:
+    """Flush the atomic state replacement before the next external side effect."""
+    target = path / "remote.json"
+    save(target, plan)
+    with target.open("rb") as stream:
+        os.fsync(stream.fileno())
+    directory = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
 def _existing(path: Path, req: Request, approval: str) -> str:
     """A replay may return an existing attempt but must never recreate it."""
     try:
@@ -27,6 +41,7 @@ def _existing(path: Path, req: Request, approval: str) -> str:
         ) from None
     if (
         not isinstance(plan, dict)
+        or plan.get("key") != req.key
         or plan.get("approval") != approval
         or plan.get("request_identity") != request_identity(path.parents[3], req)
     ):
@@ -107,13 +122,13 @@ def submit_remote(api: Any, root: Path, req: Request, approval: str) -> str:
             fail_staging(api, writer, plan)
             return req.key
         plan.update(state="submission uncertain", dispatch_attempted=True)
-        save(path / "remote.json", plan)
+        _persist_intent(path, plan)
         try:
             job_id = dispatch(api, plan)
         except Exception:
             return req.key
         plan.update(state="submitted", job_id=job_id)
-        save(path / "remote.json", plan)
+        _persist_intent(path, plan)
     return req.key
 
 
@@ -128,7 +143,7 @@ def _register(writer: ExperimentWriter, req: Request, plan: Row) -> None:
         dispatch_attempted=False,
         staging_owner="Gradient Gym staging " + uuid.uuid4().hex,
     )
-    save(path / "remote.json", plan)
+    _persist_intent(path, plan)
     writer.start()
     writer.log_config(plan["recipe"])
     if req.stage == "training":

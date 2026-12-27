@@ -197,3 +197,30 @@ def test_unknown_state_never_means_safe_to_clean(
         sync(api, path, cancel=True)
     assert len(api.writes) == 2 and len(api.jobs) == 1
     assert load_manifest(path).status == "running"
+
+
+def test_cancel_with_missing_remote_state(tmp_path, request_job, approved):
+    from gradient_gym.pipeline.history import cancel
+
+    api, approval = approved
+    path = locate(submit_remote(api, tmp_path, request_job, approval), tmp_path)
+    (path / "remote.json").unlink()
+    with pytest.raises(ValueError, match="inspect Jobs"):
+        cancel(path)
+    assert not (path / "cancel").exists()
+
+
+def test_resume_terminal_publication(tmp_path, request_job, approved, monkeypatch):
+    from gradient_gym.artifacts import writer
+
+    api, approval = approved
+    path = locate(submit_remote(api, tmp_path, request_job, approval), tmp_path)
+    api.jobs[0].status.stage = "CANCELED"
+    with monkeypatch.context() as patch:
+        patch.setattr(writer, "export", Mock(side_effect=Crash))
+        with pytest.raises(Crash):
+            sync(api, path)
+    api.inspect_job = Mock(side_effect=AssertionError("already terminal"))
+    assert sync(api, path)["released"]
+    assert load_manifest(path).status == "cancelled"
+    assert len(api.jobs) == 1

@@ -136,7 +136,14 @@ def cancel(path: Path) -> None:
     """Request cancellation; only the worker may mark it cancelled."""
     if summary(path)["status"] in TERMINAL:
         raise ValueError("Job already finished")
-    if (path / "remote.json").exists():
+    remote = (path / "remote.json").exists()
+    if (
+        not remote
+        and read(path / "request.json")["recipe"]["execution"]["provider"]
+        == "huggingface"
+    ):
+        raise ValueError("Missing remote state; inspect Jobs manually")
+    if remote:
         from gradient_gym.execution.providers.huggingface import client
 
         from .remote import sync

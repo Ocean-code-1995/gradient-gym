@@ -9,7 +9,7 @@ from typing import Any
 from huggingface_hub.errors import EntryNotFoundError
 
 from gradient_gym.artifacts import ExperimentWriter
-from gradient_gym.artifacts.layout import component, locate
+from gradient_gym.artifacts.layout import component
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import Row, events, read, save
 from gradient_gym.execution.contracts import ReceiptError
@@ -55,32 +55,44 @@ def reconcile(api: Any, plan: Row) -> Any:
     return job
 
 
+def _read_attempt(remote: Path, key: str) -> Row:
+    """Treat missing or contradictory evidence as unknown, never as safe staging."""
+    try:
+        plan = read(remote)
+    except (OSError, ValueError):
+        raise ValueError(
+            "Missing or unreadable attempt state; inspect Jobs manually"
+        ) from None
+    if (
+        not isinstance(plan, dict)
+        or plan.get("key") != key
+        or not isinstance(plan.get("account"), str)
+        or plan.get("bucket") != f"{plan['account']}/gg-{key}"
+        or not isinstance(plan.get("state"), str)
+        or "job_id" not in plan
+        or (
+            plan["job_id"] is not None
+            and (not isinstance(plan["job_id"], str) or not plan["job_id"])
+        )
+        or type(plan.get("released")) is not bool
+        or type(plan.get("cancel_pending")) is not bool
+        or type(plan.get("cancel_sent", False)) is not bool
+        or (
+            "request_identity" in plan
+            and type(plan.get("dispatch_attempted")) is not bool
+        )
+    ):
+        raise ValueError("Invalid attempt state; inspect Jobs manually")
+    return plan
+
+
 def sync(api: Any, path: Path, cancel: bool = False) -> Row:
     """Serialize recovery, cancellation and receipt publication with dispatch."""
     with component(path, ".live/monitor.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         record = load_manifest(path)
         remote = component(path, "remote.json")
-        try:
-            plan = read(remote)
-        except (OSError, ValueError):
-            raise ValueError(
-                "Missing or unreadable attempt state; inspect Jobs manually"
-            ) from None
-        if (
-            not isinstance(plan, dict)
-            or plan.get("key") != record.run_id
-            or not {
-                "state",
-                "account",
-                "bucket",
-                "job_id",
-                "released",
-                "cancel_pending",
-            }
-            <= plan.keys()
-        ):
-            raise ValueError("Invalid attempt state; inspect Jobs manually")
+        plan = _read_attempt(remote, record.run_id)
         if record.status != "running":
             return plan
         writer = ExperimentWriter.attach(path)
@@ -95,7 +107,10 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
             plan.get("dispatch_attempted") is False
             and plan["state"] in {"staging", "deployment failed"}
             and plan["job_id"] is None
-            and plan.get("staging_owner")
+            and not plan["released"]
+            and not plan["cancel_pending"]
+            and isinstance(plan.get("staging_owner"), str)
+            and plan["staging_owner"].startswith("Gradient Gym staging ")
         ):
             fail_staging(api, writer, plan)
             return plan
@@ -107,27 +122,34 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
         if cancel and not plan["released"]:
             plan["cancel_pending"] = True
             save(remote, plan)
-        job = reconcile(api, plan)
-        args = {"namespace": plan["account"], "job_id": plan["job_id"]}
-        state = job.status.stage
-        if getattr(job, "started_at", None):
-            end = job.finished_at.timestamp() if job.finished_at else time.time()
-            plan["elapsed_seconds"] = max(0, int(end - job.started_at.timestamp()))
-        terminal = state in {"COMPLETED", "CANCELED", "DELETED", "ERROR"}
-        if plan["released"] and not terminal:
-            raise ValueError("Provider terminal status changed; inspect Jobs manually")
-        plan.update(state=state, observed=int(time.time()), released=terminal)
-        if terminal:
-            plan["cancel_pending"] = False
+        _poll(api, writer, plan)
+
+    return plan
+
+
+def _poll(api: Any, writer: ExperimentWriter, plan: Row) -> None:
+    path = writer.path
+    remote = path / "remote.json"
+    job = reconcile(api, plan)
+    args = {"namespace": plan["account"], "job_id": plan["job_id"]}
+    state = job.status.stage
+    if getattr(job, "started_at", None):
+        end = job.finished_at.timestamp() if job.finished_at else time.time()
+        plan["elapsed_seconds"] = max(0, int(end - job.started_at.timestamp()))
+    terminal = state in {"COMPLETED", "CANCELED", "DELETED", "ERROR"}
+    if plan["released"] and not terminal:
+        raise ValueError("Provider terminal status changed; inspect Jobs manually")
+    plan.update(state=state, observed=int(time.time()), released=terminal)
+    if terminal:
+        plan["cancel_pending"] = False
+    save(remote, plan)
+    if plan["cancel_pending"] and not plan.get("cancel_sent"):
+        api.cancel_job(**args)
+        plan["cancel_sent"] = True
         save(remote, plan)
-        if plan["cancel_pending"] and not plan.get("cancel_sent"):
-            api.cancel_job(**args)
-            plan["cancel_sent"] = True
-            save(remote, plan)
-        _sync_events(api, path, plan, args, terminal)
-        if terminal:
-            _finish(api, writer, plan)
-        return plan
+    _sync_events(api, path, plan, args, terminal)
+    if terminal:
+        _finish(api, writer, plan)
 
 
 def _sync_events(api: Any, path: Path, plan: Row, args: Row, terminal: bool) -> None:
