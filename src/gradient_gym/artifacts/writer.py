@@ -134,6 +134,7 @@ class ExperimentWriter:
         return record
 
     def __enter__(self) -> "ExperimentWriter":
+        """Capture provenance and return the reserved writer."""
         self.start()
         return self
 
@@ -143,6 +144,7 @@ class ExperimentWriter:
         error: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
+        """Attempt terminal publication without suppressing the original exception."""
         if error is None:
             self.finish("succeeded")
             return
