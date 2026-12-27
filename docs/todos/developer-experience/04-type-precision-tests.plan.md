@@ -1,6 +1,6 @@
 # PR 04 — Type precision and test quality
 
-**Draft · Direction agreed; implementation pending approval.** [Roadmap](../README.md#developer-experience--documentation--type-safety) · Depends on [03 · Application and infrastructure documentation](03-application-infrastructure.plan.md) · Next: [05 · Frontend and automated enforcement](05-frontend-enforcement.plan.md)
+**Awaiting acceptance · Implemented from `68a5696`.** [Roadmap](../README.md#developer-experience--documentation--type-safety) · Depends on [03 · Application and infrastructure documentation](03-application-infrastructure.plan.md) · Next: [05 · Frontend and automated enforcement](05-frontend-enforcement.plan.md)
 
 ## Problem and example
 
@@ -10,15 +10,15 @@
 class EvaluationPayload(TypedDict):
     """Paired evaluation inputs required to publish an evaluation."""
 
-    protocol: EvaluationProtocol
-    attempts: list[AttemptRecord]
+    protocol: Row
+    attempts: list[Row]
 
 
 def log_evaluation(self, evaluation: EvaluationPayload) -> str:
     ...
 ```
 
-This is a candidate, not a shipped API. Derive `EvaluationProtocol` and `AttemptRecord` from real callers, including historical fixtures. Do not require fields absent from legitimate old records. Check dictionary invariance and avoid casts or copies just to satisfy mypy. A `TypedDict` does not validate untrusted JSON at runtime.
+The shipped envelope requires both keys. Historical and current protocols differ, so the comparison layer retains responsibility for validating the nested rows at runtime.
 
 | Situation | Prefer |
 |---|---|
@@ -51,17 +51,25 @@ These illustrate style, not new tests to copy. Use only required fixtures. An em
 
 ## Implementation checklist
 
-- [ ] Repeat PR 01 counts on current main. Inspect positional-only, keyword-only, variadic, nested, callback, async and special methods. Exempt implicit `self` and `cls`. Annotate every production parameter and return, including private helpers.
-- [ ] Start with [API middleware and SSE](../../../src/gradient_gym/api/app.py): type `call_next` using the installed framework contract, `gate` with the response type and `generate` with `AsyncIterator[str]`. Add `-> None` to [Session.__init__](../../../src/gradient_gym/evaluation/sandbox.py). Confirm annotations do not alter FastAPI schemas.
-- [ ] Rank broad contracts by number of consumers and failure risk. Trace writer, reader, evaluation and provider boundaries. Tighten stable shapes first; retain generic storage and genuinely dynamic PyTorch/Transformers values. Record exceptions and avoid new runtime imports of optional ML libraries.
-- [ ] Annotate fixtures, mock callbacks, parametrized tests, helper functions, generators and test returns. Use concrete fixture values and pytest types. Review CI scripts separately. Do not pad coverage with `Any`, unchecked casts or blanket ignores.
-- [ ] Check historical JSON/Parquet replay, CLI/API parity, lazy imports, worker packaging and old receipt compatibility. Do not change persisted shapes, defaults or acceptance behavior. Flag further evaluation fingerprint changes.
-- [ ] Run `make check`, then `uv run --no-sync mypy tests --follow-imports=silent` as a diagnostic outside the current gate. Record independent production/test deltas and unresolved third-party typing issues for PR 05.
+- [x] Repeat PR 01 counts on current main. Inspect positional-only, keyword-only, variadic, nested, callback, async and special methods. Exempt implicit `self` and `cls`. Annotate every production parameter and return, including private helpers.
+- [x] Start with [API middleware and SSE](../../../src/gradient_gym/api/app.py): type `call_next` using the installed framework contract, `gate` with the response type and `generate` with `AsyncIterator[str]`. Add `-> None` to [Session.__init__](../../../src/gradient_gym/evaluation/sandbox.py). Confirm annotations do not alter FastAPI schemas.
+- [x] Rank broad contracts by number of consumers and failure risk. Trace writer, reader, evaluation and provider boundaries. Tighten stable shapes first; retain generic storage and genuinely dynamic PyTorch/Transformers values. Record exceptions and avoid new runtime imports of optional ML libraries.
+- [x] Annotate fixtures, mock callbacks, parametrized tests, helper functions, generators and test returns. Use concrete fixture values and pytest types. Review CI scripts separately. Do not pad coverage with `Any`, unchecked casts or blanket ignores.
+- [x] Check historical JSON/Parquet replay, CLI/API parity, lazy imports, worker packaging and old receipt compatibility. Do not change persisted shapes, defaults or acceptance behavior. Flag further evaluation fingerprint changes.
+- [x] Run `make check`, then `uv run --no-sync mypy tests --follow-imports=silent` as a diagnostic outside the current gate. Record independent production/test deltas and unresolved third-party typing issues for PR 05.
 
 **Manual acceptance:** Check IDE completions for a narrowed payload and verify that omitting a required field fails a temporary static check. Confirm that a valid historical fixture still loads and no optional model dependency is imported at startup.
 
-**Open decision:** Prefer a smaller useful typed boundary over a universal evaluation schema if historical and current payloads differ. Do not redesign storage in this PR.
+**Decision:** Prioritize the two writer entry points that share the same required keys. Reader tables and provider capabilities already have typed interfaces. Leave versioned manifest and receipt JSON, SDK payloads and dynamically loaded model objects at their existing boundaries.
 
 ## Handoff
 
-Record the verified revision, commands, results, exceptions and limitations here before requesting acceptance. No implementation checks have run for this plan yet. After explicit acceptance, add the typing and tests section to `docs/handbook/developer-experience.md` and link it from the [handbook index](../../handbook/README.md).
+Verified `cf825bb` against `68a5696`:
+
+- AST audit (all argument kinds except implicit receivers): production 279 functions, 541 parameters, missing parameters/returns 1/3 → 0/0. Tests 173 functions, 300 → 308 parameters, missing 290/166 → 0/0. CI helpers (3 functions) and skill tooling (4) already complete.
+- `make check` passed: 237 tests including historical replay, prior receipts, provider doubles and archive imports, plus Ruff, production mypy and lock check. Four Transformers deprecation warnings. `make web`: 17 tests and build passed with bundle-size warning.
+- `uv run --no-sync mypy tests --follow-imports=silent`: 21 errors → 0. For PR 05 use `MYPYPATH=src uv run --no-sync mypy --no-incremental tests --follow-imports=silent --disallow-untyped-defs --warn-unused-ignores` (passed). Without the source path, isolated checks can silently resolve the editable package as Any. Six line-specific arg-type exceptions cover four intentionally invalid calls and two lightweight TRL doubles; no outstanding diagnostic.
+- OpenAPI and captured CLI help unchanged. CLI and artifact imports did not load torch, TRL, datasets or Transformers. Source-aware mypy revealed the attempts list type and rejected a missing attempts key. Editor completion remains a manual acceptance step: import EvaluationPayload from gradient_gym.artifacts and check the two suggested dictionary keys.
+- Sandbox annotations change the evaluation source fingerprint. Generate a fresh baseline for new comparisons and review remote quotes again after worker source changes. No paid jobs, live GPUs or saved artifact migrations.
+
+After explicit acceptance, add the typing and tests section to `docs/handbook/developer-experience.md` and link it from the [handbook index](../../handbook/README.md).
