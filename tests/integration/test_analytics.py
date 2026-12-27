@@ -237,3 +237,36 @@ def test_read_historical_metrics_without_normalizing(tmp_path):
     ]
     assert path.read_bytes() == before
     assert reader.verify(w.run_id) == []
+
+
+def test_manifest_last_and_terminal_retry(tmp_path, monkeypatch):
+    from gradient_gym.artifacts import writer
+
+    run = ExperimentWriter("publication", root_dir=tmp_path)
+    reader = ExperimentReader(tmp_path)
+    run.log_metrics("training", 1, loss=0.2)
+    live = reader.read_metrics(run.run_id)
+    manifest = run.path / "manifest.json"
+
+    def interrupt(path, record):
+        assert path == manifest
+        assert record["status"] == "succeeded"
+        assert (run.path / "training/metrics.parquet").exists()
+        assert read(manifest)["status"] == "running"
+        assert events(run.path, 1) == []
+        assert live.equals(reader.read_metrics(run.run_id), check_metadata=True)
+        with pytest.raises(ValueError, match="not yet sealed"):
+            reader.verify(run.run_id)
+        raise OSError("manifest unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(writer, "save", interrupt)
+        with pytest.raises(OSError, match="manifest unavailable"):
+            run.finish("succeeded", rows=10)
+    with pytest.raises(ValueError, match="original status"):
+        run.finish("failed")
+    run.finish("succeeded", rows=99)
+    assert read(manifest)["metadata"]["rows"] == 10
+    assert [r["status"] for r in events(run.path, 1)] == ["succeeded"]
+    assert live.equals(reader.read_metrics(run.run_id), check_metadata=True)
+    assert reader.verify(run.run_id) == []

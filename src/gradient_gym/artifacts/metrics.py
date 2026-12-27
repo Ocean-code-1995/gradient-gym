@@ -2,7 +2,7 @@
 
 import pyarrow as pa
 
-from .storage import Row
+from .serialization import Row
 
 _METRIC_SCHEMA = pa.schema(
     [
