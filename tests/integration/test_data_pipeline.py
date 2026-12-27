@@ -144,6 +144,10 @@ def test_reject_mismatched_or_changed_inputs(inputs):
     source = pipeline.load()
     other = DataPipeline(recipe, profile.model_copy(update={"attempts": 4}))
     foreign = other.load()
+    with pytest.raises(ValueError, match="report"):
+        pipeline.split(source, None)
+    with pytest.raises(ValueError, match="splits"):
+        pipeline.prepare(None)
     with pytest.raises(ValueError, match="source"):
         pipeline.validate(foreign)
     with pytest.raises(ValueError, match="report"):

@@ -44,7 +44,11 @@ class DataPipeline:
         )
 
     def _check_source(self, source: ResolvedSource) -> None:
-        if source is not self._source or self._fingerprint(source) != self._source_key:
+        if (
+            not isinstance(source, ResolvedSource)
+            or source is not self._source
+            or self._fingerprint(source) != self._source_key
+        ):
             raise ValueError("Stale or mismatched source; load again")
 
     def validate(self, source: ResolvedSource) -> ValidationReport:
@@ -59,7 +63,11 @@ class DataPipeline:
         return report
 
     def _check_report(self, report: ValidationReport) -> None:
-        if report is not self._report or digest(report.manifest) != self._report_key:
+        if (
+            not isinstance(report, ValidationReport)
+            or report is not self._report
+            or digest(report.manifest) != self._report_key
+        ):
             raise ValueError("Stale or mismatched report; validate again")
         report.require_valid()
 

@@ -13,11 +13,12 @@ class SFTPreprocessor:
         from trl.chat_template_utils import get_training_chat_template
 
         self.tokenizer = tokenizer
-        self.template = get_training_chat_template(
+        template = get_training_chat_template(
             tokenizer, require_prefix_preservation=False
         )
-        if not self.template:
+        if not template:
             raise ValueError("Unsupported training template")
+        self.template = template
 
     def transform(
         self, rows: list[Row], max_length: int
