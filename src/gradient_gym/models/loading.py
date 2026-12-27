@@ -1,4 +1,8 @@
-"""Single-device full-weight models with explicit placement."""
+"""Load one full-weight model per isolated training or evaluation stage.
+
+The worker chooses the role. Placement checks apply to the loaded model;
+preflight estimates alone cannot guarantee that a training batch fits.
+"""
 
 from pathlib import Path
 from typing import Any
@@ -22,7 +26,24 @@ def load_model(
     *,
     worker_cuda: bool = False,
 ) -> tuple[Any, Any]:
-    """Load the immutable base or saved candidate; share the base tokenizer."""
+    """Load the requested weights and the pinned base tokenizer on one device.
+
+    Args:
+        recipe: Resolved model revision and placement policy.
+        path: Source run containing the saved candidate for SFT evaluation.
+        role: Use "sft" for candidate inference or "base" or "training" for
+            the original weights. Both evaluation arms share tokenization.
+        job: Destination for placement events, defaulting to the source run.
+        worker_cuda: Require CUDA for a Hugging Face training worker only.
+
+    Returns:
+        Model and tokenizer after parameter and buffer placement checks.
+        MPS and BF16-capable CUDA use bfloat16; other CUDA uses float32.
+
+    Raises:
+        ValueError: If the provider and stage disagree or CPU is selected.
+        RuntimeError: If the requested accelerator or placement check fails.
+    """
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -65,7 +86,11 @@ def load_model(
 
 
 def preflight(recipe: Recipe, path: Path) -> None:
-    """Reject obviously infeasible jobs before downloading weights or scoring."""
+    """Check local capacity and prerequisites before allocating model weights.
+
+    The disk and MPS estimates are early rejection criteria, not guarantees.
+    A validation split also requires the local Docker evaluation image.
+    """
     import shutil
 
     import torch

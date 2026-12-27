@@ -14,7 +14,14 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class RunContext:
-    """Pinned inputs and worker placement, independent of trainer configuration."""
+    """Supply one prepared run to the selected training method.
+
+    Attributes:
+        path: Run directory containing prepared inputs and receiving outputs.
+        recipe: Resolved model, data and training settings.
+        profile: Recorded limits and evaluation cadence for this run.
+        worker_cuda: Whether a remote training worker must enforce CUDA.
+    """
 
     path: Path
     recipe: Recipe
@@ -31,8 +38,19 @@ class TrainingResult:
 
 
 class TrainingMethod(ABC):
-    """A training algorithm, independent of launch provider."""
+    """Define one training algorithm shared by local and remote workers.
+
+    The worker resolves the method. The coordinator, not the algorithm,
+    owns retention, remote upload and subsequent benchmark evaluation.
+    """
 
     @abstractmethod
     def train(self, context: RunContext) -> TrainingResult:
-        """Train on verified inputs and return saved outputs after update checks."""
+        """Train from verified inputs and save a candidate after update checks.
+
+        Args:
+            context: Prepared run and effective settings for this worker.
+
+        Returns:
+            Paths to the saved model and performance record for the coordinator.
+        """

@@ -17,6 +17,13 @@ TRAINING_METHODS: dict[str, Callable[[], TrainingMethod]] = {"sft": _create_sft_
 
 
 def resolve_training_method(method: str) -> TrainingMethod:
-    """Return a fresh method without creating a trainer or loading any weights."""
+    """Resolve a validated recipe identifier to a new training method.
+
+    Only "sft" is registered. Constructing the method does not load model
+    weights or initialize a trainer.
+
+    Raises:
+        ValueError: If the recipe names an unsupported method.
+    """
     validate_training_method(method)
     return TRAINING_METHODS[method]()
