@@ -31,7 +31,12 @@ def _request_metadata(path: Path, status: str) -> Row:
 def prepare_manifest(
     path: Path, record: Manifest, status: str, values: Row, clock: float
 ) -> Manifest:
-    """Record local retention separately from a remote reference verified at import."""
+    """Apply local retention before the writer inventories remaining files.
+
+    Explicit prepare actions keep their dataset. Removing a local candidate
+    does not remove remote weights; any verified remote reference is recorded
+    separately. Return the updated record for publication by the writer.
+    """
     req = _request_metadata(path, status)
     recipe = req.get("recipe", {})
     keep = recipe.get("artifacts", {}).get("save", {})
