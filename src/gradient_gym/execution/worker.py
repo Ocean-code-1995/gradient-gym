@@ -10,6 +10,7 @@ from gradient_gym.artifacts.manifest import fingerprint
 from gradient_gym.artifacts.storage import Row, emit, events, read
 from gradient_gym.config.models.execution import Execution
 from gradient_gym.config.models.recipe import Recipe
+from gradient_gym.config.profiles import EffectiveProfile
 from gradient_gym.execution.diagnostics import probe
 from gradient_gym.execution.launch import publish
 from gradient_gym.execution.providers.huggingface import private_model
@@ -74,6 +75,8 @@ def main() -> None:
     os.environ["GG_EVENT_STREAM"] = "/output"
     result: Row = {
         "key": writer.run_id,
+        "version": job["receipt_version"],
+        "stage": job["stage"],
         "probe": probe(placement),
         "trl": trl.__version__,
         "cuda": torch.version.cuda,
@@ -86,16 +89,19 @@ def main() -> None:
         vram=torch.cuda.get_device_properties(0).total_memory,
     )
     if job["stage"] == "training":
-        profile = job["profile"]
+        profile = EffectiveProfile.model_validate(job["effective"])
+        if profile.profile != job["profile"]:
+            raise ValueError("Mismatched training profile")
+        result["effective"] = profile.model_dump()
         reviewed_groups = job.get("training_groups")
-        if profile == "quick" and (
+        if profile.profile == "quick" and (
             type(reviewed_groups) is not int or reviewed_groups < 1
         ):
             raise ValueError("Missing reviewed Quick training task count")
         report = prepare(path, cfg, profile, reviewed_groups=reviewed_groups)
         if report["release_changed"]:
             raise ValueError("Course dataset changed; review the pinned release")
-        trained = run_training(path, profile == "quick", worker_cuda=True)
+        trained = run_training(path, profile, worker_cuda=True)
         result.update(upload(trained.model_dir, job, secret))
         result["metadata"] = {
             name: read(path / name)

@@ -210,12 +210,24 @@ def test_fail_closed(tmp_path, request_job, field):
 @pytest.mark.parametrize("known", [True, False])
 def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
     api = Fake()
-    plan, _ = review(api, tmp_path, request_job)
+    from gradient_gym.config import profiles
+
+    original = profiles.QUICK
+    interval = 2 if known else 3
+    changed = original.model_copy(update={"eval_steps": interval})
+    monkeypatch.setattr(profiles, "QUICK", changed)
+    plan, archive = review(api, tmp_path, request_job)
+    with zipfile.ZipFile(io.BytesIO(archive)) as z:
+        assert json.loads(z.read("job.json"))["effective"] == changed.model_dump()
     key = submit_remote(api, tmp_path, request_job, plan["approval"])
     path = locate(key, tmp_path)
+    assert read(path / "config/overrides.json") == changed.overrides("training")
+    monkeypatch.setattr(profiles, "QUICK", original)
     rows = []
     for step in range(1, 11):
-        for metric in ["loss", "eval_loss"] if step % 2 == 0 else ["loss"]:
+        for metric in (
+            ["loss", "eval_loss"] if step % interval == 0 or step == 10 else ["loss"]
+        ):
             rows.append(
                 {
                     "id": len(rows) + 1,
@@ -236,8 +248,11 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
     api.jobs[0].status.stage = "COMPLETED"
     api.files = {"model.safetensors": b"weights", "config.json": b"{}"}
     api.outputs = {
+        "version": 1,
+        "stage": request_job.stage,
         "key": key,
         "events": rows,
+        "effective": plan["effective"],
         "probe": {"Verified placement": "cuda:0"},
         "revision": "b" * 40,
         "files": {n: hashlib.sha256(v).hexdigest() for n, v in api.files.items()},
@@ -267,7 +282,7 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
         "repository": info["repo"],
         "revision": "b" * 40,
     }
-    assert len(events(path)) == 17 and len(api.jobs) == 1
+    assert len(events(path)) == len(rows) + 2 and len(api.jobs) == 1
     assert not (tmp_path / "downloads").exists()
     assert (download(api, path) / "config.json").read_bytes() == b"{}"
     monkeypatch.setattr(
@@ -286,6 +301,8 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
         saved = locate(ev, tmp_path) / "remote.json"
         save(saved, dict(read(saved), course_sha="0" * 64))
     api.outputs = {
+        "version": 1,
+        "stage": evaluation.stage,
         "key": ev,
         "events": [],
         "command": [
@@ -432,6 +449,8 @@ def test_cancel_race_and_restart(tmp_path, request_job):
     assert sync(api, path, cancel=True)["cancel_pending"]
     api.jobs[0].status.stage = "COMPLETED"
     api.outputs = {
+        "version": 1,
+        "stage": request_job.stage,
         "events": [
             {
                 "id": 1,
@@ -475,6 +494,8 @@ def test_delayed_receipt(tmp_path, request_job, monkeypatch, arrives):
     if arrives:
         api.download_bucket_files = download_receipt
         api.outputs = {
+            "version": 1,
+            "stage": request_job.stage,
             "key": key,
             "probe": {"Verified placement": "cuda:0"},
             "events": [

@@ -12,6 +12,7 @@ from gradient_gym.artifacts.layout import locate
 from gradient_gym.artifacts.storage import events, read
 from gradient_gym.artifacts.storage import save as save_json
 from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.config.profiles import QUICK
 from gradient_gym.execution import worker
 from gradient_gym.execution.deployment import bundle
 from gradient_gym.pipeline import preparation
@@ -47,7 +48,9 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     job = {
         "recipe": recipe.model_dump(),
         "stage": "training",
+        "receipt_version": 1,
         "profile": "quick",
+        "effective": QUICK.model_dump(),
         "training_groups": 384 if failure == "count" else 385,
         "key": "1" * 32,
         "repo": recipe.artifacts.model.repository,
@@ -168,9 +171,11 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
         def run():
             invocations.append("train")
             (callback,) = kwargs["callbacks"]
-            state = Obj(global_step=2, max_steps=10)
-            for logs in ({"loss": 0.5}, {"eval_loss": 0.0}):
-                callback.on_log(None, state, None, logs=logs)
+            for step in range(1, 11):
+                state = Obj(global_step=step, max_steps=10)
+                callback.on_log(None, state, None, logs={"loss": 0.5})
+                if step % 2 == 0:
+                    callback.on_log(None, state, None, logs={"eval_loss": 0.0})
             model.weight.data.add_(1)
             return Obj(global_step=10, training_loss=0.1, metrics={})
 
@@ -209,8 +214,11 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
     monkeypatch.setattr(worker, "HfApi", lambda **kw: hub)
     if provider == "local":
         writer = ExperimentWriter("fixture", root_dir=tmp_path, key=job["key"])
-        save_json(writer.path / "request.json", {"profile": "quick"})
-        preparation.prepare(writer.path, local, "quick")
+        save_json(
+            writer.path / "request.json",
+            {"profile": "quick", "effective": QUICK.model_dump()},
+        )
+        preparation.prepare(writer.path, local, QUICK)
         monkeypatch.setattr(local_worker, "run_path", lambda key: locate(key, tmp_path))
         monkeypatch.setattr(sys, "argv", ["worker", job["key"], job["key"], "training"])
         launch = local_worker.main
@@ -256,6 +264,9 @@ def test_training_worker(tmp_path, monkeypatch, provider, failure):
         (recipe.model.name, recipe.model.revision),
         (job["repo"], "c" * 40),
     ]
+    from gradient_gym.execution.contracts import validate_receipt
+
+    validate_receipt(job, receipts[0])
     assert receipts[0]["metadata"]["training/performance.json"]["weight_update"]
     assert receipts[0]["events"][0]["stage"] == "probe"
     assert [read(p) for p in sorted(tmp_path.glob("event-*.json"))] == receipts[0][

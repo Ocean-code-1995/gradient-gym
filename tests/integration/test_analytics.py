@@ -12,6 +12,7 @@ from gradient_gym.artifacts.analytics import seal_evaluation
 from gradient_gym.artifacts.layout import evaluation_dir
 from gradient_gym.artifacts.storage import events, read, save
 from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.config.profiles import QUICK
 from gradient_gym.evaluation.comparison.paired import persist, replay
 from gradient_gym.pipeline.analysis import analyze
 from gradient_gym.pipeline.experiment import smoke
@@ -151,7 +152,7 @@ def test_local_protocol_and_report(tmp_path, monkeypatch):
         "tasks": [{"task_id": 11, "test_list": ["shown", "other", "last"]}],
         "tools": [],
     }
-    spec = protocol(cfg, data, "quick")
+    spec = protocol(cfg, data, QUICK)
     assert spec["seed_policy"] == "task-101-attempt-u32-v1"
     assert spec["scoring_policy"] == "mbpp-all-tests-including-example-v1"
     rows = [
@@ -180,7 +181,7 @@ def test_local_protocol_and_report(tmp_path, monkeypatch):
         assert replay(folder)["base"] == 1 / 3
     data["tasks"].append({"task_id": 12, "test_list": []})
     with pytest.raises(ValueError, match="Task 12"):
-        protocol(cfg, data, "quick")
+        protocol(cfg, data, QUICK)
 
 
 def test_sparse_metrics_match_live_and_portable_reads(tmp_path):

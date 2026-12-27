@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from gradient_gym.config.models.recipe import load_recipe
+from gradient_gym.config.profiles import resolve_profile
 from gradient_gym.training.base import RunContext
 from gradient_gym.training.sft import SupervisedFineTuning
 
@@ -23,7 +24,9 @@ def test_sft_settings(tmp_path, quick, valid, steps, strategy, interval):
         recipe.training.eval_steps = None
         recipe.data.split.train = 1.0
         recipe.data.split.validation = 0.0
-    context = RunContext(tmp_path, recipe, quick)
+    context = RunContext(
+        tmp_path, recipe, resolve_profile(recipe, "quick" if quick else "development")
+    )
     args = SupervisedFineTuning()._configure_sft(context, has_validation=valid)
     assert args.output_dir == str(tmp_path / "work")
     assert args.max_steps == steps
@@ -38,3 +41,13 @@ def test_sft_settings(tmp_path, quick, valid, steps, strategy, interval):
     assert args.seed == recipe.experiment.seed
     assert args.save_strategy == "no"
     assert args.logging_steps == 1
+
+
+def test_recorded_cadence(tmp_path):
+    recipe = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
+    effective = resolve_profile(recipe, "quick").model_copy(update={"eval_steps": 3})
+    context = RunContext(tmp_path, recipe, effective)
+    assert (
+        SupervisedFineTuning()._configure_sft(context, has_validation=True).eval_steps
+        == 3
+    )

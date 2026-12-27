@@ -6,6 +6,7 @@ from pathlib import Path
 
 from gradient_gym.artifacts.storage import Row, digest
 from gradient_gym.config.models.recipe import Recipe
+from gradient_gym.config.profiles import EffectiveProfile
 
 from .scoring import SCORING_POLICY, select_tests
 from .seeds import SEED_POLICY
@@ -21,7 +22,7 @@ def evaluator_digest(root: Path) -> str:
     )
 
 
-def protocol(config: Recipe, data: Row, profile: str) -> Row:
+def protocol(config: Recipe, data: Row, profile: EffectiveProfile) -> Row:
     """Fingerprint all shared comparison inputs, including tool runtime."""
     import torch
 
@@ -34,7 +35,7 @@ def protocol(config: Recipe, data: Row, profile: str) -> Row:
         select_tests(problem)
     device = select_device(config.execution, torch)
     return {
-        "profile": profile,
+        "profile": profile.profile,
         "model": config.model.model_dump(),
         "ids": [p["task_id"] for p in data["tasks"]],
         "tasks": digest(data["tasks"]),
@@ -45,7 +46,7 @@ def protocol(config: Recipe, data: Row, profile: str) -> Row:
         "device": str(device),
         "hardware": describe(device, torch),
         "platform": platform.platform(),
-        "attempts": 1 if profile == "quick" else 3,
+        "attempts": profile.attempts,
         "prompt": digest(PROMPT_V1),
         "generation": GENERATION,
         "turns": TURNS,

@@ -1,6 +1,7 @@
 import { Compute, RemoteRun } from "./features/Compute";
 import { Explorer } from "./features/Explorer";
 import { Storage, Verify } from "./features/Storage";
+import { effectiveProfile, profileSummary } from "./profiles";
 import { rootID } from "./transport";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -33,6 +34,7 @@ function App() {
   const [busy, wait] = useState(false);
   const [review, setReview] = useState<{
     preview: string;
+    effective: z.infer<typeof effectiveProfile>;
     cfg: Recipe;
     action: string;
     mode: string;
@@ -102,11 +104,17 @@ function App() {
         const key = crypto.randomUUID().replaceAll("-", "");
         const info = await api(
           "preview",
-          z.object({ path: z.string(), free: z.number(), warning: z.string() }),
+          z.object({
+            path: z.string(),
+            free: z.number(),
+            warning: z.string(),
+            effective: effectiveProfile,
+          }),
           { recipe: resolved, profile: mode, key, action, source },
           token,
         );
         setReview({
+          effective: info.effective,
           preview:
             info.path +
             " · " +
@@ -238,6 +246,7 @@ function App() {
                   : "Evaluation only, no training."}
               </p>
             )}
+            <p>{profileSummary(review.effective, review.action)}</p>
             <p>UTC preview · time assigned at launch · size unknown</p>
             <code>{review.preview}</code>
             {(!review.cfg.artifacts.save.checkpoints ||
@@ -387,15 +396,12 @@ function App() {
                 ))}
               </div>
               <p>
-                {cloud
-                  ? profile === "quick"
-                    ? "16 training groups · 8 validation groups · 10 updates · validation every 2"
-                    : "Training and validation only · evaluation requires separate approval"
-                  : profile === "smoke"
-                    ? "Synthetic replay · 10 simulated updates · no compute"
-                    : profile === "quick"
-                      ? "16 training tasks · 8 evaluation tasks · 10 optimizer steps"
-                      : "All grouped tasks · 3 attempts per validation problem"}
+                {profile === "smoke"
+                  ? "Synthetic replay · no compute"
+                  : profile === "quick"
+                    ? "Limited training and validation groups · review the schedule before launch"
+                    : "All grouped tasks · validation follows the configured split"}
+                {cloud && " · Course evaluation requires separate approval"}
               </p>
               <div className="grid">
                 <label>

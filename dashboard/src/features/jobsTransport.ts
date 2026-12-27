@@ -1,3 +1,4 @@
+import { effectiveProfile } from "../profiles";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { api, type Run } from "../transport";
@@ -26,26 +27,32 @@ const catalog = z.object({
     z.object({ error: s }),
   ]),
 });
-export const quote = z.object({
-  account: s,
-  credits: n,
-  sku: s,
-  hourly: n,
-  minutes: n,
-  estimate: n.nullable(),
-  exposure: n,
-  bucket: s,
-  bytes: n,
-  bundle_files: z.array(s),
-  approval: s,
-  sha256: s,
-  expires: n,
-  stage: s,
-  repo: s.nullable(),
-  revision: s.optional(),
-  recipe: z.record(s, z.unknown()),
-  image: s,
-});
+export const quote = z
+  .object({
+    account: s,
+    credits: n,
+    sku: s,
+    hourly: n,
+    minutes: n,
+    estimate: n.nullable(),
+    exposure: n,
+    bucket: s,
+    bytes: n,
+    bundle_files: z.array(s),
+    approval: s,
+    sha256: s,
+    expires: n,
+    stage: z.enum(["training", "probe", "evaluation"]),
+    effective: effectiveProfile.optional(),
+    repo: s.nullable(),
+    revision: s.optional(),
+    recipe: z.record(s, z.unknown()),
+    image: s,
+  })
+  .refine(
+    (plan) => plan.stage !== "training" || !!plan.effective,
+    "Missing reviewed training profile",
+  );
 export function useCatalog(token: string) {
   return useQuery({
     queryKey: ["jobs-hardware"],

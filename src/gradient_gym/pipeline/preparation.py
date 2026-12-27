@@ -10,7 +10,8 @@ from gradient_gym.artifacts.layout import (
     file,
 )
 from gradient_gym.artifacts.storage import Row, digest, read, save
-from gradient_gym.config.models.recipe import Profile, Recipe
+from gradient_gym.config.models.recipe import Recipe
+from gradient_gym.config.profiles import EffectiveProfile
 from gradient_gym.data.loaders.mbpp import (
     COURSE,
     course_release_changed,
@@ -22,7 +23,7 @@ from gradient_gym.data.tokenization import encode
 from gradient_gym.schemas.traces import Trace
 
 
-def validate(rows: list[Row], recipe: Recipe, profile: Profile) -> Row:
+def validate(rows: list[Row], recipe: Recipe, profile: EffectiveProfile) -> Row:
     """Report every malformed row without silently dropping data."""
     errors = []
     fingerprints = []
@@ -64,7 +65,7 @@ def validate(rows: list[Row], recipe: Recipe, profile: Profile) -> Row:
 def prepare(
     path: Path,
     recipe: Recipe,
-    profile: Profile,
+    profile: EffectiveProfile,
     validate_only: bool = False,
     *,
     reviewed_groups: int | None = None,

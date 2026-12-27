@@ -201,6 +201,15 @@ it.each([true, false])(
           bytes: 300,
           bundle_files: [],
           approval: "test",
+          effective: {
+            version: 1,
+            profile: "quick",
+            train_groups: 16,
+            validation_groups: 8,
+            max_steps: 10,
+            eval_steps: 3,
+            attempts: 1,
+          },
           sha256: "digest",
           expires: now + (expired ? -1 : 300),
           stage: "training",
@@ -221,6 +230,7 @@ it.each([true, false])(
     await waitFor(() => expect(review.hasAttribute("disabled")).toBe(false));
     fireEvent.click(review);
     const confirm = await screen.findByText("Confirm paid training");
+    expect(screen.getByText(/validation every 3 updates/)).toBeTruthy();
     fireEvent.click(confirm);
     await screen.findByRole("alert");
     expect(confirm.hasAttribute("disabled")).toBe(true);

@@ -8,7 +8,7 @@ const hints = {
     "Choose completed evaluations with the same experiment and protocol. Each interval compares a candidate with its own base, not with another run.",
   loss: "Training loss is measured on assistant targets. Diamonds show validation only at measured steps.",
   profile:
-    "Smoke uses synthetic examples. Quick runs ten real steps. Development uses all training groups and the configured validation split (39 tasks by default).",
+    "Smoke uses synthetic examples. Quick uses a limited set of tasks and updates. Development uses all training groups and the configured validation split (39 tasks by default).",
   compare:
     "Local MBPP scores include the shown example. The interval resamples paired task differences and is conditional on these weights.",
   weights: "All model weights are updated. No LoRA or silent CPU fallback.",

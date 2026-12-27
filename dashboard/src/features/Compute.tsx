@@ -1,3 +1,4 @@
+import { profileSummary } from "../profiles";
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
@@ -304,6 +305,9 @@ export function Compute({
           <h2>
             Review {plan.stage} only · {plan.account}
           </h2>
+          {plan.effective && (
+            <p>{profileSummary(plan.effective, plan.stage)}</p>
+          )}
           <div className="metrics">
             <div>
               GPU<strong>{plan.sku}</strong>
