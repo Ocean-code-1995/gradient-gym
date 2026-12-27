@@ -28,11 +28,11 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 ## Checkpoint 1.2.1 — Engineering quality
 
-[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. 01–08 merged, including architecture enforcement. [09 · Repository cleanup](engineering-quality/09-repository-cleanup.plan.md) awaits acceptance.
+[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. 01–09 merged through [repository cleanup](engineering-quality/09-repository-cleanup.plan.md).
 
 ## After the engineering quality series — Data and evaluation
 
-1. [Data pipeline refactoring](data-pipeline-refactoring.plan.md) · After PR 09, separate typed preparation from run storage. Use `DataPipeline` for coordination and `SFTPreprocessor` for supervised examples.
+1. [Data pipeline refactoring](data-pipeline-refactoring.plan.md) · Awaiting acceptance. Typed preparation is independent of run storage. Use `DataPipeline` for coordination and `SFTPreprocessor` for supervised examples.
 2. [Evaluator refactoring](evaluator-refactoring.plan.md) · Consume the verified data contract for local MBPP evaluation. Keep comparison and experiment storage separate.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
