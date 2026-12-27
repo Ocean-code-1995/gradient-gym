@@ -15,7 +15,7 @@ from gradient_gym.artifacts.writer import ExperimentWriter
 from gradient_gym.cli import main as cli
 from gradient_gym.config.models.recipe import load_recipe
 from gradient_gym.config.profiles import resolve_profile
-from gradient_gym.pipeline import experiment
+from gradient_gym.pipeline import experiment, lifecycle, processes
 
 
 def parent(root, case):
@@ -121,7 +121,7 @@ def adapters(tmp_path, monkeypatch):
         {"origin": origin, "x-gg": client.get("/api/session").json()["token"]}
     )
     launch = Mock(return_value=Mock(pid=100))
-    monkeypatch.setattr(experiment, "subprocess", Mock(Popen=launch))
+    monkeypatch.setattr(processes, "subprocess", Mock(Popen=launch))
     monkeypatch.setattr(cli, "wait", lambda path: None)
     return client, launch
 
@@ -261,7 +261,6 @@ def test_baseline_policy_and_failed_child(tmp_path, monkeypatch, action, expecte
     save(child.path / "request.json", {**req, "action": action, "source": w.run_id})
     info = read(evaluation_dir(w.path, w.run_id) / "protocol.json")
     monkeypatch.setattr(experiment, "protocol", lambda *_: info)
-    monkeypatch.setattr(experiment, "ROOT", tmp_path)
     calls = []
 
     def stage(path, source, name):
@@ -276,7 +275,7 @@ def test_baseline_policy_and_failed_child(tmp_path, monkeypatch, action, expecte
         ValueError if changed else RuntimeError,
         match="changed" if changed else "stage failed",
     ):
-        experiment.execute(child.path)
+        lifecycle.execute(child.path)
     assert calls == expected
     assert load_manifest(child.path).status == "failed"
     assert not (evaluation_dir(w.path, child.run_id) / "manifest.json").exists()

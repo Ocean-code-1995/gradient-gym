@@ -64,11 +64,18 @@ def summary(path: Path) -> Row:
 
 def history(root: Path = ROOT) -> list[Row]:
     """List jobs newest first, ignoring non-job directories."""
-    return sorted(
-        [summary(p) for p in discover(root) if (p / "request.json").exists()],
-        key=lambda row: row["time"],
-        reverse=True,
-    )
+    rows = []
+    for path in discover(root):
+        if not (path / "request.json").exists():
+            continue
+        try:
+            rows.append(summary(path))
+        except (ValueError, TypeError, KeyError):
+            # A damaged request cannot supply a dashboard recipe. Its sealed
+            # failure remains available through the artifact reader and status.
+            if load_manifest(path).status != "failed":
+                raise
+    return sorted(rows, key=lambda row: row["time"], reverse=True)
 
 
 def evaluation_path(path: Path) -> Path:

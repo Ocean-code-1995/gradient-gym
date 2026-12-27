@@ -8,7 +8,7 @@ from gradient_gym.artifacts.layout import (
 )
 from gradient_gym.artifacts.storage import read, run_path, save
 from gradient_gym.config.profiles import EffectiveProfile
-from gradient_gym.pipeline.experiment import execute
+from gradient_gym.pipeline.lifecycle import execute
 
 
 def main() -> None:
@@ -28,10 +28,12 @@ def main() -> None:
                     read(path / "request.json")["effective"]
                 ),
             )
-        else:
+        elif sys.argv[3] in ("base", "sft"):
             from gradient_gym.evaluation.harness import evaluate
 
             evaluate(source, evaluation_dir(source, identity(path)), sys.argv[3], path)
+        else:
+            raise ValueError("Unknown worker stage")
     except Exception as exc:
         from gradient_gym.artifacts.storage import redact
 

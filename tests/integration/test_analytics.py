@@ -15,14 +15,14 @@ from gradient_gym.config.models.recipe import load_recipe
 from gradient_gym.config.profiles import QUICK
 from gradient_gym.evaluation.comparison.paired import persist, replay
 from gradient_gym.pipeline.analysis import analyze
-from gradient_gym.pipeline.experiment import smoke
 from gradient_gym.pipeline.history import details, evaluation_path, history
+from gradient_gym.pipeline.smoke import smoke
 
 
 def test_portable_evaluation(tmp_path, monkeypatch):
     now = datetime(2025, 1, 1, 23, 59, tzinfo=UTC)
     root = tmp_path / "original"
-    monkeypatch.setattr("gradient_gym.pipeline.experiment.time.sleep", lambda _: None)
+    monkeypatch.setattr("gradient_gym.pipeline.smoke.time.sleep", lambda _: None)
     cfg = load_recipe(Path("configs/experiments/mbpp-sft.yaml")).model_dump()
     keys = []
     for name in ["one", "two"]:

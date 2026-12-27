@@ -13,12 +13,26 @@ from .redaction import redact
 from .serialization import Row, atomic_text, read, save
 
 
+def _request_metadata(path: Path, status: str) -> Row:
+    """Preserve damaged request bytes while allowing failure publication."""
+    try:
+        request = component(path, "request.json")
+        req = read(request) if request.exists() else {}
+        keep = req.get("recipe", {}).get("artifacts", {}).get("save", {})
+        if not isinstance(keep, dict):
+            raise ValueError("Invalid retention settings")
+        return req
+    except (ValueError, AttributeError):
+        if status != "failed":
+            raise
+        return {}
+
+
 def prepare_manifest(
     path: Path, record: Manifest, status: str, values: Row, clock: float
 ) -> Manifest:
     """Record local retention separately from a remote reference verified at import."""
-    request = component(path, "request.json")
-    req = read(request) if request.exists() else {}
+    req = _request_metadata(path, status)
     recipe = req.get("recipe", {})
     keep = recipe.get("artifacts", {}).get("save", {})
     if not keep.get("prepared_dataset", True) and req.get("action") != "prepare":
