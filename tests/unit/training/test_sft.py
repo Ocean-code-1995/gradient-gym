@@ -18,7 +18,14 @@ from gradient_gym.training.sft import SupervisedFineTuning
         (False, False, -1, "no", None),
     ],
 )
-def test_sft_settings(tmp_path, quick, valid, steps, strategy, interval):
+def test_sft_settings(
+    tmp_path: Path,
+    quick: bool,
+    valid: bool,
+    steps: int,
+    strategy: str,
+    interval: int | None,
+) -> None:
     recipe = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
     if not valid:
         recipe.training.eval_steps = None
@@ -43,7 +50,7 @@ def test_sft_settings(tmp_path, quick, valid, steps, strategy, interval):
     assert args.logging_steps == 1
 
 
-def test_recorded_cadence(tmp_path):
+def test_recorded_cadence(tmp_path: Path) -> None:
     recipe = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
     effective = resolve_profile(recipe, "quick").model_copy(update={"eval_steps": 3})
     context = RunContext(tmp_path, recipe, effective)

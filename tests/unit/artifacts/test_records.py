@@ -2,6 +2,8 @@
 
 import shutil
 from datetime import datetime
+from pathlib import Path
+from typing import Never
 
 import pyarrow as pa
 import pytest
@@ -11,7 +13,7 @@ from gradient_gym.artifacts.layout import component, stamp
 from gradient_gym.artifacts.storage import events
 
 
-def test_records(tmp_path):
+def test_records(tmp_path: Path) -> None:
     when = datetime.fromisoformat("2026-07-16T00:01:00+02:00")
     key = "a" * 32
     assert stamp(when, "Full SFT", key) == "2026-07-15/220100_full-sft_aaaaaaaa"
@@ -51,21 +53,21 @@ def test_records(tmp_path):
 @pytest.mark.parametrize(
     ("exc", "status"), [(RuntimeError, "failed"), (InterruptedError, "cancelled")]
 )
-def test_exception(tmp_path, exc, status):
+def test_exception(tmp_path: Path, exc: type[Exception], status: str) -> None:
     with pytest.raises(exc), ExperimentWriter("test", root_dir=tmp_path) as writer:
         raise exc("token=secret")
     assert ExperimentReader(tmp_path).get_run(writer.run_id)["status"] == status
     assert "secret" not in (writer.path / "manifest.json").read_text()
 
 
-def test_unsafe(tmp_path):
+def test_unsafe(tmp_path: Path) -> None:
     (tmp_path / "link").symlink_to(tmp_path.parent)
     for name in ("../outside", "link/child", "/abs"):
         with pytest.raises(ValueError):
             component(tmp_path, name)
 
 
-def test_retry_publication(tmp_path, monkeypatch):
+def test_retry_publication(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from gradient_gym.artifacts import writer
     from gradient_gym.artifacts.storage import save
 
@@ -73,10 +75,10 @@ def test_retry_publication(tmp_path, monkeypatch):
     w.log_metrics("training", 1, loss=0.5)
     save(w.path / ".live/pid.json", 12345)
 
-    def disk_full(*_):
+    def disk_full(*_: object) -> Never:
         raise OSError("full")
 
-    def gone(*_):
+    def gone(*_: object) -> Never:
         raise ProcessLookupError()
 
     with monkeypatch.context() as patch:
@@ -98,7 +100,7 @@ def test_retry_publication(tmp_path, monkeypatch):
     assert writer.recover(interrupted.path) == "interrupted"
 
 
-def test_retention_and_schema(tmp_path):
+def test_retention_and_schema(tmp_path: Path) -> None:
     from gradient_gym.artifacts.layout import file
     from gradient_gym.artifacts.storage import read, save
 
@@ -131,7 +133,7 @@ def test_retention_and_schema(tmp_path):
         ExperimentReader(tmp_path).get_run(w.run_id)
 
 
-def test_output_is_directory(tmp_path):
+def test_output_is_directory(tmp_path: Path) -> None:
     from gradient_gym.artifacts.layout import check_destination
 
     f = tmp_path / "file"
@@ -141,7 +143,9 @@ def test_output_is_directory(tmp_path):
 
 
 @pytest.mark.parametrize("empty", [True, False])
-def test_metric_schema_survives_empty_and_null_histories(tmp_path, empty):
+def test_metric_schema_survives_empty_and_null_histories(
+    tmp_path: Path, empty: bool
+) -> None:
     reader = ExperimentReader(tmp_path)
     with ExperimentWriter("sparse", root_dir=tmp_path) as writer:
         if not empty:
@@ -164,7 +168,7 @@ def test_metric_schema_survives_empty_and_null_histories(tmp_path, empty):
     assert reader.verify(writer.run_id) == []
 
 
-def test_journal_boundaries_and_final_flush(tmp_path):
+def test_journal_boundaries_and_final_flush(tmp_path: Path) -> None:
     import json
 
     with ExperimentWriter("cursor", root_dir=tmp_path) as writer:
@@ -187,7 +191,9 @@ def test_journal_boundaries_and_final_flush(tmp_path):
     assert ExperimentReader(tmp_path).verify(writer.run_id) == []
 
 
-def test_failed_journal_refresh_keeps_prior_snapshot(tmp_path, monkeypatch):
+def test_failed_journal_refresh_keeps_prior_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from pathlib import Path
 
     from gradient_gym.artifacts.events import refresh_journal
@@ -201,10 +207,10 @@ def test_failed_journal_refresh_keeps_prior_snapshot(tmp_path, monkeypatch):
         writer.log_metrics("training", step, loss=1)
     replace = Path.replace
 
-    def fail_journal(source, dest):
+    def fail_journal(source: Path, dest: Path) -> None:
         if dest == journal:
             raise OSError("snapshot failed")
-        return replace(source, dest)
+        replace(source, dest)
 
     with monkeypatch.context() as patch:
         patch.setattr(Path, "replace", fail_journal)
@@ -219,7 +225,9 @@ def test_failed_journal_refresh_keeps_prior_snapshot(tmp_path, monkeypatch):
     assert ExperimentReader(tmp_path).verify(writer.run_id) == []
 
 
-def test_worker_output_follows_commit_and_is_redacted(tmp_path, monkeypatch):
+def test_worker_output_follows_commit_and_is_redacted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import json
 
     from gradient_gym.artifacts.events import publication
@@ -229,7 +237,7 @@ def test_worker_output_follows_commit_and_is_redacted(tmp_path, monkeypatch):
     monkeypatch.setattr(publication, "OUTPUT", tmp_path)
     observed = []
 
-    def inspect(line, *, flush):
+    def inspect(line: str, *, flush: bool) -> None:
         assert flush
         assert line.startswith("GG_EVENT ")
         observed.append(json.loads(line.removeprefix("GG_EVENT ")))
@@ -246,7 +254,7 @@ def test_worker_output_follows_commit_and_is_redacted(tmp_path, monkeypatch):
     assert len(observed) == 1
 
 
-def test_event_dependencies_are_one_way():
+def test_event_dependencies_are_one_way() -> None:
     import ast
     from pathlib import Path
 

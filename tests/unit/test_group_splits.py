@@ -24,7 +24,7 @@ DEVELOPMENT = EffectiveProfile(
 @pytest.mark.parametrize(
     "validation,test", [(0, 0), (0.1, 0), (0.1, 0.1), (0.25, 0.25)]
 )
-def test_group_invariants(seed, validation, test):
+def test_group_invariants(seed: int, validation: float, test: float) -> None:
     spec = Split(
         train=1 - validation - test, validation=validation, test=test, seed=seed
     )
@@ -51,7 +51,7 @@ def test_group_invariants(seed, validation, test):
                 partition(set(ids), spec, QUICK)
 
 
-def test_seed_changes_allocation_not_group_counts():
+def test_seed_changes_allocation_not_group_counts() -> None:
     ids = set(range(100))
     spec = Split(train=0.8, validation=0.1, test=0.1)
     first = partition(ids, spec, DEVELOPMENT)

@@ -12,7 +12,7 @@ from gradient_gym.pipeline.quotes import Request, review
 from gradient_gym.training.registry import resolve_training_method
 
 
-def test_lazy_resolution():
+def test_lazy_resolution() -> None:
     subprocess.run(
         [
             sys.executable,
@@ -37,19 +37,24 @@ assert not {'torch', 'trl', 'transformers', 'datasets', 'huggingface_hub'} & sys
     )
 
 
-def test_unsupported_method_before_provider_access(tmp_path):
+def test_unsupported_method_before_provider_access(tmp_path: Path) -> None:
     recipe = load_recipe(Path("configs/experiments/mbpp-hf.yaml"))
-    request = Request(stage="training", recipe=recipe)
+    request = Request(source=None, stage="training", recipe=recipe)
     request.recipe.training.method = "dpo"
     with pytest.raises(ValueError, match=r"training\.method.*dpo.*sft"):
-        review(object(), tmp_path, request)
+        review(object(), tmp_path, request)  # type: ignore[arg-type]  # Deliberately no provider.
     with pytest.raises(ValueError, match=r"training\.method.*dpo.*sft"):
         resolve_training_method("dpo")
     assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize("command", [["run"], ["jobs", "review"]])
-def test_cli_rejects_method_before_loss(tmp_path, monkeypatch, capsys, command):
+def test_cli_rejects_method_before_loss(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: list[str],
+) -> None:
     text = Path("configs/experiments/mbpp-hf.yaml").read_text()
     invalid = tmp_path / "bad.yaml"
     invalid.write_text(text.replace("method: sft", "method: dpo"))
