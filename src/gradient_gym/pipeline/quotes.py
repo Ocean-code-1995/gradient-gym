@@ -5,7 +5,7 @@ import re
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -22,11 +22,7 @@ from gradient_gym.data.loaders.mbpp import (
 )
 from gradient_gym.data.splitting.grouped import allocate_groups
 from gradient_gym.execution.deployment import COURSE_REV, COURSE_SHA, IMAGE, bundle
-from gradient_gym.execution.providers.huggingface import (
-    catalog,
-    private_model,
-    writer_token,
-)
+from gradient_gym.execution.providers.contracts import Services
 
 
 class Request(BaseModel):
@@ -86,7 +82,7 @@ def pinned(value: str) -> str:
     return value
 
 
-def resolve_inputs(api: Any, root: Path, req: Request, account: str) -> Row:
+def resolve_inputs(api: Services, root: Path, req: Request, account: str) -> Row:
     """Check personal ownership, pinned dependencies and candidate lineage."""
     cfg = req.recipe.model_copy(deep=True)
     model = cfg.artifacts.model
@@ -113,21 +109,17 @@ def resolve_inputs(api: Any, root: Path, req: Request, account: str) -> Row:
             ):
                 raise ValueError("Evaluation must use the saved training configuration")
             extra.update(revision=pinned(saved["revision"]), files=saved["files"])
-            private_model(api, repo, extra["revision"])
+            api.repository.files(repo, extra["revision"])
         else:
-            info = private_model(api, repo)
-            if any(f.rfilename != ".gitattributes" for f in info.siblings):
-                raise ValueError("Use an empty private output repository")
-            api.auth_check(repo_id=repo, write=True, token=writer_token())
-            extra["initial"] = info.sha
+            extra["initial"] = api.repository.output_revision(repo)
         cfg.model.revision = pinned(
-            api.model_info(cfg.model.name, revision=cfg.model.revision).sha
+            api.repository.revision(cfg.model.name, cfg.model.revision)
         )
         cfg.data.revision = pinned(
-            api.dataset_info(COURSE, revision=cfg.data.revision).sha
+            api.repository.revision(COURSE, cfg.data.revision, dataset=True)
         )
         cfg.data.benchmark_revision = pinned(
-            api.dataset_info(MBPP, revision=cfg.data.benchmark_revision).sha
+            api.repository.revision(MBPP, cfg.data.benchmark_revision, dataset=True)
         )
         if req.stage == "training":
             effective = resolve_profile(cfg, req.profile)
@@ -153,7 +145,13 @@ def request_identity(root: Path, req: Request) -> str:
     return digest([str(root.resolve()), req.model_dump()])
 
 
-def review(api: Any, root: Path, req: Request) -> tuple[Row, bytes]:
+def _cost(hourly: float, minutes: int, increment: int) -> float:
+    """Round runtime up to whole billing increments before pricing."""
+    units = (minutes * 60 + increment - 1) // increment
+    return round(units * increment * hourly / 3600, 8)
+
+
+def review(api: Services, root: Path, req: Request) -> tuple[Row, bytes]:
     """Resolve a single paid stage. No reservation or remote writes."""
     validate(req)
     check_destination(root)
@@ -161,46 +159,56 @@ def review(api: Any, root: Path, req: Request) -> tuple[Row, bytes]:
     spec = execution.evaluation if req.stage == "evaluation" else execution.training
     if not spec or spec.minutes > 1440:
         raise ValueError("Choose hardware and timeout up to 24h")
-    data = catalog(api)
-    account = data["account"]
+    if not isinstance(api, Services) or api.provider != execution.provider:
+        raise ValueError("Select a provider with paid job controls")
+    data = api.discovery.catalog()
+    account = data.account
     if not account:
         raise ValueError("Run hf auth login first")
-    if data["credits"] is None:
+    if data.credits is None:
         raise ValueError("Read billing permission required to verify credits")
-    if any(
-        (job.labels or {}).get("gradient-gym") == req.key
-        for job in api.list_jobs(namespace=account, labels={"gradient-gym": req.key})
-    ):
+    if api.jobs.find(account, req.key):
         raise ValueError(
             "Request already exists on Hugging Face. Sync the original run."
         )
-    offer = next((o for o in data["offers"] if o["sku"] == spec.hardware), None)
+    offer = next(
+        (
+            o
+            for o in data.offers
+            if o.provider == api.provider
+            and o.currency == "USD"
+            and o.sku == spec.hardware
+        ),
+        None,
+    )
     if (
         not offer
-        or offer["count"] != 1
-        or offer["stock"] not in ("available", "low")
-        or not offer["hourly"]
+        or offer.expires <= time.time()
+        or offer.count != 1
+        or offer.stock not in ("available", "low")
+        or not offer.hourly
     ):
         raise ValueError("Select an available priced single GPU")
     minimum = {"training": 40, "evaluation": 24, "probe": 1}[req.stage]
-    if (offer["vram"] or 0) < minimum or offer["gpu"].upper() in ("T4", "V100"):
+    if (offer.vram or 0) < minimum or offer.gpu.upper() in ("T4", "V100"):
         raise ValueError("Insufficient or unknown VRAM or incompatible BF16 GPU")
     minutes = 5 if req.stage == "probe" else spec.minutes
-    exposure = round(offer["hourly"] * minutes / 60, 8)
+    increment = offer.increment_seconds
+    exposure = _cost(offer.hourly, minutes, increment)
     assert execution.budget
     if exposure > execution.budget.max_estimated_cost_usd:
         raise ValueError("Timeout exposure exceeds budget")
-    if data["credits"] < exposure:
+    if data.credits < exposure:
         raise ValueError("Insufficient credits for timeout exposure")
     payload = resolve_inputs(api, root, req, account)
     archive, names = bundle(payload)
     estimate = (
         30
-        if req.stage == "evaluation" and offer["gpu"] == "L4"
+        if req.stage == "evaluation" and offer.gpu == "L4"
         else 12
         if req.stage == "training"
         and req.profile == "development"
-        and offer["gpu"] == "A100"
+        and offer.gpu == "A100"
         else None
     )
     plan = {
@@ -208,21 +216,25 @@ def review(api: Any, root: Path, req: Request) -> tuple[Row, bytes]:
         "request_identity": request_identity(root, req),
         "image": IMAGE,
         "sha256": hashlib.sha256(archive).hexdigest(),
-        "bucket": account + "/gg-" + req.key,
+        "bucket": api.transfers.destination(account, req.key),
         "sku": spec.hardware,
-        "gpu": offer["gpu"],
+        "gpu": offer.gpu,
         "minutes": minutes,
-        "hourly": offer["hourly"],
+        "hourly": offer.hourly,
         "exposure": exposure,
-        "estimate": round(estimate * offer["hourly"] / 60, 4) if estimate else None,
+        "unit": offer.unit,
+        "increment_seconds": increment,
+        "estimate": round(_cost(offer.hourly, estimate, increment), 4)
+        if estimate
+        else None,
         "expires": req.issued + 300,
         "bytes": len(archive),
         "bundle_files": names,
-        "stock": offer["stock"],
-        "vram": offer["vram"],
+        "stock": offer.stock,
+        "vram": offer.vram,
     }
     return {
         **plan,
         "approval": digest([str(root.resolve()), plan]),
-        "credits": data["credits"],
+        "credits": data.credits,
     }, archive

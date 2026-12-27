@@ -24,7 +24,7 @@ from gradient_gym.pipeline.remote_results import download
 
 def test_quote_and_dispatch(tmp_path, request_job):
     api = Fake()
-    plan, data = review(api, tmp_path, request_job)
+    plan, data = review(api.services, tmp_path, request_job)
     assert not api.writes and not api.jobs and not list(tmp_path.iterdir())
     assert plan["exposure"] == 1.2
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -40,18 +40,18 @@ def test_quote_and_dispatch(tmp_path, request_job):
     )
     api.machine.unit_cost_usd = 0.05
     with pytest.raises(ValueError, match="changed"):
-        submit_remote(api, tmp_path, request_job, plan["approval"])
+        submit_remote(api.services, tmp_path, request_job, plan["approval"])
     assert not api.writes
     api.machine.unit_cost_usd = 0.04
     api.lost = True
-    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    key = submit_remote(api.services, tmp_path, request_job, plan["approval"])
     path = locate(key, tmp_path)
     assert read(path / "remote.json")["job_id"] is None
-    assert submit_remote(api, tmp_path, request_job, plan["approval"]) == key
+    assert submit_remote(api.services, tmp_path, request_job, plan["approval"]) == key
     assert len(api.jobs) == 1
-    assert sync(api, path, True)["cancel_pending"]
+    assert sync(api.services, path, True)["cancel_pending"]
     api.jobs[0].status.stage = "CANCELED"
-    assert sync(api, path)["released"]
+    assert sync(api.services, path)["released"]
     assert load_manifest(path).status == "cancelled"
 
 
@@ -78,7 +78,7 @@ def test_fail_closed(tmp_path, request_job, field):
     if field == "permission":
         api.get_credits = None
     with pytest.raises(ValueError):
-        review(api, tmp_path, request_job)
+        review(api.services, tmp_path, request_job)
     assert not api.writes and not api.jobs
 
 
@@ -91,10 +91,10 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
     interval = 2 if known else 3
     changed = original.model_copy(update={"eval_steps": interval})
     monkeypatch.setattr(profiles, "QUICK", changed)
-    plan, archive = review(api, tmp_path, request_job)
+    plan, archive = review(api.services, tmp_path, request_job)
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
         assert json.loads(z.read("job.json"))["effective"] == changed.model_dump()
-    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    key = submit_remote(api.services, tmp_path, request_job, plan["approval"])
     path = locate(key, tmp_path)
     assert read(path / "config/overrides.json") == changed.overrides("training")
     monkeypatch.setattr(profiles, "QUICK", original)
@@ -117,7 +117,7 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
     api.logs = ["GG_EVENT invalid"] + [
         "GG_EVENT " + json.dumps(rows[i]) for i in [2, 0, 0]
     ]
-    sync(api, path)
+    sync(api.services, path)
     assert len(events(path)) == 2
     api.logs = []
     api.jobs[0].status.stage = "COMPLETED"
@@ -149,7 +149,7 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
         "seconds": 60,
         "parameters": 1700000000,
     }
-    info = sync(api, path)
+    info = sync(api.services, path)
     assert load_manifest(path).status == "succeeded"
     checkpoint = read(path / "checkpoints/manifest.json")
     assert not checkpoint["retained"]
@@ -159,14 +159,14 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
     }
     assert len(events(path)) == len(rows) + 2 and len(api.jobs) == 1
     assert not (tmp_path / "downloads").exists()
-    assert (download(api, path) / "config.json").read_bytes() == b"{}"
+    assert (download(api.services, path) / "config.json").read_bytes() == b"{}"
     monkeypatch.setattr(
         "gradient_gym.pipeline.quotes.course_group_count",
         lambda _: pytest.fail("Evaluation read training IDs"),
     )
     evaluation = Request(recipe=info["recipe"], stage="evaluation", source=key)
-    quote, _ = review(api, tmp_path, evaluation)
-    ev = submit_remote(api, tmp_path, evaluation, quote["approval"])
+    quote, _ = review(api.services, tmp_path, evaluation)
+    ev = submit_remote(api.services, tmp_path, evaluation, quote["approval"])
     assert api.jobs[-1].options["secrets"] is None
     assert all(
         v.read_only for v in api.jobs[-1].options["volumes"] if v.type == "model"
@@ -201,7 +201,9 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
             "[compare] /models/sft - /models/base: +0.0 problems better/worse/tied 1/2/254",
         ],
     }
-    assert sync(api, locate(ev, tmp_path))["comparison"].startswith("[compare]")
+    assert sync(api.services, locate(ev, tmp_path))["comparison"].startswith(
+        "[compare]"
+    )
     assert load_manifest(locate(ev, tmp_path)).status == "succeeded"
     folder = evaluation_dir(path, ev)
     meta = load_manifest(folder).metadata
@@ -215,14 +217,14 @@ def test_backfill_and_evaluate(tmp_path, request_job, known, monkeypatch):
 
 def test_api_quote(tmp_path, request_job, monkeypatch):
     api = Fake()
-    monkeypatch.setattr("gradient_gym.api.jobs.client", lambda: api)
+    monkeypatch.setattr("gradient_gym.api.jobs.client", lambda: api.services)
     url = "http://127.0.0.1:8765"
     client = TestClient(build(8765, tmp_path), base_url=url)
     headers = {"origin": url, "x-gg": client.get("/api/session").json()["token"]}
     resp = client.post(
         "/api/jobs/review?root=custom", json=request_job.model_dump(), headers=headers
     )
-    assert resp.json() == review(api, tmp_path, request_job)[0]
+    assert resp.json() == review(api.services, tmp_path, request_job)[0]
     request_job.recipe.data.split.train = 0.99
     request_job.recipe.data.split.validation = 0.01
     declined = client.post(
@@ -237,8 +239,8 @@ def test_api_quote(tmp_path, request_job, monkeypatch):
 
 def test_live_gap_recovery_after_restart(tmp_path, request_job, monkeypatch):
     api = Fake()
-    plan, _ = review(api, tmp_path, request_job)
-    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    plan, _ = review(api.services, tmp_path, request_job)
+    key = submit_remote(api.services, tmp_path, request_job, plan["approval"])
     point = {
         "version": 1,
         "stage": "training",
@@ -253,7 +255,7 @@ def test_live_gap_recovery_after_restart(tmp_path, request_job, monkeypatch):
         "gradient_gym.pipeline.remote_results.backfill", lambda *_: [first]
     )
     for _ in range(2):
-        sync(api, locate(key, tmp_path))
+        sync(api.services, locate(key, tmp_path))
     _, a, b = events(locate(key, tmp_path))
     assert a["loss"] == 0.25 and b["eval_loss"] == 0.0
     reader = ExperimentReader(tmp_path)
@@ -263,7 +265,7 @@ def test_live_gap_recovery_after_restart(tmp_path, request_job, monkeypatch):
     assert live["loss"].to_pylist() == [0.25, 0.0]
     assert live["grad_norm"].to_pylist() == [None, 0.0]
     api.jobs[0].status.stage = "ERROR"
-    sync(api, locate(key, tmp_path))
+    sync(api.services, locate(key, tmp_path))
     assert load_manifest(locate(key, tmp_path)).status == "failed"
     assert live.equals(reader.read_metrics(key), check_metadata=True)
     assert len(api.jobs) == 1
@@ -272,11 +274,13 @@ def test_live_gap_recovery_after_restart(tmp_path, request_job, monkeypatch):
 def test_corrupt_receipt(tmp_path, request_job):
     api = Fake()
     request_job.stage = "probe"
-    plan, _ = review(api, tmp_path, request_job)
+    plan, _ = review(api.services, tmp_path, request_job)
     assert plan["minutes"] == 5
-    path = locate(submit_remote(api, tmp_path, request_job, plan["approval"]), tmp_path)
+    path = locate(
+        submit_remote(api.services, tmp_path, request_job, plan["approval"]), tmp_path
+    )
     api.jobs[0].status.stage = "COMPLETED"
-    sync(api, path)
+    sync(api.services, path)
     assert load_manifest(path).status == "failed"
 
 
@@ -286,7 +290,7 @@ def test_cli_review_and_decline(tmp_path, monkeypatch, request_job, capsys):
     from gradient_gym.cli import jobs
 
     api = Fake()
-    monkeypatch.setattr(jobs, "client", lambda: api)
+    monkeypatch.setattr(jobs, "client", lambda: api.services)
     monkeypatch.setattr(jobs, "load_recipe", lambda _: request_job.recipe)
     monkeypatch.setattr(
         sys, "argv", ["jobs", "review", "fixture.yaml", "--output-dir", str(tmp_path)]
@@ -307,21 +311,21 @@ def test_no_implicit_write_access(tmp_path, request_job, monkeypatch):
     api = Fake()
     monkeypatch.setenv("GG_HF_MODEL_TOKEN", "dummy-control")
     with pytest.raises(ValueError, match="distinct"):
-        review(api, tmp_path, request_job)
+        review(api.services, tmp_path, request_job)
     request_job.recipe.experiment.description = "hf_" + "z" * 30
     with pytest.raises(ValueError, match="secrets"):
-        review(api, tmp_path, request_job)
+        review(api.services, tmp_path, request_job)
     assert not api.writes
 
 
 def test_cancel_race_and_restart(tmp_path, request_job):
     api = Fake()
     request_job.stage = "probe"
-    plan, _ = review(api, tmp_path, request_job)
-    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    plan, _ = review(api.services, tmp_path, request_job)
+    key = submit_remote(api.services, tmp_path, request_job, plan["approval"])
     path = locate(key, tmp_path)
     assert api.jobs[0].options["secrets"] is None
-    assert sync(api, path, cancel=True)["cancel_pending"]
+    assert sync(api.services, path, cancel=True)["cancel_pending"]
     api.jobs[0].status.stage = "COMPLETED"
     api.outputs = {
         "version": 1,
@@ -339,9 +343,9 @@ def test_cancel_race_and_restart(tmp_path, request_job):
         "probe": {"Verified placement": "cuda:0"},
         "key": key,
     }
-    assert not sync(api, path)["cancel_pending"]
+    assert not sync(api.services, path)["cancel_pending"]
     assert load_manifest(path).status == "succeeded"
-    assert sync(api, path)["state"] == "COMPLETED"
+    assert sync(api.services, path)["state"] == "COMPLETED"
     assert len(api.jobs) == 1
 
 
@@ -351,8 +355,8 @@ def test_delayed_receipt(tmp_path, request_job, monkeypatch, arrives):
 
     api = Fake()
     request_job.stage = "probe"
-    plan, _ = review(api, tmp_path, request_job)
-    key = submit_remote(api, tmp_path, request_job, plan["approval"])
+    plan, _ = review(api.services, tmp_path, request_job)
+    key = submit_remote(api.services, tmp_path, request_job, plan["approval"])
     path = locate(key, tmp_path)
     api.jobs[0].status.stage = "COMPLETED"
 
@@ -361,11 +365,14 @@ def test_delayed_receipt(tmp_path, request_job, monkeypatch, arrives):
 
     download_receipt = api.download_bucket_files
     api.download_bucket_files = missing
-    pending = sync(api, path)
+    pending = sync(api.services, path)
     assert pending["state"] == "Synchronizing artifacts" and pending["released"]
     assert load_manifest(path).status == "running"
     deadline = pending["receipt_deadline"]
-    assert sync(api, locate(key, tmp_path), cancel=True)["receipt_deadline"] == deadline
+    assert (
+        sync(api.services, locate(key, tmp_path), cancel=True)["receipt_deadline"]
+        == deadline
+    )
     if arrives:
         api.download_bucket_files = download_receipt
         api.outputs = {
@@ -385,7 +392,7 @@ def test_delayed_receipt(tmp_path, request_job, monkeypatch, arrives):
         }
     else:
         monkeypatch.setattr("gradient_gym.pipeline.remote.time.time", lambda: deadline)
-    sync(api, path)
+    sync(api.services, path)
     assert load_manifest(path).status == ("succeeded" if arrives else "failed")
     assert len(api.jobs) == 1 and "cancel" not in api.writes
 
@@ -408,7 +415,7 @@ def test_quick_rereview_rejects_before_dispatch(
     tmp_path, request_job, monkeypatch, problem
 ):
     api = Fake()
-    quoted, _ = review(api, tmp_path, request_job)
+    quoted, _ = review(api.services, tmp_path, request_job)
     revisions = []
 
     def load(revision):
@@ -438,7 +445,7 @@ def test_quick_rereview_rejects_before_dispatch(
         "split": "4 validation",
     }[problem]
     with pytest.raises(ValueError, match=reason) as error:
-        submit_remote(api, tmp_path, request_job, quoted["approval"])
+        submit_remote(api.services, tmp_path, request_job, quoted["approval"])
     assert "private error" not in str(error.value)
     assert revisions == [("b" if problem == "revision" else "a") * 40]
     assert not api.jobs and not api.writes and not list(tmp_path.iterdir())
@@ -457,5 +464,5 @@ def test_no_quick_read_for_probe_or_full_data(
         request_job.profile = "development"
         request_job.recipe.data.split.train = 1.0
         request_job.recipe.data.split.validation = 0.0
-    plan, _ = review(Fake(), tmp_path, request_job)
+    plan, _ = review(Fake().services, tmp_path, request_job)
     assert "training_groups" not in plan

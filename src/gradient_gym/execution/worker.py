@@ -13,7 +13,7 @@ from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.config.profiles import EffectiveProfile
 from gradient_gym.execution.diagnostics import probe
 from gradient_gym.execution.launch import publish
-from gradient_gym.execution.providers.huggingface import private_model
+from gradient_gym.execution.providers.huggingface.hub import private_model
 from gradient_gym.pipeline.preparation import prepare
 from gradient_gym.pipeline.training import run_training
 

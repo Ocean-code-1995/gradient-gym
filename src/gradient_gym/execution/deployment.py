@@ -1,18 +1,12 @@
 """Deterministic private deployment. Only Python package files and the lock travel."""
 
-import hashlib
 import io
 import json
 import subprocess
 import zipfile
 from pathlib import Path
-from typing import Any
-
-from huggingface_hub import Volume
 
 from gradient_gym.artifacts.storage import Row
-
-from .providers.huggingface import writer_token
 
 IMAGE = "ghcr.io/astral-sh/uv@sha256:85d4cb1afa769a7338e095b927bee941cf5ec92266c7424b3f6c0f2748567248"
 COURSE_REV = "65b2aa74e5b3e6bb1abaea2228ee7cdb3220a4c1"
@@ -53,66 +47,3 @@ def bundle(payload: Row) -> tuple[bytes, list[str]]:
             (ROOT / "src/gradient_gym/execution/launch.py").read_bytes(),
         )
     return stream.getvalue(), names + ["job.json", "launch.py"]
-
-
-def stage_bundle(api: Any, plan: Row, data: bytes) -> None:
-    """Allocate an exclusive private bucket. Never reuse another attempt."""
-    bucket = plan["bucket"]
-    if hashlib.sha256(data).hexdigest() != plan["sha256"]:
-        raise ValueError("Bundle changed")
-    api.create_bucket(
-        bucket, private=True, exist_ok=False, description=plan["staging_owner"]
-    )
-    if not api.bucket_info(bucket).private:
-        raise ValueError("Bucket is not private")
-    api.batch_bucket_files(
-        bucket, add=[(data, "input/job.zip"), (b"ready", "output/ready")]
-    )
-
-
-def dispatch(api: Any, plan: Row) -> str:
-    """Mount private inputs read-only. Never forward a Jobs token."""
-    volumes = [
-        Volume(
-            type="bucket",
-            source=plan["bucket"],
-            path=part,
-            mount_path="/" + part,
-            read_only=part == "input",
-        )
-        for part in ("input", "output")
-    ]
-    if plan["stage"] == "evaluation":
-        volumes.append(
-            Volume(
-                type="model",
-                source=plan["repo"],
-                revision=plan["revision"],
-                mount_path="/models/sft",
-                read_only=True,
-            )
-        )
-        volumes.append(
-            Volume(
-                type="model",
-                source=plan["recipe"]["model"]["name"],
-                revision=plan["recipe"]["model"]["revision"],
-                mount_path="/models/base",
-                read_only=True,
-            )
-        )
-    return str(
-        api.run_job(
-            namespace=plan["account"],
-            image=IMAGE,
-            command=["python", "-c", BOOTSTRAP, plan["sha256"]],
-            volumes=volumes,
-            flavor=plan["sku"],
-            timeout=plan["minutes"] * 60,
-            attempts=1,
-            labels={"gradient-gym": plan["key"]},
-            secrets={"GG_UPLOAD": writer_token()}
-            if plan["stage"] == "training"
-            else None,
-        ).id
-    )

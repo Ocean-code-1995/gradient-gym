@@ -11,7 +11,7 @@ from gradient_gym.artifacts.layout import ROOT, locate
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import events, read
 from gradient_gym.config.models.recipe import Recipe, load_recipe
-from gradient_gym.execution.providers.huggingface import catalog, client
+from gradient_gym.execution.providers.huggingface import client
 from gradient_gym.pipeline.quotes import Request, review
 from gradient_gym.pipeline.remote import submit_remote, sync
 from gradient_gym.pipeline.remote_results import download
@@ -42,7 +42,7 @@ def main() -> None:
     api = client()
     try:
         if args.operation == "catalog":
-            out.print(catalog(api))
+            out.print(api.discovery.catalog().model_dump())
             return
         if not args.target:
             parser.error("Provide a recipe or run ID")

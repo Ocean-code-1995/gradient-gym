@@ -4,15 +4,13 @@ import fcntl
 import json
 import time
 from pathlib import Path
-from typing import Any
-
-from huggingface_hub.errors import EntryNotFoundError
 
 from gradient_gym.artifacts import ExperimentWriter
 from gradient_gym.artifacts.layout import component
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import Row, events, read, save
 from gradient_gym.execution.contracts import ReceiptError
+from gradient_gym.execution.providers.contracts import JobRef, Services, Status
 
 from .remote_results import ReceiptPending, complete, ingest
 from .remote_submission import fail_staging
@@ -21,41 +19,30 @@ from .remote_submission import submit_remote as submit_remote
 RECEIPT_GRACE_SECONDS = 300
 
 
-def _matches(job: Any, plan: Row) -> bool:
-    """Require both the attempt label and provider-reported account."""
-    return (
-        getattr(getattr(job, "owner", None), "name", None) == plan["account"]
-        and (job.labels or {}).get("gradient-gym") == plan["key"]
-        and isinstance(job.id, str)
-        and bool(job.id)
-    )
-
-
-def reconcile(api: Any, plan: Row) -> Any:
+def reconcile(api: Services, plan: Row) -> Status:
     """Inspect a known ID or a unique owned match. Never dispatch on refresh."""
-    account = plan["account"]
+    account, key = plan["account"], plan["key"]
     job_id = plan["job_id"]
     if job_id is None:
-        jobs = [
-            job
-            for job in api.list_jobs(
-                namespace=account, labels={"gradient-gym": plan["key"]}
-            )
-            if (job.labels or {}).get("gradient-gym") == plan["key"]
-        ]
-        if len(jobs) != 1 or not _matches(jobs[0], plan):
+        jobs = api.jobs.find(account, key)
+        if (
+            len(jobs) != 1
+            or jobs[0].account != account
+            or jobs[0].key != key
+            or not jobs[0].job_id
+        ):
             raise ValueError(
                 "Uncertain submission. Inspect Jobs manually; no automatic retry."
             )
-        job_id = jobs[0].id
-    job = api.inspect_job(namespace=account, job_id=job_id)
-    if not _matches(job, plan) or job.id != job_id:
+        job_id = jobs[0].job_id
+    job = api.jobs.status(account, job_id)
+    if job.reference != JobRef(account, key, job_id):
         raise ValueError("Provider identity mismatch")
     plan["job_id"] = job_id
     return job
 
 
-def _read_attempt(remote: Path, key: str) -> Row:
+def _read_attempt(api: Services, remote: Path, key: str) -> Row:
     """Treat missing or contradictory evidence as unknown, never as safe staging."""
     try:
         plan = read(remote)
@@ -66,8 +53,11 @@ def _read_attempt(remote: Path, key: str) -> Row:
     if (
         not isinstance(plan, dict)
         or plan.get("key") != key
+        or not isinstance(plan.get("recipe"), dict)
+        or not isinstance(plan["recipe"].get("execution"), dict)
+        or plan["recipe"]["execution"].get("provider") != api.provider
         or not isinstance(plan.get("account"), str)
-        or plan.get("bucket") != f"{plan['account']}/gg-{key}"
+        or plan.get("bucket") != api.transfers.destination(plan["account"], key)
         or not isinstance(plan.get("state"), str)
         or "job_id" not in plan
         or (
@@ -86,13 +76,13 @@ def _read_attempt(remote: Path, key: str) -> Row:
     return plan
 
 
-def sync(api: Any, path: Path, cancel: bool = False) -> Row:
+def sync(api: Services, path: Path, cancel: bool = False) -> Row:
     """Serialize recovery, cancellation and receipt publication with dispatch."""
     with component(path, ".live/monitor.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         record = load_manifest(path)
         remote = component(path, "remote.json")
-        plan = _read_attempt(remote, record.run_id)
+        plan = _read_attempt(api, remote, record.run_id)
         if record.status != "running":
             return plan
         writer = ExperimentWriter.attach(path)
@@ -101,7 +91,7 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
         if rows and rows[-1].get("status") in {"failed", "cancelled", "succeeded"}:
             writer.finish(rows[-1]["status"])
             return plan
-        if api.whoami()["name"] != plan["account"]:
+        if api.jobs.account() != plan["account"]:
             raise ValueError("Switch to the original HF account")
         if (
             plan.get("dispatch_attempted") is False
@@ -127,15 +117,13 @@ def sync(api: Any, path: Path, cancel: bool = False) -> Row:
     return plan
 
 
-def _poll(api: Any, writer: ExperimentWriter, plan: Row) -> None:
+def _poll(api: Services, writer: ExperimentWriter, plan: Row) -> None:
     path = writer.path
     remote = path / "remote.json"
     job = reconcile(api, plan)
-    args = {"namespace": plan["account"], "job_id": plan["job_id"]}
-    state = job.status.stage
-    if getattr(job, "started_at", None):
-        end = job.finished_at.timestamp() if job.finished_at else time.time()
-        plan["elapsed_seconds"] = max(0, int(end - job.started_at.timestamp()))
+    state = job.state
+    if job.elapsed_seconds is not None:
+        plan["elapsed_seconds"] = job.elapsed_seconds
     terminal = state in {"COMPLETED", "CANCELED", "DELETED", "ERROR"}
     if plan["released"] and not terminal:
         raise ValueError("Provider terminal status changed; inspect Jobs manually")
@@ -144,20 +132,22 @@ def _poll(api: Any, writer: ExperimentWriter, plan: Row) -> None:
         plan["cancel_pending"] = False
     save(remote, plan)
     if plan["cancel_pending"] and not plan.get("cancel_sent"):
-        api.cancel_job(**args)
+        api.jobs.cancel(job.reference)
         plan["cancel_sent"] = True
         save(remote, plan)
-    _sync_events(api, path, plan, args, terminal)
+    _sync_events(api, path, plan, job.reference, terminal)
     if terminal:
         _finish(api, writer, plan)
 
 
-def _sync_events(api: Any, path: Path, plan: Row, args: Row, terminal: bool) -> None:
+def _sync_events(
+    api: Services, path: Path, plan: Row, ref: JobRef, terminal: bool
+) -> None:
     state = plan["state"]
     lines = []
     log_error = False
     try:
-        for line in api.fetch_job_logs(**args, follow=False):
+        for line in api.jobs.logs(ref):
             if "GG_EVENT " in line:
                 try:
                     lines.append(json.loads(line.split("GG_EVENT ", 1)[1]))
@@ -180,7 +170,7 @@ def _sync_events(api: Any, path: Path, plan: Row, args: Row, terminal: bool) -> 
             ingest(path, [*lines, *recovered])
 
 
-def _finish(api: Any, writer: ExperimentWriter, plan: Row) -> None:
+def _finish(api: Services, writer: ExperimentWriter, plan: Row) -> None:
     path = writer.path
     remote = path / "remote.json"
     state = plan["state"]
@@ -209,7 +199,6 @@ def _finish(api: Any, writer: ExperimentWriter, plan: Row) -> None:
             TypeError,
             ValueError,
             FileNotFoundError,
-            EntryNotFoundError,
         ) as exc:
             writer.finish(
                 "failed",
