@@ -291,6 +291,7 @@ header {
   overflow-wrap: anywhere;
 }
 
+.setup-fields,
 .compute fieldset {
   border: 0;
   padding: 0;

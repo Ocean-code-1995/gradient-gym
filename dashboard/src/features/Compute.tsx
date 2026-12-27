@@ -85,7 +85,13 @@ export function Compute({
   config,
   profile,
   source,
-}: { config: Recipe; profile: string; source?: string } & Props) {
+}: {
+  config: Recipe;
+  profile: string;
+  generation?: number;
+  change?: (fn: (r: Recipe) => void) => void;
+  source?: string;
+} & Props) {
   const info = useCatalog(token);
   const defaults = settings.safeParse(config).data?.execution;
   const [training, train] = useState("a100-large");
