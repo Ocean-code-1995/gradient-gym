@@ -214,3 +214,30 @@ def test_seed_sequence_and_protocol_mismatch():
         compare([rows[0], dict(rows[1], seed=0)], spec)
     with pytest.raises(ValueError, match="incompatible"):
         compare(rows, dict(spec, scoring_policy="different"))
+
+
+def test_reviewed_profile(tmp_path, monkeypatch):
+    monkeypatch.setattr("gradient_gym.api.app.ROOT", tmp_path)
+    origin = "http://127.0.0.1:8765"
+    client = TestClient(build(8765), base_url=origin)
+    headers = {"origin": origin, "x-gg": client.get("/api/session").json()["token"]}
+    cfg = recipe()
+    job = {
+        "recipe": cfg.model_dump(),
+        "profile": "quick",
+        "action": "run",
+        "key": "a" * 32,
+    }
+    preview = client.post("/api/preview", headers=headers, json=job).json()
+    assert preview["effective"] == QUICK.model_dump()
+    job["effective"] = {**preview["effective"], "eval_steps": 3}
+    assert client.post("/api/runs", headers=headers, json=job).status_code == 400
+    del job["effective"]
+    cfg.data.split.train = 1
+    cfg.data.split.validation = 0
+    cfg.training.eval_steps = None
+    job.update(recipe=cfg.model_dump(), profile="development")
+    effective = client.post("/api/preview", headers=headers, json=job).json()[
+        "effective"
+    ]
+    assert effective["eval_steps"] is None and effective["attempts"] == 0

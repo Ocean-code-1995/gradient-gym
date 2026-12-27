@@ -24,6 +24,7 @@ from gradient_gym.artifacts.layout import (
 from gradient_gym.artifacts.reader import ExperimentReader
 from gradient_gym.artifacts.storage import Row, events, read
 from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
+from gradient_gym.config.profiles import EffectiveProfile, resolve_profile
 from gradient_gym.execution.hardware import probe
 from gradient_gym.pipeline.analysis import analyze
 from gradient_gym.pipeline.experiment import submit
@@ -44,11 +45,21 @@ class Selection(BaseModel):
     draws: Literal[5000, 10000] = 5000
 
 
+class Preview(BaseModel):
+    """Local destination, available bytes and the effective experiment schedule."""
+
+    path: str
+    free: int
+    warning: str
+    effective: EffectiveProfile
+
+
 class Job(BaseModel):
     """A single idempotent request."""
 
     recipe: Recipe
     profile: Profile
+    effective: EffectiveProfile | None = None
     action: Literal[
         "run", "validate", "prepare", "baseline", "resume", "evaluate", "fresh"
     ]
@@ -124,7 +135,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
         return recipe.model_dump()
 
     @app.post("/api/preview")
-    def preview(job: Job, root: str = "default") -> Row:
+    def preview(job: Job, root: str = "default") -> Preview:
         safe(job.recipe)
         try:
             dest = selected(root)
@@ -132,7 +143,12 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
             relative = f"{slug(exp.name)}/runs/{stamp(datetime.now(UTC), exp.run_name or job.action, job.key)}"
             component(dest, relative)
             free, warning = check_destination(dest)
-            return {"path": relative, "free": free, "warning": warning}
+            return Preview(
+                path=relative,
+                free=free,
+                warning=warning,
+                effective=resolve_profile(job.recipe, job.profile),
+            )
         except (OSError, ValueError) as exc:
             raise HTTPException(400, str(exc)) from exc
 
@@ -161,6 +177,10 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
     def start(job: Job, root: str = "default") -> Row:
         safe(job.recipe)
         try:
+            if job.effective is not None and job.effective != resolve_profile(
+                job.recipe, job.profile
+            ):
+                raise ValueError("Profile changed. Review settings again.")
             if job.action in ("evaluate", "fresh", "resume"):
                 if not job.source:
                     raise ValueError("Choose a saved run")
