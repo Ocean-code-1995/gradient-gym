@@ -1,10 +1,10 @@
 # Checkpoint 1.2.1 — Engineering quality
 
-**Phase 5 · 01–07b merged · 08 awaiting acceptance.** PR numbers here are proposed work items, not GitHub issue or PR numbers.
+**Phase 5 · 01–08 merged · 09 awaiting acceptance.** PR numbers here are proposed work items, not GitHub issue or PR numbers.
 
-[Roadmap](../README.md) · [Architecture](../../architecture.md) · [Training methods](../training-methods.plan.md) · [Next: Runpod](../runpod.plan.md)
+[Roadmap](../README.md) · [Architecture](../../architecture.md) · [Training methods](../training-methods.plan.md) · [Next: Data pipeline](../data-pipeline-refactoring.plan.md) · [Then: Evaluator](../evaluator-refactoring.plan.md) · [Later: Runpod](../runpod.plan.md)
 
-The goal is to make experiments easier to trust and the code easier to extend without changing how users launch a run. Keep one Python application, an optional dashboard and portable experiment files. The audit baseline is merged main `a407c78`. Reviewed on `3ffed17` (same source tree). Each plan records its findings and proposed tests. Implementation checklists remain open.
+The goal is to make experiments easier to trust and the code easier to extend without changing how users launch a run. Keep one Python application, an optional dashboard and portable experiment files. The audit baseline is merged main `a407c78`. Reviewed on `3ffed17` (same source tree). Each plan records its findings and proposed tests. See each checklist for verification and outstanding human acceptance.
 
 ## Five phases
 
@@ -86,18 +86,18 @@ These are design decisions for the drafts, not shipped guarantees. Each Phase 3 
 | 06 → 07 | Keep approval and recovery authoritative on the server. Preserve wire compatibility or update the existing client atomically. |
 | 06/07 → 08 → 09 | Add bundle and UI tests with the behavior, run them in CI, then retire the hardware shim and forbid obsolete imports together. |
 
-### Verification and limits
+### Verification and limits (pre-implementation review)
 
 On the reviewed tree, 35 existing offline tests passed using `.venv/bin/python -B -m pytest -q -p no:cacheprovider tests/test_loop.py tests/integration/test_jobs.py tests/integration/test_analytics.py tests/integration/test_hf_worker.py`. The sandboxed run aborted importing PyTorch; the same selection passed outside the sandbox. These cover separate local components, fake Jobs, worker and report paths, not an end-to-end real Quick run or the proposed new regression cases. No paid compute, browser run or full CI matrix.
 
 ## Audit traceability
 
-These are proposed acceptance signals, not claims that fixes have shipped.
+The linked plans above record each delivery. The final offline suite covers the implemented rows below. See [09 verification](09-repository-cleanup.plan.md#implementation-and-acceptance) for clean checkout results and [08](08-architecture-enforcement.plan.md) for hosted CI. Import rules cover explicit imports, not dynamic resolution. Fake providers cannot establish CUDA, billing or course compatibility.
 
-| Finding | Owner | Evidence required |
+| Finding | Owner | Verification or deferral |
 | --- | --- | --- |
-| Mixed responsibilities and inconsistent names | 01, 09 | Review examples, canonical imports and clean reference scan |
-| All-tests scoring needs an explicit label | 02 | Preserve 1/3 for a shown-only pass; no hidden-only change |
+| Mixed responsibilities and inconsistent names | 01, 09 | Canonical imports, negative boundary tests and clean source scan |
+| All-tests scoring needs an explicit label | 02 | Scoring regression preserves 1/3 for a shown-only pass; no hidden-only change |
 | Seed formula repeated; imported reports inherit local metadata | 02 | Seed fixtures, old replay, no invented bootstrap settings |
 | Live Arrow reads omit later columns | 03a | Live/sealed schema and value equality including null and zero |
 | Storage imports analytics; writer mixes lifecycle and export | 03b | Import checks, interrupted publication, retry and manifest verification |

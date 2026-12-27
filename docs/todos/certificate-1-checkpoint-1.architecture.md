@@ -110,7 +110,7 @@ def calculate_supervision_ratio(labels: Sequence[int], ignore_index: int = -100)
 
 ## Existing hardware prototype
 
-During implementation, move the execution settings from `execution/hardware.py` to `config/models/execution.py`, resolution to `execution/devices.py`, hardware identification to `execution/capabilities.py` and placement and gradient checks to `execution/diagnostics.py`. Return a typed diagnostic result for `cli/commands/doctor.py` to render. Preserve existing CLI behavior, explicit CPU opt-in and the distinction between a local probe and an unverified remote plan.
+Execution settings live in `config/models/execution.py`, resolution in `execution/devices.py`, hardware identification in `execution/capabilities.py` and placement checks in `execution/diagnostics.py`. `cli/doctor.py` distinguishes local probes from unverified remote settings. See the [import migration](../architecture.md#hardware-diagnostics).
 
 ## End-to-end implementation sequence
 

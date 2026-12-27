@@ -11,7 +11,7 @@ from gradient_gym.artifacts.layout import file
 from gradient_gym.artifacts.storage import Row, candidate_digest, emit, save
 from gradient_gym.data.prepared import verified
 from gradient_gym.execution.cancellation import check_cancel
-from gradient_gym.execution.hardware import check_placement
+from gradient_gym.execution.diagnostics import check_placement
 from gradient_gym.models.loading import load_model
 
 from .base import RunContext, TrainingMethod, TrainingResult

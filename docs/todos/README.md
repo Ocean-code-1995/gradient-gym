@@ -12,7 +12,7 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 [Checkpoint 1](certificate-1-checkpoint-1.plan.md) spans Foundation, Phase 1 and the full-SFT path in Phase 2, including the [minimum React workspace](dashboard-ui.plan.md#checkpoint-1-workspace). These phases are engineering workstreams, not separate releases. Follow the [build order](certificate-1-checkpoint-1.architecture.md#end-to-end-implementation-sequence) and use the [parent acceptance gate](certificate-1-checkpoint-1.plan.md#end-to-end-acceptance) to decide when the first release is testable.
 
-Required: real baseline → full SFT with live train/validation loss → saved model → paired development evaluation → replayable report. Defer optional trackers, custom objectives, additional statistical tests, remote orchestration, cleanup and course submission. The frozen 257-task run is separate from iteration.
+Required: real baseline → full SFT with live train/validation loss → saved model → paired development evaluation → replayable report. Defer optional trackers, custom objectives, additional statistical tests, resource cleanup and course submission. The frozen 257-task run is separate from iteration.
 
 ## Checkpoint 1.1 — Experiment persistence, lineage and analytics
 
@@ -28,7 +28,7 @@ Required: real baseline → full SFT with live train/validation loss → saved m
 
 ## Checkpoint 1.2.1 — Engineering quality
 
-[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. Dashboard monitoring and results merged; architecture enforcement awaiting acceptance.
+[Nine engineering plans and review process](engineering-quality/README.md) · Phase 5: nine approved plans, 14 sequential PRs. 01–08 merged, including architecture enforcement. [09 · Repository cleanup](engineering-quality/09-repository-cleanup.plan.md) awaits acceptance.
 
 ## After the engineering quality series — Data and evaluation
 

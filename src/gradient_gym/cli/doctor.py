@@ -5,7 +5,8 @@ from pathlib import Path
 
 import yaml
 
-from gradient_gym.execution.hardware import Execution, probe
+from gradient_gym.config.models.execution import Execution
+from gradient_gym.execution.diagnostics import probe
 
 
 def main() -> None:
