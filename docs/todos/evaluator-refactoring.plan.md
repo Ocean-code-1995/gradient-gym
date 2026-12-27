@@ -1,6 +1,6 @@
 # Evaluator refactoring — Local benchmark execution
 
-**Awaiting acceptance · Approved from `0e4d466`.** Start after the [data pipeline refactoring](data-pipeline-refactoring.plan.md), which follows PR 09 of the [engineering quality series](engineering-quality/README.md). This is not a tenth plan in that series.
+**Merged in #21 · Awaiting acceptance · Approved from `0e4d466`.** Start after the [data pipeline refactoring](data-pipeline-refactoring.plan.md), which follows PR 09 of the [engineering quality series](engineering-quality/README.md). This is not a tenth plan in that series.
 
 ## Decision
 

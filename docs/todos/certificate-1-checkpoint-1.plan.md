@@ -6,7 +6,7 @@
 
 ## First usable experiment
 
-**Status: In Progress. User approved full Checkpoint 1 implementation, including UI and paired evaluation. Acceptance pending.** The problem is that inspecting a dataset cannot tell us whether fine-tuning helped. A user should be able to run the unchanged base, train from that same revision, watch both loss series, reload the saved candidate and inspect a paired comparison without leaving the dashboard. Terminal-only use remains supported.
+**Merged in #1 · Local Quick verified on Qwen3-0.6B. Reference-model development run and acceptance pending.** The problem is that inspecting a dataset cannot tell us whether fine-tuning helped. A user should be able to run the unchanged base, train from that same revision, watch both loss series, reload the saved candidate and inspect a paired comparison without leaving the dashboard. Terminal-only use remains supported.
 
 **Exit criterion:** demonstrate the real development loop through the [minimum dashboard](dashboard-ui.plan.md#checkpoint-1-workspace) and CLI. A mock replay, a falling loss or a completed training job alone does not count. A negative or inconclusive result is a valid outcome. No certificate submission, publication or paid compute is implied.
 
@@ -122,12 +122,14 @@ data:
 
 - Run `1eccd1a73bcf436692262a1c84be5ae2`: Qwen3-0.6B on Apple M4 MPS, BF16, full SFT with Adafactor. Validated 1,380 traces from 385 IDs; Quick selected 56 train and 32 validation traces. Verified native TRL labels, longest batch, 10 training points, 5 validation points, weight update and fresh-process reload. Training through save took 86.1 s.
 - Base 29.17%, candidate 37.50%, +8.33 percentage points, paired 95% interval [0, 25]. One task improved, seven tied. Diagnostic only. The dashboard and offline CLI replay agreed.
-- Evaluation `f69405277ec94d27840afb191ea1c721` reused the compatible baseline and reloaded saved weights without training; the comparison JSON matched exactly. Artifacts live locally under `runs/<run-id>/evaluations/<evaluation-id>/` and are not committed.
+- Evaluation `f69405277ec94d27840afb191ea1c721` reused the compatible baseline and reloaded saved weights without training; the comparison JSON matched exactly. These historical artifacts were local and not committed. New runs use the [dated record layout](experiment-artifacts.plan.md).
 - Outstanding: reference-model Quick and full 39-task development comparison on higher-memory hardware, then user acceptance. Do not infer certificate readiness from the smaller run.
 
 ## Acceptance checklist
 
-- [ ] Validate all three ratios and reject nonfinite, negative or infeasible allocations. Verify 90/10/0 yields 346/39/0 task IDs and 100/0/0 yields 385/0/0 with no scheduled validation.
+Grouped allocations and scheduling are covered by [split invariants](../../tests/unit/test_group_splits.py) and [recipe tests](../../tests/test_loop.py). Checked training items refer to the recorded local Quick run, not the 1.7B model or a current certificate result.
+
+- [x] Validate all three ratios and reject nonfinite, negative or infeasible allocations. Verify 90/10/0 yields 346/39/0 task IDs and 100/0/0 yields 385/0/0 with no scheduled validation.
 - [ ] Resolve `trl/nll` to native assistant-only SFT. Verify [compatibility errors](../loss-functions.md#validation-stages) for unknown providers, `trl/sigmoid` with SFT and missing custom loss inputs. Check stderr and nonzero exit status.
 
 ```bash

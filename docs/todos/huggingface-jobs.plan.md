@@ -2,7 +2,7 @@
 
 **Depends on [Checkpoint 1.1](experiment-artifacts.plan.md).** Reuse the writer, reader, UTC date layout, event identities and versioned manifests. Resolve IDs and paths once on the coordinator. Sync committed event ranges and verified artifacts, not live SQLite files. Publish immutable remote objects before their completion manifest; retries must not duplicate records.
 
-**Status: implemented on the feature branch; offline checks passed. Live validation and user acceptance pending.** No live jobs, uploads or publication during offline verification.
+**Merged in #3 · Offline checks passed. Live validation and user acceptance pending.** No live jobs, uploads or publication during offline verification.
 
 ### Implementation decisions
 
@@ -15,7 +15,7 @@
 
 ## Outcome
 
-**Starting point:** Local Quick works with Qwen3-0.6B. Full Qwen3-1.7B ran out of memory on the 24 GB Apple M4. The remote doctor validates settings only. Model loading refuses remote execution, the runner starts local processes, and the development scorer needs Docker.
+**Before #3:** Local Quick works with Qwen3-0.6B. Full Qwen3-1.7B ran out of memory on the 24 GB Apple M4. The remote doctor validates settings only. Model loading refuses remote execution, the runner starts local processes, and the development scorer needs Docker.
 
 **Target workflow:** From the Mac, select a training GPU and an evaluation GPU, review cost, train Qwen3-1.7B with Gradient Gym and watch measured training and validation loss in the existing dashboard. Reopen a disconnected run, verify the private checkpoint and explicitly start the official paired evaluation without retraining. The same actions must work from the CLI without Node or a browser.
 
@@ -198,6 +198,8 @@ Each paid step requires its own explicit authorization. Record commands, version
 Before handing off to 1.3, test the registry with a second fake provider: stage overrides, partial catalog failure, price changes and provider-specific cleanup must not alter the local or HF training implementation.
 
 ## Verification record and next run
+
+The following evidence is from the original implementation. Later [recovery tests](../../tests/integration/test_job_recovery.py) and [dashboard tests](../../dashboard/src/features/) expand offline coverage. Keep the delivery checklist open until the full set of scenarios is confirmed. Do not infer live GPU readiness from simulated jobs.
 
 - Ran `HF_HUB_OFFLINE=1 UV_OFFLINE=1 make check` (47 tests plus lint, format, typing and lock check) and `make web` (clean install, four React tests, type check and production build; non-blocking bundler warnings). Earlier smoke check: local CLI in temporary storage.
 - [Worker tests](../../tests/integration/test_hf_worker.py) exercise the packaged recipe, preparation, SFT orchestration and private upload with synthetic traces, a CPU layer, simulated CUDA, trainer and Hub. The worker keeps the reviewed provider and selects CUDA separately. Interrupted uploads produce no receipt.
