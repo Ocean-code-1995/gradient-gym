@@ -93,7 +93,10 @@ def main() -> None:
         if secret:
             os.environ["GG_UPLOAD"] = secret
         os.environ["PYTHONPATH"] = "src"
-        os.execv(".venv/bin/python", ["python", "-m", "gradient_gym.execution.worker"])
+        # CPython on Linux uses argv[0] to locate pyvenv.cfg. A bare "python"
+        # can select the system installation on PATH instead of the synced venv.
+        python = ".venv/bin/python"
+        os.execv(python, [python, "-m", "gradient_gym.execution.worker"])
 
 
 if __name__ == "__main__":
