@@ -125,7 +125,8 @@ def test_backfill_and_evaluate(
         "GG_EVENT " + json.dumps(rows[i]) for i in [2, 0, 0]
     ]
     sync(api.services, path)
-    assert len(events(path)) == 2
+    assert len(events(path)) == 3
+    assert events(path)[-1]["kind"] == "provider_running"
     api.logs = []
     api.jobs[0].status.stage = "COMPLETED"
     api.files = {"model.safetensors": b"weights", "config.json": b"{}"}
@@ -164,7 +165,7 @@ def test_backfill_and_evaluate(
         "repository": info["repo"],
         "revision": "b" * 40,
     }
-    assert len(events(path)) == len(rows) + 2 and len(api.jobs) == 1
+    assert len(events(path)) == len(rows) + 4 and len(api.jobs) == 1
     assert not (tmp_path / "downloads").exists()
     assert (download(api.services, path) / "config.json").read_bytes() == b"{}"
     monkeypatch.setattr(
@@ -275,7 +276,8 @@ def test_live_gap_recovery_after_restart(
     )
     for _ in range(2):
         sync(api.services, locate(key, tmp_path))
-    _, a, b = events(locate(key, tmp_path))
+    _, a, b, running = events(locate(key, tmp_path))
+    assert running["kind"] == "provider_running"
     assert a["loss"] == 0.25 and b["eval_loss"] == 0.0
     reader = ExperimentReader(tmp_path)
     live = reader.read_metrics(key)

@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from gradient_gym.artifacts.events.lifecycle import phase
 from gradient_gym.artifacts.layout import file
 from gradient_gym.artifacts.storage import Row, candidate_digest, emit, save
 from gradient_gym.data.prepared import verified
@@ -59,6 +60,33 @@ def callback(path: Path) -> Any:
     class Metrics(TrainerCallback):
         def on_step_begin(self, args: Any, state: Any, control: Any, **kw: Any) -> None:
             check_cancel(path)
+
+        validation_start: float | None = None
+
+        def on_prediction_step(
+            self, args: Any, state: Any, control: Any, **kw: Any
+        ) -> None:
+            if self.validation_start is None:
+                self.validation_start = time.monotonic()
+                emit(
+                    path,
+                    "training",
+                    kind="validation_first_batch",
+                    category="validation",
+                    severity="info",
+                )
+
+        def on_evaluate(self, args: Any, state: Any, control: Any, **kw: Any) -> None:
+            if self.validation_start is not None:
+                emit(
+                    path,
+                    "training",
+                    kind="validation_completed",
+                    category="validation",
+                    severity="info",
+                    duration_s=time.monotonic() - self.validation_start,
+                )
+                self.validation_start = None
 
         def on_log(
             self, args: Any, state: Any, control: Any, logs: Any = None, **kw: Any
@@ -194,13 +222,15 @@ class SupervisedFineTuning(TrainingMethod):
                 raise ValueError(
                     "Full AdamW state plus gradients leaves insufficient MPS headroom. Review mbpp-local-quick.yaml (Adafactor) or use a larger GPU."
                 )
-        trainer = self._initialize_sft_trainer(context, model, tok, data)
+        with phase(path, "trainer_initialization", "setup"):
+            trainer = self._initialize_sft_trainer(context, model, tok, data)
         _probe_batch(context, model, trainer, data["partitions"]["train"])
         probe = model.model.layers[0].self_attn.q_proj.weight
         _record_parameters(path, model)
         original = probe.detach().clone()
         start = time.monotonic()
-        output = trainer.train()
+        with phase(path, "optimization", "training"):
+            output = trainer.train()
         if trainer.eval_dataset is not None and not any(
             "eval_loss" in item and item.get("step") == output.global_step
             for item in trainer.state.log_history
@@ -214,7 +244,8 @@ class SupervisedFineTuning(TrainingMethod):
             raise ValueError("No finite weight update verified")
         train_seconds = time.monotonic() - start
         check_cancel(path)
-        return _save_outputs(path, model, tok, output, train_seconds, start)
+        with phase(path, "serialization", "artifacts"):
+            return _save_outputs(path, model, tok, output, train_seconds, start)
 
 
 def _probe_batch(

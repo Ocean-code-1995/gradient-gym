@@ -18,7 +18,7 @@ from gradient_gym.pipeline.preparation import prepare
 from gradient_gym.pipeline.training import run_training
 
 
-def upload(folder: Path, job: Row, secret: str) -> Row:
+def upload(folder: Path, job: Row, secret: str, path: Path) -> Row:
     """Check empty destination, immutable upload and a fresh safe reload."""
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -37,17 +37,21 @@ def upload(folder: Path, job: Row, secret: str) -> Row:
         f.rfilename != ".gitattributes" for f in info.siblings
     ):
         raise ValueError("Destination changed")
-    revision = api.upload_folder(
-        repo_id=repo,
-        folder_path=folder,
-        allow_patterns=list(files),
-        parent_commit=info.sha,
-    ).oid
-    private_model(api, repo, revision)
-    AutoTokenizer.from_pretrained(repo, revision=revision, token=secret)
-    AutoModelForCausalLM.from_pretrained(
-        repo, revision=revision, token=secret, use_safetensors=True, dtype="auto"
-    )
+    from gradient_gym.artifacts.events.lifecycle import phase
+
+    with phase(path, "checkpoint_upload", "artifacts"):
+        revision = api.upload_folder(
+            repo_id=repo,
+            folder_path=folder,
+            allow_patterns=list(files),
+            parent_commit=info.sha,
+        ).oid
+    with phase(path, "checkpoint_reload", "artifacts"):
+        private_model(api, repo, revision)
+        AutoTokenizer.from_pretrained(repo, revision=revision, token=secret)
+        AutoModelForCausalLM.from_pretrained(
+            repo, revision=revision, token=secret, use_safetensors=True, dtype="auto"
+        )
     return {"files": files, "revision": revision}
 
 
@@ -102,7 +106,7 @@ def main() -> None:
         if report["release_changed"]:
             raise ValueError("Course dataset changed; review the pinned release")
         trained = run_training(path, profile, worker_cuda=True)
-        result.update(upload(trained.model_dir, job, secret))
+        result.update(upload(trained.model_dir, job, secret, path))
         result["metadata"] = {
             name: read(path / name)
             for name in (
