@@ -68,6 +68,13 @@ const job = z.object({
   source: str.nullable(),
   protocol: str.nullable(),
   score: num.nullable(),
+  analysis_summary: z
+    .object({
+      source: z.enum(["aggregate", "task-level"]),
+      gain: num,
+      interval: z.tuple([num, num]).nullable(),
+    })
+    .nullish(),
   seconds: num.nullable(),
   device: str.nullable(),
   id: str,

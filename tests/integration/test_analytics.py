@@ -58,6 +58,34 @@ def test_portable_evaluation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     path = copy / w.path.relative_to(root)
     assert details(path)["result"] == replay(folder)
     assert [r["id"] for r in events(path)] == list(range(1, 18))
+    from fastapi.testclient import TestClient
+
+    from gradient_gym.api.app import build
+    from gradient_gym.pipeline.statistics import statistics_report
+
+    preview = statistics_report(path)
+    assert preview["verdict"] == "Diagnostic only"
+    assert "path" not in preview
+    client = TestClient(build(8765, copy), base_url="http://127.0.0.1:8765")
+    headers = {
+        "origin": "http://127.0.0.1:8765",
+        "x-gg": client.get("/api/session").json()["token"],
+    }
+    url = f"/api/runs/{w.run_id}/analysis?root=custom"
+    assert client.post(url, headers=headers).json() == preview
+    assert client.post(url + "&persist=true").status_code == 403
+    assert (
+        client.post(url, headers=headers, json={"statistics": {"seed": -1}}).status_code
+        == 422
+    )
+    publication = client.post(
+        url + "&persist=true", headers=headers, json={"statistics": {"seed": 11}}
+    ).json()
+    assert publication["settings"]["seed"] == 11
+    saved = copy / publication["path"]
+    assert (saved / "report.md").read_text() == publication["markdown"]
+    assert read(saved / "analysis.json")["source_sha256"] == preview["source_sha256"]
+    assert reader.verify(w.run_id) == []
     initial = analyze(copy, keys)
     again = analyze(copy, keys, 10000)
     assert initial["id"] != again["id"]
@@ -79,6 +107,8 @@ def test_portable_evaluation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     with pytest.raises(ValueError, match="one evaluation"):
         analyze(copy, keys * 2)
     (evaluation_path(path) / "attempts.parquet").write_bytes(b"damaged")
+    with pytest.raises(ValueError, match="Damaged"):
+        statistics_report(path, persist=True)
     with pytest.raises(ValueError, match="Damaged"):
         analyze(copy, keys)
     assert set(comparisons.rglob("*")) == existing

@@ -181,7 +181,9 @@ export function Explorer({
                     .map((r) => {
                       const checked = ids.includes(r.id);
                       const reason = !r.protocol
-                        ? "No paired result"
+                        ? r.analysis_summary?.source === "aggregate"
+                          ? "Aggregate only · open for analysis"
+                          : "No paired result"
                         : first &&
                             (r.protocol !== first.protocol ||
                               first.name !== name)
@@ -221,7 +223,21 @@ export function Explorer({
                           <td>
                             {r.method} · {r.device ?? "—"}
                           </td>
-                          <td>{r.score === null ? "—" : pct(r.score)}</td>
+                          <td>
+                            {r.score === null ? "—" : pct(r.score)}
+                            {r.analysis_summary && (
+                              <div>
+                                {r.analysis_summary.source} · Δ{" "}
+                                {r.analysis_summary.gain.toFixed(2)} pp{" "}
+                                {r.analysis_summary.interval &&
+                                  "[" +
+                                    r.analysis_summary.interval
+                                      .map((n) => n.toFixed(2))
+                                      .join(", ") +
+                                    "]"}
+                              </div>
+                            )}
+                          </td>
                           <td>
                             {r.seconds === null
                               ? "—"

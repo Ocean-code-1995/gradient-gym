@@ -86,6 +86,12 @@ def main() -> None:
     listing = commands.add_parser("list")
     for flag in ("created-after", "created-before", "method", "status", "experiment"):
         listing.add_argument("--" + flag)
+    analysis = commands.add_parser(
+        "analyze", help="Analyze a saved evaluation without inference"
+    )
+    analysis.add_argument("id")
+    analysis.add_argument("--config", type=Path)
+    analysis.add_argument("--save", action="store_true")
     comparison = commands.add_parser("compare")
     comparison.add_argument("ids", nargs="+")
     comparison.add_argument("--draws", type=int, default=5000, choices=[5000, 10000])
@@ -130,7 +136,26 @@ def main() -> None:
         return locate(key, root)
 
     try:
-        if args.action == "recover":
+        if args.action == "analyze":
+            import yaml
+
+            from gradient_gym.analysis.settings import AnalysisConfig
+            from gradient_gym.pipeline.statistics import statistics_report
+
+            options = (
+                AnalysisConfig.model_validate(
+                    yaml.safe_load(args.config.read_text())
+                ).statistics
+                if args.config
+                else None
+            )
+            analysis_result = statistics_report(
+                resolve(args.id), options, persist=args.save
+            )
+            print(analysis_result["markdown"])
+            if args.save:
+                print("Saved:", analysis_result["path"])
+        elif args.action == "recover":
             from gradient_gym.artifacts.writer import recover
 
             print(recover(resolve(args.id)))

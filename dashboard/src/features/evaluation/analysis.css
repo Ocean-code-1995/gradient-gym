@@ -1,0 +1,69 @@
+.ev-bar {
+  display: grid;
+  grid-template-columns: 6rem 1fr 5rem;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.ev-bar > div,
+.ev-bar > div > div {
+  height: 10px;
+  border-radius: 6px;
+  background: var(--edge);
+}
+.ev-bar span:last-child {
+  text-align: right;
+}
+.ev-range {
+  position: relative;
+  height: 36px;
+  background: linear-gradient(
+    to right,
+    transparent 49.9%,
+    var(--sub) 50%,
+    transparent 50.1%
+  );
+}
+.ev-range i,
+.ev-range b {
+  position: absolute;
+  top: 15px;
+  height: 6px;
+  background: var(--mint);
+}
+.ev-range b {
+  top: 11px;
+  width: 14px;
+  height: 14px;
+  border-radius: 100%;
+  transform: translateX(-50%);
+  border: 2px solid var(--panel);
+}
+.ev-hist {
+  height: 120px;
+  display: flex;
+  align-items: end;
+  gap: 2px;
+}
+.ev-hist div {
+  flex: 1;
+  background: var(--mint);
+}
+.ev-tasks {
+  max-height: 24rem;
+}
+.ev-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 14px 0;
+  align-items: end;
+}
+.ev-controls label {
+  display: grid;
+  gap: 6px;
+}
+.ev-controls input {
+  max-width: 10rem;
+}
