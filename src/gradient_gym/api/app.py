@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.base import RequestResponseEndpoint
 
+from gradient_gym.analysis.settings import AnalysisConfig
 from gradient_gym.artifacts.layout import (
     ROOT,
     check_destination,
@@ -37,6 +38,7 @@ from gradient_gym.pipeline.history import (
     history,
 )
 from gradient_gym.pipeline.preparation import inspect
+from gradient_gym.pipeline.statistics import statistics_report
 from gradient_gym.pipeline.submission import submit
 
 
@@ -180,6 +182,23 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
             return {"errors": ExperimentReader(selected(root)).verify(key)}
         except (ValueError, OSError) as exc:
             raise HTTPException(400, "No valid sealed inventory") from exc
+
+    @app.post("/api/runs/{key}/analysis")
+    def statistics(
+        key: str,
+        body: AnalysisConfig | None = None,
+        root: str = "default",
+        persist: bool = False,
+    ) -> Row:
+        """Preview statistics by default. Save only on a separate explicit request."""
+        try:
+            return statistics_report(
+                resolve(key, root), body.statistics if body else None, persist=persist
+            )
+        except (ValueError, TypeError, KeyError, OSError) as exc:
+            raise HTTPException(
+                400, "Analysis unavailable. Verify the evaluation and its protocol."
+            ) from exc
 
     @app.post("/api/comparisons")
     def compare(selection: Selection, root: str = "default") -> Row:

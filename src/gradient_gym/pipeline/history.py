@@ -4,6 +4,7 @@ from contextlib import suppress
 from pathlib import Path
 
 from gradient_gym.artifacts.layout import (
+    component,
     discover,
     evaluation_dir,
     file,
@@ -28,14 +29,36 @@ def summary(path: Path) -> Row:
     history = events(path) if status == "running" else []
     last = history[-1] if history else {}
     score = protocol = None
+    analysis_summary = None
     if status == "succeeded" and (path / "evaluation.json").exists():
         try:
-            result = read(evaluation_path(path) / "comparison.json")
-            score = result["sft"]
-            protocol = digest(result["protocol"])
-        except (OSError, ValueError, KeyError):
+            folder = evaluation_path(path)
+            if load_manifest(folder).metadata.get("origin") == "course":
+                from gradient_gym.analysis.evidence import course_evidence
+
+                evidence = course_evidence(
+                    read(component(folder, "course.json")),
+                    read(component(folder, "protocol.json")),
+                )
+                score = evidence.sft
+                analysis_summary = {
+                    "source": "aggregate",
+                    "gain": evidence.gain_pp,
+                    "interval": evidence.interval_pp,
+                }
+            elif (folder / "comparison.json").exists():
+                result = read(component(folder, "comparison.json"))
+                score = result["sft"]
+                protocol = digest(result["protocol"])
+                analysis_summary = {
+                    "source": "task-level",
+                    "gain": result["gain_pp"],
+                    "interval": result["interval_pp"],
+                }
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
     return {
+        "analysis_summary": analysis_summary,
         "score": score,
         "protocol": protocol,
         "seconds": manifest.get("metadata", {}).get("performance", {}).get("seconds"),
