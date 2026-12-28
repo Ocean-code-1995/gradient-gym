@@ -1,4 +1,5 @@
 import { Comparison } from "./evaluation/Comparison";
+import { RunTimeline } from "./runs/RunTimeline";
 import { LossPanel } from "./runs/LossPanel";
 import { useState } from "react";
 import { z } from "zod";
@@ -141,11 +142,8 @@ export function Results({
       </section>
       {run.result && <Comparison result={run.result} id={run.id} />}
       <LossPanel run={run} active={active} theme={theme} />
+      <RunTimeline events={run.events} />
       <section>
-        <details>
-          <summary>Event history · {run.events.length}</summary>
-          <pre>{run.events.map((e) => JSON.stringify(e)).join("\n")}</pre>
-        </details>
         <details>
           <summary>Recipe</summary>
           <pre>{JSON.stringify(run.resolved ?? run.recipe, null, 2)}</pre>

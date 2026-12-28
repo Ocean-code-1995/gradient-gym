@@ -1,6 +1,6 @@
 # Checkpoint 1.2.1 · Observability PR 01 — Run Timeline
 
-**In progress** · Implementation approved · First of three · Proposed branch: `feature/run-timeline` → main.
+**Awaiting acceptance** · Implementation approved · First of three · Proposed branch: `feature/run-timeline` → main.
 [Roadmap](../README.md#checkpoint-121--experiment-observability) · [Architecture](../../architecture.md#experiment-observability-planned) · [Next: resources](02-hardware-telemetry.plan.md)
 
 ## What happened during this run?
@@ -71,6 +71,8 @@ This is a coverage map, not a forced sequence. Emit at actual boundaries; skip i
 - Apply the [UI conventions](../dashboard-ui.plan.md#design-system): Geist Mono numbers, keyboard tabs and disclosures, focus restoration, typed InfoHint, theme tokens, reduced motion and narrow layouts. Preserve scroll on updates. Never render arbitrary log HTML.
 
 ## Implementation and acceptance checklist
+
+Offline verification: `make check` and `make web` passed. Record observed setup, training and checkpoint phases. Group sparse metrics for display while preserving the replay cursor and raw rows. Browser walkthrough and human acceptance remain open; no new paid validation.
 
 - [ ] Inventory local/remote producers, redaction, receipt validation and SSE; create synthetic fixtures matching the 21-event shape and failure paths.
 - [ ] Add lifecycle observations and paired timings without changing training, approval or checkpoint semantics. Test worker sequence replay across provider transitions.
