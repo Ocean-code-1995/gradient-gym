@@ -26,4 +26,8 @@ class Observation(BaseModel):
     hardware: str | None = None
     precision: str | None = None
     detail: str | None = None
+    kind: str | None = Field(None, pattern=r"^[a-z_]{1,48}$")
+    category: Literal["setup", "training", "validation", "artifacts"] | None = None
+    severity: Literal["info", "warning", "error"] | None = None
+    duration_s: float | None = Field(None, ge=0)
     vram: int | None = None

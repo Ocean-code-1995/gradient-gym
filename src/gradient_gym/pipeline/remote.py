@@ -8,7 +8,7 @@ from pathlib import Path
 from gradient_gym.artifacts import ExperimentWriter
 from gradient_gym.artifacts.layout import component
 from gradient_gym.artifacts.manifest import load_manifest
-from gradient_gym.artifacts.storage import Row, events, read, save
+from gradient_gym.artifacts.storage import Row, emit, events, read, save
 from gradient_gym.execution.contracts import ReceiptError
 from gradient_gym.execution.providers.contracts import JobRef, Services, Status
 
@@ -141,6 +141,18 @@ def _poll(api: Services, writer: ExperimentWriter, plan: Row) -> None:
         plan["cancel_sent"] = True
         save(remote, plan)
     _sync_events(api, path, plan, job.reference, terminal)
+    if state == "RUNNING" or terminal:
+        kind = "provider_released" if terminal else "provider_running"
+        if not any(
+            e.get("kind") == kind and e["stage"] == "deployment" for e in events(path)
+        ):
+            emit(
+                path,
+                "deployment",
+                kind=kind,
+                category="artifacts" if terminal else "setup",
+                severity="info",
+            )
     if terminal:
         _finish(api, writer, plan)
 

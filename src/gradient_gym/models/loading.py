@@ -7,6 +7,7 @@ preflight estimates alone cannot guarantee that a training batch fits.
 from pathlib import Path
 from typing import Any
 
+from gradient_gym.artifacts.events.lifecycle import phase
 from gradient_gym.artifacts.layout import (
     file,
 )
@@ -70,18 +71,20 @@ def load_model(
         precision=str(dtype),
     )
     model_config = recipe.model
-    tokenizer = AutoTokenizer.from_pretrained(
-        model_config.name, revision=model_config.revision
-    )
+    with phase(path, "tokenizer_loading", stage=role):
+        tokenizer = AutoTokenizer.from_pretrained(
+            model_config.name, revision=model_config.revision
+        )
     model_source = file(path, "candidate") if role == "sft" else model_config.name
-    model = AutoModelForCausalLM.from_pretrained(
-        model_source,
-        revision=model_config.revision if role != "sft" else None,
-        dtype=dtype,
-        use_safetensors=True,
-        attn_implementation="sdpa",
-    ).to(device)
-    check_placement(model, device)
+    with phase(path, "weight_loading", stage=role):
+        model = AutoModelForCausalLM.from_pretrained(
+            model_source,
+            revision=model_config.revision if role != "sft" else None,
+            dtype=dtype,
+            use_safetensors=True,
+            attn_implementation="sdpa",
+        ).to(device)
+        check_placement(model, device)
     return model, tokenizer
 
 

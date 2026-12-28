@@ -303,6 +303,9 @@ def test_training_worker(
 
     validate_receipt(job, receipts[0])
     assert receipts[0]["metadata"]["training/performance.json"]["weight_update"]
+    kinds = [e.get("kind") for e in receipts[0]["events"]]
+    assert "optimization_completed" in kinds
+    assert kinds[-2:] == ["checkpoint_reload_started", "checkpoint_reload_completed"]
     assert receipts[0]["events"][0]["stage"] == "probe"
     assert [read(p) for p in sorted(tmp_path.glob("event-*.json"))] == receipts[0][
         "events"

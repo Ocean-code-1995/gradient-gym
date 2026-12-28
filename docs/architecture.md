@@ -25,9 +25,21 @@ The current React workspace provides experiment setup, run history, live detail 
 4. **Display.** The optional React and TypeScript app in `dashboard/` uses Vite, TanStack Query and Apache ECharts. Plot losses against step within each stage, with validation markers only where measured. Mark stale connections separately from stopped jobs. Show missing telemetry as unavailable.
 5. **Compare.** Use the same versioned [statistical results](statistical-evaluation.md) as offline reports. Display comparison eligibility, paired differences and uncertainty scope. Spectrum reports and gradient analysis are planned.
 
-Serve the local dashboard on loopback by default. [Checkpoint 1.2 · Hugging Face Jobs](todos/huggingface-jobs.plan.md) uses an on-demand local monitor that imports validated remote events into the same history and live stream. The CLI and dashboard share expiring stage approvals and reconcile by request key; neither automatically launches follow-up work. Live CUDA and course validation remain pending. Treat the [proposed layout](todos/dashboard-ui.plan.md#proposed-module-ownership) as planned work.
+Serve the local dashboard on loopback by default. [Checkpoint 1.2 · Hugging Face Jobs](todos/huggingface-jobs.plan.md) uses an on-demand local monitor that imports validated remote events into the same history and live stream. The CLI and dashboard share expiring stage approvals and reconcile by request key; neither automatically launches follow-up work. A live CUDA probe and Quick SFT succeeded; course acceptance remains separate. Treat the [proposed layout](todos/dashboard-ui.plan.md#proposed-module-ownership) as planned work.
 
 The [statistical evaluation proposal](statistical-evaluation.md) includes worked examples, research references and sample reports.
+
+### Experiment observability (planned)
+
+[Checkpoint 1.2.1](todos/README.md#checkpoint-121--experiment-observability) extends the existing monitor, not the training method. Keep three kinds of evidence distinct:
+
+| Data | Producer → consumer | Replay and failure semantics |
+|---|---|---|
+| [Lifecycle and step events](todos/experiment-observability/01-run-timeline.plan.md) | Worker and provider observations → ordered journal → CLI and Run Timeline | Keep worker sequence distinct from local cursor. Group for display only; preserve sparse metrics and original evidence. |
+| [Hardware samples](todos/experiment-observability/02-hardware-telemetry.plan.md) | HF adapter → single backend sampler → artifact writer and reader → resource panel | Live-only upstream. Store optional telemetry/resources.parquet and telemetry/summary.json before sealing. Report coverage; never synthesize missing values. |
+| [Evaluation progress](todos/experiment-observability/03-evaluation-progress.plan.md) | Allowlisted course output → provisional observations → CLI and progress view | Deduplicate by attempt and arm. Only validated final receipts supply comparison results. |
+
+The pipeline coordinates one monitor per attempt. No browser owns collection. Resource polling must not delay cancellation or completion; a stopped monitor can miss samples. The UI reads local data, separates elapsed-time charts from step metrics and exposes one timeline. No new paid actions or provider credentials in React. Add Runpod and local collectors only when those providers implement the same contract.
 
 ## Compute providers and offer comparison
 

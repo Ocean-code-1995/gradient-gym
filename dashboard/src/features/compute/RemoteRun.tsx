@@ -183,9 +183,8 @@ export function RemoteRun({
         )}
         <Checkpoint run={run} token={token} toggle={() => show(!evaluate)} />
         <details>
-          <summary>Job events and private storage</summary>
+          <summary>Private storage</summary>
           <code>{remote.bucket}</code>
-          <pre>{run.events.map((e) => JSON.stringify(e)).join("\n")}</pre>
         </details>
       </section>
       {evaluate && (

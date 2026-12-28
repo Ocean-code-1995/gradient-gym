@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from gradient_gym.artifacts.events.lifecycle import phase
 from gradient_gym.artifacts.layout import file
 from gradient_gym.artifacts.storage import Row, read, save
 from gradient_gym.config.models.recipe import Recipe
@@ -29,14 +30,17 @@ def prepare(
         report accompanying the prepared payload.
     """
     pipeline = DataPipeline(recipe, profile, reviewed_groups=reviewed_groups)
-    source = pipeline.load()
+    with phase(path, "dataset_loading", stage="preflight"):
+        source = pipeline.load()
     save(file(path, "resolved.json"), source.recipe.model_dump())
     validation = pipeline.validate(source)
     save(file(path, "split-manifest.json"), validation.manifest)
-    splits = pipeline.split(source, validation)
+    with phase(path, "dataset_split", stage="preflight"):
+        splits = pipeline.split(source, validation)
     if validate_only:
         return validation.manifest
-    prepared = pipeline.prepare(splits)
+    with phase(path, "tokenization", stage="preflight"):
+        prepared = pipeline.prepare(splits)
     report = prepared.report
     save(file(path, "prepared.json"), prepared.payload)
     save(file(path, "dataset-report.json"), report)
