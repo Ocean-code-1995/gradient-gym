@@ -98,11 +98,11 @@ Local and Runpod collectors, training methods, cross-run benchmarking and hardwa
 
 Offline verification: `make check` and `make web` passed. Capture optional HF metrics with a per-run lease and replay resource history, observed peaks and gaps independently of the training journal. Browser walkthrough and human acceptance remain open; no new paid validation.
 
-- [ ] Define units and validated sample schema; implement HF adapter behind a small replaceable collector contract. Verify SDK timeout behavior with fakes.
+- [x] Define units and validated sample schema; implement HF adapter behind a small replaceable collector contract. Verify SDK timeout behavior with fakes.
 - [ ] Add single-owner scheduling, restart and shutdown to backend and CLI. Test two tabs plus CLI, slow provider, unavailable metrics and release during fetch.
 - [ ] Persist and replay optional telemetry; test crash recovery, duplicate observations, multi-GPU, gaps, duration weighting, stage boundaries, missing denominators and manifest corruption.
-- [ ] Expose bounded history and summaries. Implement live/replay panel, range selection, stale state and accessible table without rescaling step-based loss curves.
-- [ ] Run `make check` and `make web` offline. Verify a failed sampler cannot change training status or initiate paid work.
+- [x] Expose bounded history and summaries. Implement live/replay panel, range selection, stale state and accessible table without rescaling step-based loss curves.
+- [x] Run `make check` and `make web` offline. Verify a failed sampler cannot change training status or initiate paid work.
 - [ ] Manually replay a synthetic L4 snapshot, disconnect and resume. Expect 93.4% VRAM, a visible gap and identical saved summaries after restart. Close the tab with backend running; reopen to see collected points. Check mobile, keyboard and themes.
 - [ ] Record results, gaps and acceptance separately. After user acceptance add the resource reference to `docs/handbook/experiment-observability.md`.
 

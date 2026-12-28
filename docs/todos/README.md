@@ -13,7 +13,7 @@ Use the linked plan sections for examples and design context. Check off each mil
 Status at `bf7b5dc` (through [#28](https://github.com/Ocean-code-1995/gradient-gym/pull/28)). **Merged** means on main. **Verified offline** covers fixtures, not a live provider. **Accepted** requires explicit review before handbook conversion. A checked item applies only to the scope stated; the linked plans own the remaining acceptance tests.
 
 1. Review the remaining [storage checks](experiment-artifacts.plan.md#implementation-and-acceptance-checklist). The nine engineering plans and both domain refactors are merged.
-2. Review outstanding [HF Jobs acceptance](huggingface-jobs.plan.md#implementation-and-acceptance-checklist), including recovery and private reload. Next, start [Observability PR 01](experiment-observability/01-run-timeline.plan.md) after implementation approval. Use offline fixtures; each paid job needs separate approval.
+2. Review outstanding [HF Jobs acceptance](huggingface-jobs.plan.md#implementation-and-acceptance-checklist), including recovery and private reload. Review [observability acceptance](#checkpoint-121--experiment-observability) using saved runs and fixtures. Use offline fixtures; each paid job needs separate approval.
 3. Resolve the 39-task development scoring environment: use sufficient local hardware or separately implement remote development scoring. HF Jobs evaluation currently accepts only the Fundamentals protocol. Do not substitute the frozen 257-task benchmark. Generate a fresh baseline when the evaluator fingerprint changes.
 4. Complete the reference experiment and record evidence before expanding to paid Runpod training. The read-only comparison can be developed independently. Keep course evaluation, publication and submission separate.
 5. Use the verified baseline for the statistical, preference and selective-training studies below. Treat private reuse and later extensions as separate work, not release blockers.
@@ -63,7 +63,7 @@ Keep behavior, prompt text, stored formats and statistical methods stable. Chang
 
 ## Checkpoint 1.2.1 — Experiment observability
 
-**Draft follow-up to engineering quality.** These are three new plan numbers, not GitHub issue numbers. Land each before branching the next from main. Each plan owns its implementation checklist and acceptance steps. See [shared boundaries](../architecture.md#experiment-observability-planned).
+**Awaiting acceptance.** [Timeline #29](https://github.com/Ocean-code-1995/gradient-gym/pull/29) and [telemetry #30](https://github.com/Ocean-code-1995/gradient-gym/pull/30) merged. Evaluation progress verified offline. These are three new plan numbers, not GitHub issue numbers. Land each before branching the next from main. Each plan owns its implementation checklist and acceptance steps. See [shared boundaries](../architecture.md#experiment-observability-planned).
 
 | PR | Outcome |
 |---|---|
@@ -184,7 +184,7 @@ Use the [six-view UI sub-plan](dashboard-ui.plan.md) for wireframes, [module own
 | UI 9 | Advisory training memory estimates | Measured trainer peaks are available. |
 | UI 10 | Spectrum analysis and opt-in retention automation | Phase 4 selection reports and verified dependency protection exist. |
 
-HF worker monitoring shipped in [Checkpoint 1.2](huggingface-jobs.plan.md); the dashboard stays on loopback. Terminal-only experiments never require the dashboard. See [Experiment observability](#checkpoint-121--experiment-observability) for the planned Run Detail extensions.
+HF worker monitoring shipped in [Checkpoint 1.2](huggingface-jobs.plan.md); the dashboard stays on loopback. Terminal-only experiments never require the dashboard. See [Experiment observability](#checkpoint-121--experiment-observability) for the Run Detail extensions.
 
 ## Later extensions
 

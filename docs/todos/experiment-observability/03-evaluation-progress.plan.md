@@ -84,11 +84,11 @@ Keep primary actions near the relevant run, cancellation separate and only while
 
 ## Implementation and acceptance checklist
 
-- [ ] Add sanitized transcript fixtures and adapter tests for both arms, repeated logs, malformed counts, unrelated lines, changed formats and zero means.
+- [x] Add sanitized transcript fixtures and adapter tests for both arms, repeated logs, malformed counts, unrelated lines, changed formats and zero means.
 - [ ] Integrate into the existing monitor and PR 01 journal. Test reconnect, out-of-order lines, partial-only failure, missing progress with valid receipt and invalid receipt despite complete bars.
-- [ ] Expose the same provisional values through the CLI and dashboard. Preserve the pinned script, command, protocol, provenance and existing real-score validation.
+- [x] Expose the same provisional values through the CLI and dashboard. Preserve the pinned script, command, protocol, provenance and existing real-score validation.
 - [ ] Implement progress, result handoff and Run Detail layout. Cover stale state, accessible names, keyboard use, narrow screens, theme changes and switching between evaluation and source.
-- [ ] Run `make check` and `make web` with fake Jobs. Assert no extra provider submission, no raw log leakage and no change to local paired reports.
+- [x] Run `make check` and `make web` with fake Jobs. Assert no extra provider submission, no raw log leakage and no change to local paired reports.
 - [ ] Manually replay 25/771 → 193/771 → base finished → SFT running → finalizing → verified. Expect no gain before verification. Confirm 257 outcomes and matching exported report. Replay cancellation and confirm no false success.
 - [ ] Record evidence and limitations separately from acceptance. After explicit acceptance add the evaluation walkthrough to `docs/handbook/experiment-observability.md` and link the guide from the handbook and roadmap.
 
