@@ -1,6 +1,6 @@
 # Checkpoint 1.2.1 · Observability PR 02 — Hardware telemetry
 
-**In progress** · Implementation approved · After [PR 01](01-run-timeline.plan.md) · Proposed branch: `feature/hardware-telemetry` → main.
+**Awaiting acceptance** · Implementation approved · After [PR 01](01-run-timeline.plan.md) · Proposed branch: `feature/hardware-telemetry` → main.
 [Roadmap](../README.md#checkpoint-121--experiment-observability) · [Architecture](../../architecture.md#experiment-observability-planned) · [Next: evaluation](03-evaluation-progress.plan.md)
 
 ## Is the GPU busy, and how much memory does this workload use?
@@ -95,6 +95,8 @@ Join elapsed time, compute cost estimate, samples/s and tokens/s only when measu
 Local and Runpod collectors, training methods, cross-run benchmarking and hardware recommendations are outside this PR.
 
 ## Implementation and acceptance checklist
+
+Offline verification: `make check` and `make web` passed. Capture optional HF metrics with a per-run lease and replay resource history, observed peaks and gaps independently of the training journal. Browser walkthrough and human acceptance remain open; no new paid validation.
 
 - [ ] Define units and validated sample schema; implement HF adapter behind a small replaceable collector contract. Verify SDK timeout behavior with fakes.
 - [ ] Add single-owner scheduling, restart and shutdown to backend and CLI. Test two tabs plus CLI, slow provider, unavailable metrics and release during fetch.

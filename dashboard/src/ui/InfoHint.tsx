@@ -1,6 +1,8 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  resources:
+    "Sampled provider memory includes reservations. Gaps mean no readings, not zero use. Times on the chart are local; summaries exclude gaps.",
   timeline:
     "Expand milestones for original events. Step rows combine matching training and validation measurements. A dash means not measured.",
   jobs: "Refreshing or reviewing is read-only. Each paid confirmation starts one job. Closing this tab does not cancel it. Reopen the run to catch up.",
