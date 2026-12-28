@@ -109,6 +109,7 @@ export function RunTimeline({ events }: { events: Entries }) {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  const progress = rows.filter((e) => e.stage === "course_progress");
   const groups = groupSteps(rows);
   const ids = new Set(groups.flatMap((g) => g.entries.map((e) => e.id)));
   const errors = events.filter((e) => e.error || e.severity === "error");
@@ -154,6 +155,7 @@ export function RunTimeline({ events }: { events: Entries }) {
             "setup",
             "training",
             "validation",
+            "evaluation",
             "artifacts",
             "warning",
             "error",
@@ -174,6 +176,18 @@ export function RunTimeline({ events }: { events: Entries }) {
         )
       ) : (
         rows.map((e) => {
+          if (e.stage === "course_progress")
+            return e.id === progress[0]?.id ? (
+              <details key={e.id}>
+                <summary>Evaluation · {progress.length} observations</summary>
+                {progress.map((p) => (
+                  <details key={p.id}>
+                    <summary>{describe(p)}</summary>
+                    {raw([p])}
+                  </details>
+                ))}
+              </details>
+            ) : null;
           if (ids.has(e.id))
             return e.id === groups[0]?.entries[0]?.id ? (
               <details key={e.id}>

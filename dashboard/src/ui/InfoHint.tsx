@@ -1,6 +1,8 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  progress:
+    "Each model generates three solutions per task. The running mean measures the fraction of tests passed, not the percentage of fully solved tasks. Gain uses the reported paired difference.",
   resources:
     "Sampled provider memory includes reservations. Gaps mean no readings, not zero use. Times on the chart are local; summaries exclude gaps.",
   timeline:

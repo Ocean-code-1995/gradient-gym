@@ -182,6 +182,22 @@ def test_backfill_and_evaluate(
     assert all(
         v.read_only for v in api.jobs[-1].options["volumes"] if v.type == "model"
     )
+    if known:
+        api.logs = [
+            "[eval] /models/base: 25/771, running mean 0.0000",
+            "[eval] /models/base: 25/771, running mean 0.9999",
+            "[eval] /models/base: 1/771, running mean 0.5000",
+            "[eval] /models/sft: server up, evaluating 771 problems",
+            "[eval] /models/sft: 50/771, running mean 0.2500",
+        ]
+        for _ in range(2):
+            assert "scores" not in sync(api.services, locate(ev, tmp_path))
+        live = [
+            e for e in events(locate(ev, tmp_path)) if e["stage"] == "course_progress"
+        ]
+        assert [e["done"] for e in live] == [25, 0, 50]
+        assert live[0]["running_mean"] == 0 and all("event_id" not in e for e in live)
+        assert len(api.jobs) == 2
     api.jobs[-1].status.stage = "COMPLETED"
     if not known:
         saved = locate(ev, tmp_path) / "remote.json"

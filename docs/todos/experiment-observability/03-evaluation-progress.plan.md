@@ -1,6 +1,6 @@
 # Checkpoint 1.2.1 · Observability PR 03 — Live evaluation progress
 
-**In progress** · Implementation approved · After [PR 01](01-run-timeline.plan.md) and [PR 02](02-hardware-telemetry.plan.md) · Proposed branch: `feature/evaluation-progress` → main.
+**Awaiting acceptance** · Implementation approved · After [PR 01](01-run-timeline.plan.md) and [PR 02](02-hardware-telemetry.plan.md) · Proposed branch: `feature/evaluation-progress` → main.
 [Roadmap](../README.md#checkpoint-121--experiment-observability) · [Architecture](../../architecture.md#experiment-observability-planned)
 
 ## Which model is being evaluated?
@@ -84,11 +84,13 @@ Keep primary actions near the relevant run, cancellation separate and only while
 
 ## Implementation and acceptance checklist
 
-- [ ] Add sanitized transcript fixtures and adapter tests for both arms, repeated logs, malformed counts, unrelated lines, changed formats and zero means.
+Offline verification: `make check` and `make web` passed. Show provisional per-model progress and gate final results on the sealed comparison. Read-only transcript replay recovered 32 observations per arm. Browser walkthrough and human acceptance remain open; no new paid validation.
+
+- [x] Add sanitized transcript fixtures and adapter tests for both arms, repeated logs, malformed counts, unrelated lines, changed formats and zero means.
 - [ ] Integrate into the existing monitor and PR 01 journal. Test reconnect, out-of-order lines, partial-only failure, missing progress with valid receipt and invalid receipt despite complete bars.
-- [ ] Expose the same provisional values through the CLI and dashboard. Preserve the pinned script, command, protocol, provenance and existing real-score validation.
+- [x] Expose the same provisional values through the CLI and dashboard. Preserve the pinned script, command, protocol, provenance and existing real-score validation.
 - [ ] Implement progress, result handoff and Run Detail layout. Cover stale state, accessible names, keyboard use, narrow screens, theme changes and switching between evaluation and source.
-- [ ] Run `make check` and `make web` with fake Jobs. Assert no extra provider submission, no raw log leakage and no change to local paired reports.
+- [x] Run `make check` and `make web` with fake Jobs. Assert no extra provider submission, no raw log leakage and no change to local paired reports.
 - [ ] Manually replay 25/771 → 193/771 → base finished → SFT running → finalizing → verified. Expect no gain before verification. Confirm 257 outcomes and matching exported report. Replay cancellation and confirm no false success.
 - [ ] Record evidence and limitations separately from acceptance. After explicit acceptance add the evaluation walkthrough to `docs/handbook/experiment-observability.md` and link the guide from the handbook and roadmap.
 

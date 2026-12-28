@@ -12,6 +12,7 @@ from gradient_gym.artifacts.storage import Row, emit, events, read, save
 from gradient_gym.execution.contracts import ReceiptError
 from gradient_gym.execution.providers.contracts import JobRef, Services, Status
 
+from .course_progress import parse_progress, record_progress
 from .remote_results import ReceiptPending, complete, ingest
 from .remote_submission import fail_staging
 from .remote_submission import submit_remote as submit_remote
@@ -166,9 +167,14 @@ def _sync_events(
 ) -> None:
     state = plan["state"]
     lines = []
+    progress = []
     log_error = False
     try:
         for line in api.jobs.logs(ref):
+            if plan["stage"] == "evaluation":
+                if point := parse_progress(line):
+                    progress.append(point)
+                continue
             if "GG_EVENT " in line:
                 try:
                     lines.append(json.loads(line.split("GG_EVENT ", 1)[1]))
@@ -176,6 +182,7 @@ def _sync_events(
                     continue
     except Exception:
         log_error = True
+    record_progress(path, plan, progress)
     contiguous = ingest(path, lines)
     if (terminal and state != "COMPLETED") or log_error or not contiguous:
         from .remote_results import backfill

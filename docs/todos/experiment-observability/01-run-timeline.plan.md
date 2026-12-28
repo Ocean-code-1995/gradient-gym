@@ -74,10 +74,10 @@ This is a coverage map, not a forced sequence. Emit at actual boundaries; skip i
 
 Offline verification: `make check` and `make web` passed. Record observed setup, training and checkpoint phases. Group sparse metrics for display while preserving the replay cursor and raw rows. Browser walkthrough and human acceptance remain open; no new paid validation.
 
-- [ ] Inventory local/remote producers, redaction, receipt validation and SSE; create synthetic fixtures matching the 21-event shape and failure paths.
-- [ ] Add lifecycle observations and paired timings without changing training, approval or checkpoint semantics. Test worker sequence replay across provider transitions.
-- [ ] Validate wire data with Zod; reconcile cursor gaps, duplicates, late events and run switches outside React views. Share a single timeline across local and remote detail.
-- [ ] Implement filters, grouped rows, metric table and safe JSON expansion. Remove duplicate event output, retain bucket details, cancellation and checkpoint actions.
+- [x] Inventory local/remote producers, redaction, receipt validation and SSE; create synthetic fixtures matching the 21-event shape and failure paths.
+- [x] Add lifecycle observations and paired timings without changing training, approval or checkpoint semantics. Test worker sequence replay across provider transitions.
+- [x] Validate wire data with Zod; reconcile cursor gaps, duplicates, late events and run switches outside React views. Share a single timeline across local and remote detail.
+- [x] Implement filters, grouped rows, metric table and safe JSON expansion. Remove duplicate event output, retain bucket details, cancellation and checkpoint actions.
 - [ ] Run `make check` and `make web`. Cover long histories, same-step pairs, retry at step 1, interrupted initialization, missing timestamps, zero values, invalid versions, secrets and malicious text.
 - [ ] Manually replay the Quick-shaped fixture: count 21 originals, ten steps, five validations, step 8 opens two events. Switch runs during replay; no stale entries or focus jumps. Check keyboard, light/dark/system and mobile.
 - [ ] Record evidence, limitations and user acceptance separately. After acceptance publish the timeline section of `docs/handbook/experiment-observability.md`.
