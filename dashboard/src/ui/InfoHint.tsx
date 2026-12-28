@@ -1,6 +1,14 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  interval:
+    "Resample whole paired tasks with replacement at the original task count. The interval estimates mean gain, not variation across training seeds.",
+  direction:
+    "The two-sided exact sign test asks whether wins and losses are equally likely among changed tasks. It ignores the size of the changes.",
+  behavior:
+    "Tool errors count generations with at least one error, not the number of failed calls. These summaries are descriptive.",
+  stability:
+    "Subset draws use distinct tasks without replacement. Their central 95% range describes sensitivity to task choice, not a confidence interval.",
   progress:
     "Each model generates three solutions per task. The running mean measures the fraction of tests passed, not the percentage of fully solved tasks. Gain uses the reported paired difference.",
   resources:
@@ -16,7 +24,7 @@ const hints = {
   profile:
     "Smoke uses synthetic examples. Quick uses a limited set of tasks and updates. Development uses all training groups and the configured validation split (39 tasks by default).",
   compare:
-    "Local MBPP scores include the shown example. The interval resamples paired task differences and is conditional on these weights.",
+    "MBPP scores include the shown example. The interval resamples paired task differences and is conditional on these weights.",
   weights: "All model weights are updated. No LoRA or silent CPU fallback.",
   sample:
     "A label of −100 means this token provides context but does not contribute to the loss.",

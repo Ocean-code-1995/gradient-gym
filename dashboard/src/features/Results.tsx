@@ -140,7 +140,9 @@ export function Results({
           </>
         )}
       </section>
-      {run.result && <Comparison result={run.result} id={run.id} />}
+      {run.result && !run.analysis_summary && (
+        <Comparison result={run.result} id={run.id} />
+      )}
       <LossPanel run={run} active={active} theme={theme} />
       <RunTimeline events={run.events} />
       <section>
