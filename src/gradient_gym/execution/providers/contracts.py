@@ -8,6 +8,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from gradient_gym.artifacts.storage import Row
+from gradient_gym.execution.resources import ResourceSample
 
 
 class Offer(BaseModel):
@@ -68,6 +69,14 @@ class Status:
     reference: JobRef
     state: Literal["RUNNING", "SCHEDULING", "ERROR", "COMPLETED", "CANCELED", "DELETED"]
     elapsed_seconds: int | None = None
+
+
+class ResourceCollector(Protocol):
+    """Supply optional point-in-time metrics, never job lifecycle decisions."""
+
+    def sample(self, ref: JobRef) -> ResourceSample | None:
+        """Read one current provider sample without historical replay."""
+        ...
 
 
 class JobControl(Protocol):
@@ -163,3 +172,4 @@ class Services:
     jobs: JobControl
     transfers: Transfers
     repository: Repository
+    collector: ResourceCollector | None = None

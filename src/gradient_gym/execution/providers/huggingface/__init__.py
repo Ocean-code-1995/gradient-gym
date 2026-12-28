@@ -14,4 +14,12 @@ from .storage import Buckets
 def client(sdk: Any = None) -> Services:
     """Use the personal login only on the coordinator."""
     api = HfApi(endpoint="https://huggingface.co") if sdk is None else sdk
-    return Services("huggingface", Hardware(api), Jobs(api), Buckets(api), Hub(api))
+    jobs = Jobs(api)
+    return Services(
+        "huggingface",
+        Hardware(api),
+        jobs,
+        Buckets(api),
+        Hub(api),
+        jobs if hasattr(api, "fetch_job_metrics") else None,
+    )

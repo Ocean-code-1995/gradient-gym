@@ -15,6 +15,7 @@ from gradient_gym.execution.providers.contracts import JobRef, Services, Status
 from .remote_results import ReceiptPending, complete, ingest
 from .remote_submission import fail_staging
 from .remote_submission import submit_remote as submit_remote
+from .telemetry import monitor
 
 RECEIPT_GRACE_SECONDS = 300
 
@@ -134,8 +135,11 @@ def _poll(api: Services, writer: ExperimentWriter, plan: Row) -> None:
         raise ValueError("Provider terminal status changed; inspect Jobs manually")
     plan.update(state=state, observed=int(time.time()), released=terminal)
     if terminal:
+        plan.setdefault("resource_end", time.time())
         plan["cancel_pending"] = False
     save(remote, plan)
+    if state == "RUNNING" and not plan["cancel_pending"]:
+        monitor(path, job.reference, api.collector)
     if plan["cancel_pending"] and not plan.get("cancel_sent"):
         api.jobs.cancel(job.reference)
         plan["cancel_sent"] = True

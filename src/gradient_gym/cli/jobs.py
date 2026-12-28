@@ -104,6 +104,16 @@ def main() -> None:
                     )
                 }
             )
+            import sqlite3
+
+            from gradient_gym.artifacts.telemetry import resources
+
+            try:
+                snapshot = resources(path, 5)
+                if snapshot["samples"]:
+                    out.print(snapshot["summary"] or snapshot["samples"][-1])
+            except (OSError, ValueError, sqlite3.Error):
+                out.print("Hardware metrics unavailable")
             for row in events(path, cursor):
                 out.print(row)
                 cursor = row["id"]

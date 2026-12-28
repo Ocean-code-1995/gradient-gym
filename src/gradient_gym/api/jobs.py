@@ -69,6 +69,15 @@ def register(
             }
         )
 
+    @app.get("/api/jobs/{key}/resources")
+    def samples(key: str, root: str = "default", seconds: int = 0) -> Row:
+        """Return local live or archived measurements only."""
+        from gradient_gym.artifacts import ExperimentReader
+
+        return safe(
+            lambda: ExperimentReader(selected(root)).read_resources(key, seconds)
+        )
+
     @app.post("/api/jobs/{key}/sync")
     def refresh(key: str, root: str = "default") -> Row:
         """Reconcile a registered attempt without starting another job."""

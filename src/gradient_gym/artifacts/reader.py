@@ -122,6 +122,12 @@ class ExperimentReader:
             errors.extend(str(child.relative_to(path) / name) for name in verify(child))
         return errors
 
+    def read_resources(self, run_id: str, seconds: int = 0) -> Row:
+        """Read a bounded local resource window without contacting the provider."""
+        from .telemetry import resources
+
+        return resources(locate(run_id, self.root), seconds)
+
     def read_metrics(self, run_id: str) -> pa.Table:
         """Read sealed Parquet when available, otherwise project journal events.
 
