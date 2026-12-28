@@ -1,6 +1,6 @@
 # Checkpoint 1.2.1 · Observability PR 03 — Live evaluation progress
 
-**In progress** · Implementation approved · After [PR 01](01-run-timeline.plan.md) and [PR 02](02-hardware-telemetry.plan.md) · Proposed branch: `feature/evaluation-progress` → main.
+**Awaiting acceptance** · Implementation approved · After [PR 01](01-run-timeline.plan.md) and [PR 02](02-hardware-telemetry.plan.md) · Proposed branch: `feature/evaluation-progress` → main.
 [Roadmap](../README.md#checkpoint-121--experiment-observability) · [Architecture](../../architecture.md#experiment-observability-planned)
 
 ## Which model is being evaluated?
@@ -83,6 +83,8 @@ Run Timeline ⓘ                    [Timeline] [Metrics] [Raw JSON]
 Keep primary actions near the relevant run, cancellation separate and only while eligible. Hide inapplicable sections. Training retains sparse validation markers and shows learning rate and gradient norm only when recorded. Stack panels on narrow screens. Do not duplicate the timeline, move paid approval into a chart, or require a browser for monitoring.
 
 ## Implementation and acceptance checklist
+
+Offline verification: `make check` and `make web` passed. Show provisional per-model progress and gate final results on the sealed comparison. Read-only transcript replay recovered 32 observations per arm. Browser walkthrough and human acceptance remain open; no new paid validation.
 
 - [x] Add sanitized transcript fixtures and adapter tests for both arms, repeated logs, malformed counts, unrelated lines, changed formats and zero means.
 - [ ] Integrate into the existing monitor and PR 01 journal. Test reconnect, out-of-order lines, partial-only failure, missing progress with valid receipt and invalid receipt despite complete bars.

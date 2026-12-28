@@ -16,6 +16,14 @@ export type Group = {
 };
 
 export function describe(e: Entry): string {
+  if (e.stage === "course_progress")
+    return [
+      e.arm,
+      e.done + "/" + e.total,
+      e.running_mean != null
+        ? (100 * e.running_mean).toFixed(2) + "% partial"
+        : "Server ready",
+    ].join(" · ");
   const message =
     e.kind ??
     e.detail ??

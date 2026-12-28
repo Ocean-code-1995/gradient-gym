@@ -136,7 +136,10 @@ export function RemoteRun({
         {remote.observed && (
           <p>
             Last sync {new Date(remote.observed * 1000).toLocaleTimeString()} ·{" "}
-            {last?.device ?? "Waiting for device"}{" "}
+            {last?.device ??
+              (remote.stage === "evaluation"
+                ? remote.gpu
+                : "Waiting for device")}{" "}
             {String(last?.precision ?? "")}
           </p>
         )}
@@ -154,32 +157,6 @@ export function RemoteRun({
           >
             Sync now
           </button>
-        )}
-        {remote.scores && (
-          <div className="metrics">
-            <div>
-              Base<strong>{(remote.scores.base * 100).toFixed(2)}%</strong>
-            </div>
-            <div>
-              Full SFT<strong>{(remote.scores.sft * 100).toFixed(2)}%</strong>
-            </div>
-            <div>
-              Gain
-              <strong>
-                {((remote.scores.sft - remote.scores.base) * 100).toFixed(2)} pp
-              </strong>
-            </div>
-          </div>
-        )}
-        {remote.comparison && (
-          <>
-            <p>
-              <code>{remote.comparison}</code>
-            </p>
-            <a href={endpoint("runs/" + run.id + "/report")}>
-              Export course report
-            </a>
-          </>
         )}
         <Checkpoint run={run} token={token} toggle={() => show(!evaluate)} />
         <details>

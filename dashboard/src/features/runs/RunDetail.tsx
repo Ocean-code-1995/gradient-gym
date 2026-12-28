@@ -1,3 +1,4 @@
+import { EvaluationProgress } from "../evaluation/EvaluationProgress";
 import { HardwareResources } from "./HardwareResources";
 import { Verify } from "../Storage";
 import { Results } from "../Results";
@@ -80,6 +81,14 @@ export function RunDetail({
       )}
       {run.remote && (
         <HardwareResources key={id} id={id} active={active} theme={theme} />
+      )}
+      {run.remote?.stage === "evaluation" && (
+        <EvaluationProgress
+          events={run.events}
+          remote={run.remote}
+          id={id}
+          status={run.status}
+        />
       )}
       <Results
         key={id}

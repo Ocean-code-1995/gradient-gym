@@ -88,6 +88,8 @@ export const event = z.looseObject({
   id: num.int().positive(),
   run_id: str,
   version: z.literal(1),
+  arm: z.enum(["base", "sft"]).optional(),
+  running_mean: num.min(0).max(1).optional(),
   observed_at: str.optional(),
   time: str.optional(),
   kind: str.optional(),
