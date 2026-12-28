@@ -10,6 +10,7 @@ from huggingface_hub import Volume
 from gradient_gym.artifacts.storage import Row
 
 from ...deployment import BOOTSTRAP
+from ...resources import GPU, Memory, ResourceSample
 from ..contracts import JobRef, Status
 from .hub import writer_token
 
@@ -69,6 +70,30 @@ class Jobs:
     def cancel(self, ref: JobRef) -> None:
         """Ask Jobs to cancel; subsequent polling confirms the outcome."""
         self.api.cancel_job(namespace=ref.account, job_id=ref.job_id)
+
+    def sample(self, ref: JobRef) -> ResourceSample | None:
+        """Normalize one live reading, dropping unrelated provider metadata."""
+        rows = self.api.fetch_job_metrics(
+            namespace=ref.account, job_id=ref.job_id, follow=False
+        )
+        row = next(iter(rows), None)
+        if row is None:
+            return None
+        return ResourceSample(
+            at=time.time(),
+            replica=row.get("replica", "default"),
+            cpu=row["cpu_usage_pct"],
+            ram=Memory(used=row["memory_used_bytes"], total=row["memory_total_bytes"]),
+            gpus=[
+                GPU(
+                    device=name,
+                    utilization=g["utilization"],
+                    used=g["memory_used_bytes"],
+                    total=g["memory_total_bytes"],
+                )
+                for name, g in row.get("gpus", {}).items()
+            ],
+        )
 
     def logs(self, ref: JobRef) -> Iterable[str]:
         """Fetch a snapshot without following the remote stream."""

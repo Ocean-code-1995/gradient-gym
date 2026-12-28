@@ -277,6 +277,9 @@ class ExperimentWriter:
             )
         record = prepare_manifest(path, record, status, values, self.clock)
         rows = refresh_journal(path, final=True)
+        from .telemetry import export_resources
+
+        export_resources(path)
         export(path, record, rows)
         record.artifacts = inventory(path)
         save(path / "manifest.json", record.model_dump(mode="json"))
