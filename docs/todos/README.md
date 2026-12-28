@@ -73,6 +73,10 @@ Keep behavior, prompt text, stored formats and statistical methods stable. Chang
 
 Complete this series before Runpod monitoring. The Phase 4 study can use these resource records; provider samples do not replace trainer memory diagnostics. Keep handbook conversion gated on user acceptance.
 
+## Checkpoint 1.2.2 — Statistical evaluation and visualization
+
+**Awaiting acceptance.** [Evaluation analysis](statistical-analysis.plan.md) adds offline CLI and dashboard replay, versioned exports and task-level sensitivity checks. Aggregate course results retain their original interval and support a directional sign test, not new task draws.
+
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
 [Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.

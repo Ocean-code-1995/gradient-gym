@@ -41,6 +41,14 @@ The [statistical evaluation proposal](statistical-evaluation.md) includes worked
 
 The pipeline coordinates one monitor per attempt. No browser owns collection. Resource polling must not delay cancellation or completion; a stopped monitor can miss samples. The UI reads local data, separates elapsed-time charts from step metrics and exposes one timeline. No new paid actions or provider credentials in React. Add Runpod and local collectors only when those providers implement the same contract.
 
+## Retrospective evaluation analysis
+
+[Checkpoint 1.2.2](todos/statistical-analysis.plan.md) runs locally. CLI and API → pipeline lineage and inventory checks → normalized evidence → Python statistics → dashboard and Markdown. Keep post-hoc code outside the fingerprinted evaluator. The original evaluation and inference settings stay sealed.
+
+- Task pairs support paired bootstrap, paired label swaps and distinct subsets. Resample tasks, not attempts. Subset ranges are descriptive.
+- Course aggregates support the recorded interval and exact sign test on changed tasks. No fabricated task pairs or cross-run selection.
+- Preview reads only. Explicit save publishes analysis.json, report.md and a manifest under the experiment’s dated analyses directory. Each analysis records its source and protocol hashes and requested settings.
+
 ## Compute providers and offer comparison
 
 [Checkpoint 1.2](todos/huggingface-jobs.plan.md) introduces shared execution contracts and the first remote provider. Use one provider across a workflow. Mixed-provider handoffs are not supported. Catalog reads and paid actions are separate.
@@ -145,7 +153,7 @@ Store one [record per attempt](statistical-evaluation.md#12-one-architectural-de
 |---|---|
 | `evaluation/metrics` | Reduce attempts within task for expected success, consistency and pass@k. Preserve denominators and retry budgets. |
 | `evaluation/comparison` | Join by task across compatible checkpoints. Retain wins, losses, ties and per-seed summaries. |
-| `evaluation/statistics` | Estimate candidate minus baseline. Use the same sampled IDs for both checkpoints, resampling whole groups when tasks share a source. Recompute the metric on each draw. |
+| `analysis/` | Estimate candidate minus baseline. Use the same sampled IDs for both checkpoints, resampling whole groups when tasks share a source. Recompute the metric on each draw. |
 | `evaluation/decisions` | Assess practical gains, regression limits and cost separately. Compare the correct one-sided bound with the prespecified non-inferiority margin. |
 | `reporting` | Render terminal, Markdown, HTML and plots from one versioned comparison result. Replay from stored records without inference. |
 
