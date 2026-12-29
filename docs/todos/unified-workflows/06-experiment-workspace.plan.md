@@ -1,6 +1,6 @@
 # Checkpoint 1.2.6 · PR 06 — Experiment grouping, duplication, differences and drafts
 
-**Draft · implementation approval pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
+**Implementation · [PR #49](https://github.com/Ocean-code-1995/gradient-gym/pull/49) · manual acceptance pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
 
 Previous: [Checkpoint catalog, destinations and lineage](05-checkpoints-and-lineage.plan.md) · Next: [Navigation, accessibility and workflow acceptance](07-workflow-integration.plan.md)
 
@@ -64,4 +64,4 @@ Duplicate starts from the **original input**, not the trained output. Record cop
 
 **Open question:** Should invalid YAML be recoverable across browser restarts? Keep it in memory only for now; persist validated allowlisted drafts.
 
-**Evidence:** Not run. Record fixture commands, results and limits separately from manual acceptance. No paid work or publication. After explicit acceptance: `docs/handbook/experiment-workspace.md`.
+**Evidence:** Offline `make check` and `make web` passed. Grouped runs, copied inputs, normalized differences and optimistic draft revisions. Unchecked items are acceptance criteria, not claims of coverage. No paid work or publication. After explicit acceptance: `docs/handbook/experiment-workspace.md`.

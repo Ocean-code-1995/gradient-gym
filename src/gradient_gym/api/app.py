@@ -132,6 +132,23 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
                 "Verify local training weights or download a completed private checkpoint first",
             ) from exc
 
+    @app.get("/api/datasets")
+    def dataset_choices() -> list[str]:
+        """List local input names without reading examples or following links."""
+        base = Path("data")
+        choices = ["training-agents-course/mbpp-teacher-traces"]
+        if not base.is_symlink():
+            choices.extend(
+                sorted(
+                    p.relative_to(base).as_posix()
+                    for p in base.rglob("*.jsonl")
+                    if not p.is_symlink()
+                    and p.is_file()
+                    and not any(part.startswith(".") for part in p.parts)
+                )
+            )
+        return choices
+
     @app.get("/api/drafts")
     def list_drafts(root: str = "default") -> list[Row]:
         """List workspace drafts independently from immutable runs."""

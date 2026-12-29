@@ -1,6 +1,6 @@
 # Checkpoint 1.2.6 · PR 03 — Named selections and Spectrum handoff
 
-**Draft · implementation approval pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
+**Implementation · [PR #46](https://github.com/Ocean-code-1995/gradient-gym/pull/46) · manual acceptance pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
 
 Previous: [Model library and Hub acquisition](02-model-library.plan.md) · Next: [One capability-driven training builder](04-training-builder.plan.md)
 
@@ -92,4 +92,4 @@ No new scorer, arbitrary architecture support, deletion or training. A matched c
 
 **Open question:** Allow multiple aliases per selection? Start with one mutable display name per root and immutable run-time snapshots.
 
-**Evidence:** Not run. Record fixture commands, results and limits separately from manual acceptance. No paid work or publication. After explicit acceptance: `docs/handbook/named-selections.md`.
+**Evidence:** Offline `make check` and `make web` passed. Named selections, matched controls and draft-only promotion. Unchecked items are acceptance criteria, not claims of coverage. No paid work or publication. After explicit acceptance: `docs/handbook/named-selections.md`.

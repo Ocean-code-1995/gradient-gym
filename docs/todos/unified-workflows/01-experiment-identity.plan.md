@@ -1,6 +1,6 @@
 # Checkpoint 1.2.6 · PR 01 — Experiment and run identity across providers
 
-**Draft · implementation approval pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
+**Implementation · [PR #44](https://github.com/Ocean-code-1995/gradient-gym/pull/44) · manual acceptance pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
 
 Starting point: [selective training](../selective-training/quick-review.md) · Next: [Model library and Hub acquisition](02-model-library.plan.md)
 
@@ -59,4 +59,4 @@ An experiment groups runs within an output root. IDs from [ExperimentWriter](../
 
 **Open question:** Should a new draft remember the last experiment? Default to an explicit choice when entering from outside an experiment.
 
-**Evidence:** Not run. Record fixture commands, results and limits separately from manual acceptance. No paid work or publication. After explicit acceptance: `docs/handbook/experiment-identity.md`.
+**Evidence:** Offline `make check` and `make web` passed. Shared experiment and run fields across execution providers. Unchecked items are acceptance criteria, not claims of coverage. No paid work or publication. After explicit acceptance: `docs/handbook/experiment-identity.md`.

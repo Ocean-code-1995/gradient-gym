@@ -1,6 +1,6 @@
 # Checkpoint 1.2.6 · PR 04 — One capability-driven training builder
 
-**Draft · implementation approval pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
+**Implementation · [PR #47](https://github.com/Ocean-code-1995/gradient-gym/pull/47) · manual acceptance pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
 
 Previous: [Named selections and Spectrum handoff](03-named-selections.plan.md) · Next: [Checkpoint catalog, destinations and lineage](05-checkpoints-and-lineage.plan.md)
 
@@ -120,4 +120,4 @@ Project support from [method registry](../../../src/gradient_gym/training/regist
 
 **Open question:** How prominently should unsupported methods appear? Default to a short explanation outside active controls, not selectable placeholders.
 
-**Evidence:** Not run. Record fixture commands, results and limits separately from manual acceptance. No paid work or publication. After explicit acceptance: `docs/handbook/training-builder.md`.
+**Evidence:** Offline `make check` and `make web` passed. Effective batch and schedule preview. The available method remains SFT. Unchecked items are acceptance criteria, not claims of coverage. No paid work or publication. After explicit acceptance: `docs/handbook/training-builder.md`.
