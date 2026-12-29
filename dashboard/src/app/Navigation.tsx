@@ -20,6 +20,7 @@ export function Navigation({
       <button className="primary" onClick={() => open("")}>
         <Plus size={16} /> New experiment
       </button>
+      <button onClick={() => open("experiments")}>Experiments</button>
       <button
         className={exploring ? "selected" : ""}
         onClick={() => open("explorer")}

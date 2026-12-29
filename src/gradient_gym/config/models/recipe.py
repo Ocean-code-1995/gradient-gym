@@ -24,6 +24,7 @@ class Experiment(Contract):
     """Stable experiment identity."""
 
     name: str
+    copied_from: str | None = Field(default=None, pattern="^[a-f0-9]{32}$")
     run_name: str | None = None
     description: str = ""
     hypothesis: str = ""

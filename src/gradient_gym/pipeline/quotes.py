@@ -88,6 +88,8 @@ def resolve_inputs(api: Services, root: Path, req: Request, account: str) -> Row
     cfg = req.recipe.model_copy(deep=True)
     model = cfg.artifacts.model
     repo = model.repository if model and req.stage != "probe" else None
+    if repo and repo.endswith("/choose-new-output"):
+        raise ValueError("Choose a fresh private output repository")
     extra: Row = {}
     if req.stage != "probe":
         if not repo or not repo.startswith(account + "/"):

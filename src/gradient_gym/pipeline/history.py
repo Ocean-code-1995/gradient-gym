@@ -60,6 +60,7 @@ def summary(path: Path) -> Row:
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
     return {
+        "experiment_id": manifest["experiment_id"],
         "checkpoint_name": req["recipe"].get("artifacts", {}).get("checkpoint_name"),
         "training_parent": (req["recipe"].get("model", {}).get("parent") or {}).get(
             "run_id"
