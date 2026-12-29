@@ -255,7 +255,7 @@ it.each([true, false])(
     const review = screen.getByText("Review training cost");
     await waitFor(() => expect(review.hasAttribute("disabled")).toBe(false));
     fireEvent.click(review);
-    const confirm = await screen.findByText("Confirm paid training");
+    const confirm = await screen.findByText("Submit training job · paid");
     expect(screen.getByText(/validation every 3 updates/)).toBeTruthy();
     fireEvent.click(confirm);
     await screen.findByRole("alert");

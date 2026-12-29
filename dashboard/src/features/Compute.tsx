@@ -336,7 +336,11 @@ export function Compute({
             disabled={busy || expired}
             onClick={() => void confirm()}
           >
-            {phase === "start" ? "Submitting…" : "Confirm paid " + plan.stage}
+            {phase === "start"
+              ? "Submitting…"
+              : plan.stage === "training"
+                ? "Submit training job · paid"
+                : "Confirm paid " + plan.stage}
           </button>
         </div>
       )}

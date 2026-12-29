@@ -1,3 +1,4 @@
+import { BuilderSummary } from "./BuilderSummary";
 import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api, rootID } from "../../api/client";
@@ -41,6 +42,9 @@ export function ExperimentSetup({
       <fieldset disabled={invalid}>
         <Identity config={config} change={change} />
       </fieldset>
+      {!invalid && (
+        <BuilderSummary config={config} profile={profile} token={token} />
+      )}
       <section>
         <header>
           <h2>
@@ -99,6 +103,7 @@ export function ExperimentSetup({
                 : "All grouped tasks · validation follows the configured split"}
             {cloud && " · Course evaluation requires separate approval"}
           </p>
+          <h3>Model, training data and optimization</h3>
           <div className="grid">
             <label>
               Optimizer
@@ -138,6 +143,14 @@ export function ExperimentSetup({
                 value={config.model.name}
                 onChange={(e) =>
                   change((c) => {
+                    if (
+                      selected &&
+                      !confirm(
+                        "Changing the model clears this selection. Continue?",
+                      )
+                    )
+                      return;
+                    c.training.selection = { strategy: "full" };
                     c.model.name = e.target.value;
                     c.model.revision = "main";
                   })
@@ -154,6 +167,24 @@ export function ExperimentSetup({
                 value={config.data.dataset}
                 onChange={(e) =>
                   change((c) => (c.data.dataset = e.target.value))
+                }
+              />
+            </label>
+            <label>
+              Validation % · grouped by task
+              <input
+                type="number"
+                min="0"
+                max="99"
+                value={Number((config.data.split.validation * 100).toFixed(6))}
+                onChange={(e) =>
+                  change((c) => {
+                    const v = +e.target.value / 100;
+                    c.data.split.validation = v;
+                    c.data.split.train = Number(
+                      (1 - v - Number(c.data.split.test ?? 0)).toFixed(8),
+                    );
+                  })
                 }
               />
             </label>
@@ -188,7 +219,13 @@ export function ExperimentSetup({
           {!cloud && profile !== "smoke" && (
             <button
               onClick={() => {
+                if (
+                  selected &&
+                  !confirm("Switch to Quick and clear this selection?")
+                )
+                  return;
                 change((c) => {
+                  c.training.selection = { strategy: "full" };
                   c.model.name = "Qwen/Qwen3-0.6B";
                   c.model.revision = "main";
                   c.training.optimizer = "adafactor";
