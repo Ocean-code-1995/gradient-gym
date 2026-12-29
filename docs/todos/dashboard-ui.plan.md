@@ -576,6 +576,8 @@ Use Vite, strict TypeScript and TanStack Query for history and mutations. Keep u
 
 ## Delivery and acceptance
 
+For the overlapping parts of UI 1–8, use the [Checkpoint 1.2.6 plans](README.md#checkpoint-126--unified-experiment-workflows) as the implementation and acceptance checklists. This broader design still covers deferred work such as arbitrary dataset acquisition and broader cleanup. [PR 02](unified-workflows/02-model-library.plan.md) covers unregistering library entries and confirmed deletion of managed local model downloads under the storage rules above.
+
 Build alongside the [roadmap](README.md#dashboard-implementation-track). This is the full product UI checklist. The narrower Checkpoint 1 walkthrough above is required first. Use offline synthetic fixtures for contract, type and browser tests. Record separately any explicitly authorized live Hub, GPU or remote checks. Open decisions: worker supervision and provider-specific resume capabilities.
 
 - [ ] **UI 1 · Foundation.** Set up Vite, strict React/TypeScript, six-view navigation, shared controls, accessible ⓘ help and operation contracts. Test keyboard, touch, resizing, help coverage, unknown events and CLI/API error parity. Implement the [design system](#design-system). Verify theme persistence, contrast, focus return, reduced motion and responsive navigation.
