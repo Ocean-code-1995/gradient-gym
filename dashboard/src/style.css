@@ -233,12 +233,32 @@ th {
 :focus-visible {
   outline: 2px solid var(--mint);
 }
+.menuButton {
+  display: none;
+}
+nav button {
+  width: 100%;
+}
+dialog {
+  color: inherit;
+  background: var(--side);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  max-width: min(92vw, 34rem);
+}
+dialog::backdrop {
+  background: #0009;
+}
 @media (max-width: 740px) {
+  .menuButton {
+    display: block;
+    margin: 12px;
+  }
   .layout {
     display: block;
   }
   aside {
-    max-height: 175px;
+    display: none;
   }
   main,
   section {

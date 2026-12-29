@@ -32,7 +32,7 @@ export function CompareRuns({
   );
   return (
     <section>
-      <details>
+      <details open={location.hash === "#compare" || undefined}>
         <summary>Compare runs · {ids.length} selected</summary>
         <p>
           Choose one entry per training run. Select its evaluation for quality

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { api, rootID } from "../api/client";
@@ -20,6 +20,27 @@ const response = z.object({
   status: z.string().optional(),
 });
 const bytes = (n: number) => (n / 1e9).toFixed(3) + " GB";
+function ReviewDialog({
+  children,
+  cancel,
+}: {
+  children: ReactNode;
+  cancel: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node?.showModal) return;
+    node.showModal();
+    node.querySelector("button")?.focus();
+    return () => node.close();
+  }, []);
+  return (
+    <dialog aria-label="Review model changes" ref={ref} onCancel={cancel}>
+      {children}
+    </dialog>
+  );
+}
 export function Library({
   token,
   choose,
@@ -89,7 +110,7 @@ export function Library({
           Inspect model
         </button>
         {data?.confirmation && vars && (
-          <section>
+          <ReviewDialog cancel={() => action.reset()}>
             <h3>
               {vars.op === "preview"
                 ? "Delete local weights?"
@@ -131,7 +152,7 @@ export function Library({
                 ? "Delete local weights"
                 : "Download model"}
             </button>
-          </section>
+          </ReviewDialog>
         )}
         <p role="status">
           {action.isPending ? "Working…" : data?.status}{" "}

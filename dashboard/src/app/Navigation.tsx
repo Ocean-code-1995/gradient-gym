@@ -1,42 +1,60 @@
 import { Orbit, Plus } from "lucide-react";
 import type { jobs } from "../api/client";
 import type { z } from "zod";
+import { useRef } from "react";
+export const destinations: Record<string, string> = {
+  overview: "Overview",
+  models: "Models",
+  datasets: "Datasets",
+  analysis: "Model Analysis",
+  selections: "Selections",
+  checkpoints: "Checkpoints",
+  experiments: "Experiments",
+  live: "Live runs",
+  compare: "Compare",
+  explorer: "Experiment Explorer",
+};
 export function Navigation({
-  id,
-  exploring,
+  page,
   rows,
   open,
 }: {
-  id: string;
-  exploring: boolean;
+  page: string;
   rows: z.infer<typeof jobs>;
   open: (key: string) => void;
 }) {
-  return (
-    <aside>
+  const drawer = useRef<HTMLDialogElement>(null);
+  function go(key: string) {
+    drawer.current?.close();
+    open(key);
+  }
+  const content = (
+    <nav aria-label="Workspace navigation">
       <h2>
         <Orbit /> Gradient Gym
       </h2>
-      <button className="primary" onClick={() => open("")}>
-        <Plus size={16} /> New experiment
+      <button className="primary" onClick={() => go("")}>
+        <Plus size={16} /> Run builder
       </button>
-      <button onClick={() => open("experiments")}>Experiments</button>
-      <button
-        className={exploring ? "selected" : ""}
-        onClick={() => open("explorer")}
-      >
-        Experiment Explorer
-      </button>
-      <button onClick={() => open("models")}>Models</button>
-      <button onClick={() => open("analysis")}>Model Analysis</button>
-      <button onClick={() => open("selections")}>Selections</button>
-      <button onClick={() => open("checkpoints")}>Checkpoints</button>
-      <small>RUN HISTORY</small>
-      {rows.map((r) => (
+      {Object.entries(destinations).map(([key, title]) => (
+        <div key={key}>
+          {key === "models" && <small>LIBRARY</small>}
+          {key === "experiments" && <small>EXPERIMENTS</small>}
+          <button
+            aria-current={page === key ? "page" : undefined}
+            className={page === key ? "selected" : ""}
+            onClick={() => go(key)}
+          >
+            {title}
+          </button>
+        </div>
+      ))}
+      <small>RECENT</small>
+      {rows.slice(0, 8).map((r) => (
         <button
-          className={"entry " + (r.id === id ? "selected" : "")}
+          className={"entry " + (r.id === page ? "selected" : "")}
           key={r.id}
-          onClick={() => open(r.id)}
+          onClick={() => go(r.id)}
         >
           {r.label} · {r.name}
           <span>
@@ -44,6 +62,21 @@ export function Navigation({
           </span>
         </button>
       ))}
-    </aside>
+    </nav>
+  );
+  return (
+    <>
+      <aside>{content}</aside>
+      <button
+        className="menuButton"
+        onClick={() => drawer.current?.showModal()}
+      >
+        Menu
+      </button>
+      <dialog aria-label="Navigation" ref={drawer}>
+        <button onClick={() => drawer.current?.close()}>Close</button>
+        {content}
+      </dialog>
+    </>
   );
 }

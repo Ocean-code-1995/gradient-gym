@@ -1,5 +1,6 @@
 import { Workspace, DraftBar, type Draft } from "../features/Workspace";
-import { Navigation } from "./Navigation";
+import { Datasets, Overview } from "../features/Overview";
+import { Navigation, destinations } from "./Navigation";
 import { Library, type ModelRef } from "../features/Library";
 import { Selections } from "../features/Selections";
 import { saved, type Saved } from "../features/useEditor";
@@ -26,21 +27,16 @@ export function App() {
   const [page, select] = useState(location.hash.slice(1));
   const [item, save] = useState<Draft>();
   const workspace = page === "experiments";
-  const exploring = page === "explorer";
+  const exploring = page === "explorer" || page === "compare";
   const analyzing = page === "analysis";
   const [model, pick] = useState<ModelRef>();
   const library = page === "models";
   const [copy, reopen] = useState<{ s: Saved; match: boolean }>();
   const selecting = page === "selections";
-  const id =
-    workspace ||
-    page === "checkpoints" ||
-    selecting ||
-    library ||
-    exploring ||
-    analyzing
-      ? ""
-      : page;
+  const id = Object.hasOwn(destinations, page) ? "" : page;
+  useEffect(() => {
+    document.querySelector<HTMLElement>("main h1")?.focus();
+  }, [page]);
   const auth = useQuery({
     queryKey: ["session"],
     queryFn: () => api("session", session),
@@ -105,24 +101,13 @@ export function App() {
   const run = current.data;
   return (
     <div className="layout">
-      <Navigation
-        id={id}
-        exploring={exploring}
-        rows={history.data ?? []}
-        open={open}
-      />
+      <Navigation page={page} rows={history.data ?? []} open={open} />
       <main>
         <PendingAttempt open={open} />
         <header>
           <span>
             Workspace　/　
-            {analyzing
-              ? "Analysis"
-              : exploring
-                ? "Explorer"
-                : id
-                  ? "Run detail"
-                  : "New experiment"}
+            {id ? "Run detail" : (destinations[page] ?? "Run builder")}
           </span>
           <label>
             Output root{" "}
@@ -160,16 +145,12 @@ export function App() {
             ))}
           </select>
         </header>
-        <h1>
-          {workspace
-            ? "Experiments"
-            : library
-              ? "Models"
-              : analyzing
-                ? "Model Analysis"
-                : exploring
-                  ? "Experiment Explorer"
-                  : (run?.name ?? "MBPP experiment")}{" "}
+        <h1 tabIndex={-1}>
+          {id
+            ? (run?.name ?? "Run detail")
+            : (destinations[page] ??
+              draft.config?.experiment.name ??
+              "Run builder")}{" "}
           <Activity />
         </h1>
         {current.stale && <p>Connection interrupted · restoring history</p>}
@@ -178,7 +159,28 @@ export function App() {
             {error || current.error?.message || history.error?.message}
           </p>
         )}
-        {workspace ? (
+        {page === "overview" || page === "live" ? (
+          <Overview
+            open={open}
+            rows={history.data ?? []}
+            live={page === "live"}
+          />
+        ) : page === "datasets" ? (
+          <Datasets
+            cloud={draft.cloud}
+            choose={(name) => {
+              if (draft.invalid) {
+                alert("Resolve YAML edits first");
+                return;
+              }
+              draft.change((c) => {
+                c.data.dataset = name;
+                c.data.revision = "main";
+              });
+              open("");
+            }}
+          />
+        ) : workspace ? (
           <Workspace
             rows={history.data ?? []}
             token={token}
