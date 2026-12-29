@@ -15,40 +15,67 @@
 .ev-bar span:last-child {
   text-align: right;
 }
-.ev-range {
-  position: relative;
-  height: 36px;
-  background: linear-gradient(
-    to right,
-    transparent 49.9%,
-    var(--sub) 50%,
-    transparent 50.1%
-  );
+.ev-chart {
+  display: block;
+  margin: 12px auto;
+  overflow: visible;
+  font:
+    12px "Geist Mono Variable",
+    monospace;
 }
-.ev-range i,
-.ev-range b {
-  position: absolute;
-  top: 15px;
-  height: 6px;
-  background: var(--mint);
+.ev-chart {
+  container-type: inline-size;
 }
-.ev-range b {
-  top: 11px;
-  width: 14px;
-  height: 14px;
-  border-radius: 100%;
-  transform: translateX(-50%);
-  border: 2px solid var(--panel);
+@media (max-width: 700px) {
+  .ev-chart .ev-bound {
+    display: none;
+  }
+  .ev-chart text {
+    font-size: 10px;
+  }
 }
-.ev-hist {
-  height: 120px;
+.ev-chart text {
+  fill: var(--sub);
+}
+.ev-chart > text {
+  fill: var(--mint);
+  font-weight: 600;
+}
+.ev-mark {
+  fill: var(--val);
+  cursor: help;
+}
+.ev-mark:hover,
+.ev-mark:focus {
+  fill: var(--mint);
+}
+.ev-estimate {
+  font-size: 26px;
+  color: var(--mint);
+}
+.ev-stack {
   display: flex;
-  align-items: end;
-  gap: 2px;
+  height: 16px;
+  overflow: hidden;
+  border-radius: 4px;
+  margin: 16px 0;
 }
-.ev-hist div {
-  flex: 1;
-  background: var(--mint);
+.ev-reliability {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.ev-reliability .ev-bar {
+  grid-template-columns: 3rem 1fr auto;
+}
+.ev-reliability h3 {
+  font-size: 14px;
+}
+.ev-controls {
+  min-width: 0;
+}
+.ev-chart + header input {
+  width: auto;
 }
 .ev-tasks {
   max-height: 24rem;

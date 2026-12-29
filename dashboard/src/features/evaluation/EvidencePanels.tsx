@@ -2,6 +2,7 @@ import { useState } from "react";
 import { InfoHint } from "../../ui/InfoHint";
 import { pct, pp, type Report } from "./evidenceSchema";
 import "./analysis.css";
+import { GainIntervalChart } from "./GainIntervalChart";
 
 function Bar({
   label,
@@ -27,59 +28,53 @@ function Bar({
   );
 }
 
-function Interval({ r }: { r: Report }) {
-  if (!r.interval_pp || !r.confidence) return <p>Interval unavailable</p>;
-  const [lo, hi] = r.interval_pp;
-  const extent = Math.max(1, Math.abs(lo), Math.abs(hi), Math.abs(r.gain_pp));
-  const x = (v: number) => 50 + (47 * v) / extent;
+function Reliability({ r }: { r: Report }) {
   return (
     <>
-      <p>
-        {Number((100 * r.confidence).toFixed(3))}% paired bootstrap · {pp(lo)}{" "}
-        to {pp(hi)} · {r.interval_source}
-      </p>
-      <div className="ev-range" aria-hidden="true">
-        <i style={{ left: x(lo) + "%", width: x(hi) - x(lo) + "%" }} />
-        <b style={{ left: x(r.gain_pp) + "%" }} />
+      <div className="ev-reliability">
+        {["Tool errors · lower is better", "Recovery · higher is better"].map(
+          (title, i) => (
+            <div key={title}>
+              <h3>{title}</h3>
+              {["base", "sft"].map((arm) => {
+                const values = r.behavior[arm];
+                const rate = values?.[i ? "recovery_pct" : "tool_error_pct"];
+                const label = arm === "base" ? "Base" : "SFT";
+                if (rate === undefined)
+                  return (
+                    <p key={arm}>
+                      {label} ·{" "}
+                      {i && values?.tool_errors === 0
+                        ? "Undefined: no errors"
+                        : "Unavailable: missing or inconsistent counts"}
+                    </p>
+                  );
+                return (
+                  <Bar
+                    key={arm}
+                    label={label}
+                    width={rate / 100}
+                    value={
+                      (i ? values?.recovered : values?.tool_errors) +
+                      "/" +
+                      (i ? values?.tool_errors : values?.generations) +
+                      " · " +
+                      rate.toFixed(2) +
+                      "%"
+                    }
+                    color={i === 0 ? "sub" : "val"}
+                  />
+                );
+              })}
+            </div>
+          ),
+        )}
       </div>
-      <header>
-        <span>{pp(-extent)}</span>
-        <span>0 · no change</span>
-        <span>{pp(extent)}</span>
-      </header>
-      {r.practical !== null && (
-        <p>
-          Lower bound {r.practical ? "exceeds" : "does not exceed"} the
-          exploratory {r.threshold} pp threshold.
-        </p>
-      )}
-    </>
-  );
-}
-
-function GainDistribution({ r }: { r: Report }) {
-  const bins = Array<number>(10).fill(0);
-  for (const task of r.tasks) {
-    const i = Math.min(9, Math.floor((task.gain + 1) * 5));
-    bins[i] = (bins[i] ?? 0) + 1;
-  }
-  return (
-    <details>
-      <summary>Task gain distribution · 20 pp bins</summary>
       <p>
-        Lower bounds included; final bin includes +100 pp. Ties fall in 0 to 20
-        pp.
+        Recovery means passing every test despite a tool error. The sets of
+        error cases may differ.
       </p>
-      {bins.map((count, i) => (
-        <Bar
-          key={i}
-          label={String(i * 20 - 100) + " to " + String(i * 20 - 80)}
-          value={String(count)}
-          width={count / r.tasks.length}
-          color={i < 5 ? "val" : "mint"}
-        />
-      ))}
-    </details>
+    </>
   );
 }
 
@@ -194,7 +189,7 @@ function test(value: number, alpha: number) {
 /** Separate uncertainty in mean gain from direction and subset sensitivity. */
 export function EvidencePanels({ r }: { r: Report }) {
   const total = r.better + r.worse + r.tied;
-  const peak = Math.max(1, ...r.histogram.map((b) => b.count));
+
   return (
     <>
       <section>
@@ -208,7 +203,7 @@ export function EvidencePanels({ r }: { r: Report }) {
         <Bar label="Base" width={r.base} value={pct(r.base)} color="val" />
         <Bar label="Full SFT" width={r.sft} value={pct(r.sft)} />
         <p>
-          <b>{pp(r.gain_pp)}</b> · relative change{" "}
+          Relative change{" "}
           {r.relative_pct === null
             ? "undefined at zero baseline"
             : r.relative_pct.toFixed(2) + "%"}
@@ -218,7 +213,7 @@ export function EvidencePanels({ r }: { r: Report }) {
         <h2>
           Mean gain · {r.verdict} <InfoHint topic="interval" />
         </h2>
-        <Interval r={r} />
+        <GainIntervalChart key={r.evaluation_id} r={r} />
         {r.permutation_p !== null && (
           <p>
             Two-sided paired permutation · {test(r.permutation_p, r.alpha)} ·
@@ -234,23 +229,24 @@ export function EvidencePanels({ r }: { r: Report }) {
         <h2>
           Task outcomes <InfoHint topic="direction" />
         </h2>
-        <Bar
-          label="Improved"
-          width={r.better / total}
-          value={String(r.better)}
-        />
-        <Bar
-          label="Tied"
-          width={r.tied / total}
-          value={String(r.tied)}
-          color="sub"
-        />
-        <Bar
-          label="Regressed"
-          width={r.worse / total}
-          value={String(r.worse)}
-          color="error"
-        />
+        <div className="ev-stack" aria-hidden="true">
+          {[r.better, r.tied, r.worse].map((v, i) => (
+            <span
+              key={i}
+              style={{
+                width: pct(v / total),
+                background: ["var(--mint)", "var(--sub)", "var(--error)"][i],
+              }}
+            />
+          ))}
+        </div>
+        <header>
+          {[r.better, r.tied, r.worse].map((v, i) => (
+            <span key={i}>
+              {["Improved", "Tied", "Regressed"][i]} · {v} ({pct(v / total)})
+            </span>
+          ))}
+        </header>
         <p>
           Win rate excluding ties: {r.win_rate === null ? "—" : pct(r.win_rate)}{" "}
           · win/loss ratio {r.ratio?.toFixed(2) ?? "—"}
@@ -263,7 +259,6 @@ export function EvidencePanels({ r }: { r: Report }) {
         )}
         {r.tasks.length ? (
           <>
-            <GainDistribution r={r} />
             <Tasks r={r} />
           </>
         ) : (
@@ -272,9 +267,13 @@ export function EvidencePanels({ r }: { r: Report }) {
       </section>
       <section>
         <h2>
-          Agent behavior <InfoHint topic="behavior" />
+          Agent reliability <InfoHint topic="behavior" />
         </h2>
-        <Behavior r={r} />
+        {r.source === "aggregate" && <Reliability r={r} />}
+        <details>
+          <summary>Generation metrics</summary>
+          <Behavior r={r} />
+        </details>
       </section>
       <section>
         <h2>
@@ -287,32 +286,6 @@ export function EvidencePanels({ r }: { r: Report }) {
           </p>
         ) : (
           <>
-            {r.histogram.length > 0 && (
-              <>
-                <p>Bootstrap distribution of mean gain · counts by bin</p>
-                <div className="ev-hist">
-                  {r.histogram.map((b, i) => (
-                    <div
-                      key={i}
-                      title={pp(b.low) + " to " + pp(b.high) + ": " + b.count}
-                      style={{ height: pct(b.count / peak) }}
-                    />
-                  ))}
-                </div>
-                <header>
-                  <span>{pp(r.histogram[0]!.low)}</span>
-                  <span>{pp(r.histogram.at(-1)!.high)}</span>
-                </header>
-                <details>
-                  <summary>Bin counts</summary>
-                  {r.histogram.map((b, i) => (
-                    <p key={i}>
-                      {pp(b.low)} to {pp(b.high)}: {b.count}
-                    </p>
-                  ))}
-                </details>
-              </>
-            )}
             {r.subsets.length ? (
               <>
                 <p>

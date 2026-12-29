@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from gradient_gym.analysis.engine import calculate, sign_p
+from gradient_gym.analysis.engine import calculate, interpret_interval, sign_p
 from gradient_gym.analysis.evidence import Evidence, Task, course_evidence
 from gradient_gym.analysis.settings import AnalysisConfig, Statistics, Subsampling
 from gradient_gym.execution.launch import COURSE_COMMAND_V1
@@ -29,6 +29,16 @@ def test_summary() -> None:
     assert r["gain_pp"] == 9.98 and r["interval_pp"] == pytest.approx([6.10, 13.82])
     assert r["sign_p"] == pytest.approx(0.0000933448974)
     assert r["behavior"]["base"]["tool_error_pct"] == pytest.approx(100 * 366 / 771)
+    assert r["behavior"]["base"]["recovery_pct"] == pytest.approx(100 * 111 / 366)
+    for count, recovered in [(0, 0), (1, 0), (3, 4), (800, 1)]:
+        line = f"[eval] /models/base: {count}/771 runs hit a tool error, {recovered} of them still passed every test"
+        arm = course_evidence([*logs[:-1], line], protocol).behavior["base"]
+        assert ("tool_errors" in arm) == (recovered <= count <= 771)
+        assert arm.get("recovery_pct") == (0 if count == 1 else None)
+    assert (
+        "tool_errors"
+        not in course_evidence([*logs, logs[-1]], protocol).behavior["base"]
+    )
     assert not r["histogram"] and not r["subsets"] and r["permutation_p"] is None
     with pytest.raises(ValueError):
         course_evidence(logs[:2], protocol)
@@ -71,3 +81,19 @@ def test_invalid_settings() -> None:
         Statistics(significance_level=float("nan"))
     with pytest.raises(ValueError):
         AnalysisConfig.model_validate({"statistics": {"extra": True}})
+
+
+@pytest.mark.parametrize(
+    ("bounds", "phrase"),
+    [
+        ([-1.0, 0.0], "Inconclusive"),
+        ([-3.0, -1.0], "Regression"),
+        ([1.0, 2.0], "at or below"),
+        ([2.0, 3.0], "uncertain"),
+        ([3.0, 4.0], "exceeds"),
+        ([1.0, 1.0], "Zero-width"),
+    ],
+)
+def test_threshold(bounds: list[float], phrase: str) -> None:
+    assert phrase in interpret_interval(bounds, 2, False)
+    assert interpret_interval(bounds, 0, True) == "Diagnostic only"

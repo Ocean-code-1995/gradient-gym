@@ -79,10 +79,27 @@ def _behavior(logs: list[str], arm: str) -> dict[str, float]:
                 tokens_per_turn=tokens,
                 truncations=cuts,
             )
-        if m := re.match(r"(\d{1,3})/771 runs hit a tool error,", text):
-            count = int(m[1])
-            if count <= 771:
-                values.update(tool_errors=count, tool_error_pct=100 * count / 771)
+    errors = [
+        line[len(prefix) :]
+        for line in logs
+        if line.startswith(prefix) and "runs hit a tool error" in line
+    ]
+    if len(errors) == 1 and (
+        match := re.fullmatch(
+            r"(\d{1,3})/771 runs hit a tool error, (\d{1,3}) of them still passed every test(?: \([\d.]+%\))?",
+            errors[0],
+        )
+    ):
+        count, recovered = map(int, match.groups())
+        if recovered <= count <= 771:
+            values.update(
+                tool_errors=count,
+                tool_error_pct=100 * count / 771,
+                generations=771,
+                recovered=recovered,
+            )
+            if count:
+                values["recovery_pct"] = 100 * recovered / count
     return values
 
 

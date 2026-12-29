@@ -67,6 +67,30 @@ def _stability(d: list[float], cfg: Statistics) -> list[Row]:
     return rows
 
 
+def interpret_interval(
+    interval: list[float] | None, threshold: float, diagnostic: bool
+) -> str:
+    """Describe the paired gain in pp without inferring equivalence or seed stability."""
+    if diagnostic:
+        return "Diagnostic only"
+    if not interval:
+        return "Interval unavailable"
+    lo, hi = interval
+    if hi < 0:
+        decision = "Regression: the interval favors the base model."
+    elif lo <= 0:
+        decision = "Inconclusive: the interval includes zero. This does not establish equivalence."
+    elif lo > threshold:
+        decision = "Positive gain: the entire interval exceeds the exploratory target."
+    elif hi <= threshold:
+        decision = "Positive gain: the interval is at or below the exploratory target."
+    else:
+        decision = "Positive gain: exceeding the exploratory target is uncertain."
+    return decision + (
+        " Zero-width interval; check task variation." if lo == hi else ""
+    )
+
+
 def calculate(data: Evidence, cfg: Statistics) -> Row:
     """Estimate changes in percentage points. Never simulate missing course pairs."""
     paired = bool(data.tasks)
@@ -113,6 +137,9 @@ def calculate(data: Evidence, cfg: Statistics) -> Row:
         "practical": None if diagnostic else practical,
         "histogram": histogram,
         "subsets": stability,
+        "interpretation": interpret_interval(
+            interval, cfg.minimum_effect_pp, diagnostic
+        ),
         "alpha": cfg.significance_level,
         "threshold": cfg.minimum_effect_pp,
     }
