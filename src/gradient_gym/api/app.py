@@ -118,6 +118,16 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     register(app, selected, resolve)
 
+    @app.post("/api/builder")
+    def builder(recipe: Recipe, profile: Profile) -> Row:
+        """Validate a draft without acquiring provider resources."""
+        from gradient_gym.pipeline.builder import preview
+
+        try:
+            return preview(recipe, profile)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
     @app.get("/api/models")
     def models(root: str = "default") -> list[Row]:
         """Read the local model catalog."""

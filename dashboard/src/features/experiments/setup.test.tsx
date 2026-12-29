@@ -162,6 +162,21 @@ it("imports HF execution choices, blocks stale starts and warns on root change",
       });
     if (path === "/api/runs" || path === "/api/selections")
       return Response.json([]);
+    if (path === "/api/builder")
+      return Response.json({
+        version: 1,
+        choices: ["sft"],
+        schedule: {
+          version: 1,
+          profile: "quick",
+          train_groups: 16,
+          validation_groups: 8,
+          max_steps: 10,
+          eval_steps: 2,
+          attempts: 1,
+        },
+        batch: 16,
+      });
     if (path === "/api/check") return Response.json(remote);
     if (path === "/api/jobs/catalog")
       return Response.json({
