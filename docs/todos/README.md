@@ -77,6 +77,14 @@ Complete this series before Runpod monitoring. The Phase 4 study can use these r
 
 **Awaiting acceptance.** [Evaluation analysis](statistical-analysis.plan.md) adds offline CLI and dashboard replay, versioned exports and task-level sensitivity checks. Aggregate course results retain their original interval and support a directional sign test, not new task draws.
 
+## Checkpoint 1.2.3 — Statistical interpretation and visualization
+
+**Draft · PR 1 of 2.** [Interpretation and visuals](course-evaluation-visuals.plan.md) adds a labeled gain interval, practical threshold, task outcomes and agent recovery rates with consistent dashboard, CLI and Markdown interpretation. Show distributions only from verified evidence. No inference.
+
+## Checkpoint 1.2.4 — Evaluation observation integrity
+
+**Draft · PR 2 of 2.** [Observation integrity](evaluation-observation-integrity.plan.md) validates paired attempts, enables eligible drill-down, Parquet export and offline replay, and checks whether the pinned course job supports permitted observation capture. Keep summary-only runs intact. Then proceed to Runpod.
+
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
 [Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.

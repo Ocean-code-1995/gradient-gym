@@ -49,6 +49,10 @@ The pipeline coordinates one monitor per attempt. No browser owns collection. Re
 - Course aggregates support the recorded interval and exact sign test on changed tasks. No fabricated task pairs or cross-run selection.
 - Preview reads only. Explicit save publishes analysis.json, report.md and a manifest under the experiment’s dated analyses directory. Each analysis records its source and protocol hashes and requested settings.
 
+[Checkpoint 1.2.3](todos/course-evaluation-visuals.plan.md) proposes one Python interpretation for API, CLI and Markdown. Separate the paired gain interval from the exploratory practical threshold and directional sign test. Derive descriptive error and conditional recovery rates from validated counts. React plots reported bounds and only adds task dots or binned bootstrap means when supported by the same analysis. No change to course inference.
+
+[Checkpoint 1.2.4](todos/evaluation-observation-integrity.plan.md) proposes capability checks at the evidence boundary. Keep the official report independent from optional observations. Verify the selected root, sealed inventory, protocol, expected task set, attempts and scores before allowing row export or local reanalysis. Distinguish a summary-only protocol from an expected but damaged artifact. Preserve the pinned course command; enable remote retention only with a permitted structured export. No historical reconstruction or implicit paid reruns.
+
 ## Compute providers and offer comparison
 
 [Checkpoint 1.2](todos/huggingface-jobs.plan.md) introduces shared execution contracts and the first remote provider. Use one provider across a workflow. Mixed-provider handoffs are not supported. Catalog reads and paid actions are separate.
@@ -145,7 +149,7 @@ Run every checkpoint against the same task IDs, tool versions, decoding settings
 
 Resolve the [evaluation configuration](statistical-evaluation.md#11-yaml-configuration) before inference. Freeze the primary metric, comparison family, baseline, grouping, weighting, attempt budget and decision thresholds. Keep the final test split sealed through model selection.
 
-Store one [record per attempt](statistical-evaluation.md#12-one-architectural-decision-i-consider-essential) in the evaluation directory’s `attempts.parquet` (`<run>/evaluations/<UTC-date>/<time>_<name>_<short-id>/`). Key it by run, evaluation ID, checkpoint, training replicate, task and attempt. Include generation seed, group ID, outcomes, failure reason, latency, cost and token counts. The manifest identifies the dataset, split, model, evaluator, tools and decoding revisions. Distinguish a recorded failure from a missing observation. Reject duplicates and incomplete pairs before comparison.
+For observation-capable protocols, store [individual records](statistical-evaluation.md#12-one-architectural-decision-i-consider-essential) in `<run>/evaluations/<UTC-date>/<time>_<name>_<short-id>/attempts.parquet`. Within an evaluation, identify each observation by role, task ID and attempt index. Link to the models and protocol through the manifest. Preserve seeds, failure context and resource metrics only when recorded and permitted. A scored failure is not a missing attempt. Use the task as the comparison unit.
 
 ### From attempts to decisions
 
