@@ -292,6 +292,18 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
                 "Analysis unavailable. Incomplete or damaged evidence: verify the evaluation and its protocol.",
             ) from exc
 
+    @app.post("/api/contrasts")
+    def contrast(selection: Selection, root: str = "default") -> Row:
+        """Compare saved runs directly without dispatching new jobs."""
+        from gradient_gym.pipeline.contrasts import contrasts
+
+        try:
+            return contrasts(selected(root), selection.ids, selection.draws)
+        except (KeyError, ValueError, OSError) as exc:
+            raise HTTPException(
+                400, "Choose distinct runs and one evaluation per checkpoint"
+            ) from exc
+
     @app.post("/api/comparisons")
     def compare(selection: Selection, root: str = "default") -> Row:
         """Create a new comparison from recorded scores without rerunning inference."""
