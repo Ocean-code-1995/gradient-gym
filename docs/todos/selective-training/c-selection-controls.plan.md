@@ -1,6 +1,6 @@
 # Checkpoint 1.2.5c · Reusable parameter selection and matched controls
 
-**Draft · not implemented.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
+**Offline implementation · manual acceptance pending.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
 
 **Problem.** A cheaper run alone cannot show whether ranking helped. Turn [the preview](b-analysis-workspace.plan.md) into an explicit selection and optionally generate controls with the same module families and trainable budget. No training or billing here.
 
@@ -151,4 +151,4 @@ Cancel restores the previous controls. Save current persists a separate version,
 - [ ] Manual: edit the illustrative Spectrum mask, save it, reload via CLI and verify 50 matrices, 659,292,160 unique trainable parameters and identical mask hashes. Reset to the parent and confirm 49 matrices. Regenerate controls against each target separately.
 - [ ] Manual: reproduce the four-draft example, inspect the three masks, confirm 49/196 and identical parameter counts, change the target and see stale controls invalidated. Expect zero job submissions.
 
-**Evidence:** Not run. Record commands, results and limitations separately from human acceptance. After acceptance: `docs/handbook/c-selection-controls.md`.
+**Evidence:** [Offline review and limitations](quick-review.md). Checklists remain acceptance criteria, not claims of live verification. After acceptance: `docs/handbook/c-selection-controls.md`.

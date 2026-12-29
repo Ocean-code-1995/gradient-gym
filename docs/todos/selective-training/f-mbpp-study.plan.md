@@ -1,6 +1,6 @@
 # Checkpoint 1.2.5f · MBPP comparative experiments
 
-**Draft · not implemented.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
+**Offline implementation · manual acceptance pending.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
 
 **Problem.** The [existing Quick recipe](../../../configs/experiments/mbpp-hf.yaml) establishes a full-SFT path, not evidence for selective training. First verify end-to-end integration. Only then decide whether replicated training is worth paying for.
 
@@ -52,4 +52,4 @@ Historical evaluation `724aa14a` contains a course summary and protocol but no `
 - [ ] Research decision: compare ranked vs random for selection benefit, ranked vs full for quality and efficiency, and trained vs base for learning. Pair by task; report 95% intervals, regressions and seed variability separately. Predeclare a non-inferiority margin for preserved-quality claims and handle multiple comparisons. A Quick run cannot settle these questions.
 - [ ] Manual: review a saved report with provenance and negative findings. Record whether to replicate, stop or revise. Hand off the mechanism, not Qwen3 scores or masks, to [FC-05](../final-certificate/05-selective-sft.plan.md).
 
-**Evidence:** Not run. Record commands, results and limitations separately from human acceptance. After acceptance: `docs/handbook/f-mbpp-study.md`.
+**Evidence:** [Offline review and limitations](quick-review.md). Checklists remain acceptance criteria, not claims of live verification. After acceptance: `docs/handbook/f-mbpp-study.md`.

@@ -1,6 +1,6 @@
 # Checkpoint 1.2.5a · Model analysis and persisted Spectrum scores
 
-**Draft · not implemented.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
+**Offline implementation · manual acceptance pending.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
 
 **Problem.** Today a full-SFT recipe tells us nothing about the relative scores of its matrices. Scan one pinned model once, then let [the workspace](b-analysis-workspace.plan.md) explore 10%, 25% and 50% without loading weights again. No dataset, optimizer or training job is needed to calculate these scores.
 
@@ -61,4 +61,4 @@ Offer local CUDA or Apple MPS only after a capability probe for the required ope
 - [ ] Offline tests: rectangular, tied, degenerate and unsupported matrices, input-order invariance, stale revisions, corrupt or partial cache and cancellation.
 - [ ] Manual: reopen a synthetic scan offline, vary the percentage three times and confirm one analysis ID, unchanged scores and no further weight reads or dispatch.
 
-**Evidence:** Not run. Record commands, results and limitations separately from human acceptance. After acceptance: `docs/handbook/a-model-analysis.md`.
+**Evidence:** [Offline review and limitations](quick-review.md). Checklists remain acceptance criteria, not claims of live verification. After acceptance: `docs/handbook/a-model-analysis.md`.

@@ -1,6 +1,6 @@
 # Checkpoint 1.2.5b · Interactive model analysis workspace
 
-**Draft · not implemented.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
+**Offline implementation · manual acceptance pending.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
 
 **Problem.** A percentage alone hides which matrices will train. From [a saved scan](a-model-analysis.plan.md), compare family ranks, inspect cutoffs and see the real parameter count before creating a draft. The preview uses the same backend resolver as [plan C](c-selection-controls.plan.md); build the minimal deterministic Spectrum preview here, then extend it there. No duplicate selection algorithm in React.
 
@@ -157,4 +157,4 @@ Concept only. Requires retained histograms or explicit recomputation; never synt
 - [ ] Offline tests: replay tied weights and equal scores, missing cells vs zero, malformed responses, threshold updates and late replies. Verify chart cleanup on navigation.
 - [ ] Manual: change 25% to 50%, toggle embeddings, inspect a cell by keyboard and confirm matching table and preview without rescanning. Check mobile, both themes, reduced motion and focus restoration.
 
-**Evidence:** Not run. Record commands, results and limitations separately from human acceptance. After acceptance: `docs/handbook/b-analysis-workspace.md`.
+**Evidence:** [Offline review and limitations](quick-review.md). Checklists remain acceptance criteria, not claims of live verification. After acceptance: `docs/handbook/b-analysis-workspace.md`.

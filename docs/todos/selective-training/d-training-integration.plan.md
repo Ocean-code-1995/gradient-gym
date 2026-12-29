@@ -1,6 +1,6 @@
 # Checkpoint 1.2.5d · Training integration and selection receipts
 
-**Draft · not implemented.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
+**Offline implementation · manual acceptance pending.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
 
 **Problem.** A preview of 49 matrices is not evidence that the optimizer trained those tensors. Bind the reviewed [selection](c-selection-controls.plan.md) to local and Hugging Face SFT before any updates. Preserve today's full-only recipes and older records. Do not introduce another trainer or implement DPO.
 
@@ -58,4 +58,4 @@ The [current trainer](../../../src/gradient_gym/training/sft.py) checks only blo
 - [ ] Offline tests: tiny tied model, expected optimizer membership, frozen tensors unchanged, at least one selected tensor updated, tampered bundle, stale quote, local/worker parity, old full receipts and reload.
 - [ ] Manual: inspect a synthetic run, compare names with the preview, switch back to Full and verify no stale mask. Replay a conflicting receipt and confirm a blocking message. Real jobs belong to plan F.
 
-**Evidence:** Not run. Record commands, results and limitations separately from human acceptance. After acceptance: `docs/handbook/d-training-integration.md`.
+**Evidence:** [Offline review and limitations](quick-review.md). Checklists remain acceptance criteria, not claims of live verification. After acceptance: `docs/handbook/d-training-integration.md`.
