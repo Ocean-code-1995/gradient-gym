@@ -1,4 +1,5 @@
 import { Navigation } from "./Navigation";
+import { Library, type ModelRef } from "../features/Library";
 import { Analysis } from "../features/Analysis";
 import { RunDetail } from "../features/runs/RunDetail";
 import { LocalReview } from "../features/experiments/LocalReview";
@@ -21,7 +22,9 @@ export function App() {
   const [page, select] = useState(location.hash.slice(1));
   const exploring = page === "explorer";
   const analyzing = page === "analysis";
-  const id = exploring || analyzing ? "" : page;
+  const [model, pick] = useState<ModelRef>();
+  const library = page === "models";
+  const id = library || exploring || analyzing ? "" : page;
   const auth = useQuery({
     queryKey: ["session"],
     queryFn: () => api("session", session),
@@ -121,11 +124,13 @@ export function App() {
           </select>
         </header>
         <h1>
-          {analyzing
-            ? "Model Analysis"
-            : exploring
-              ? "Experiment Explorer"
-              : (run?.name ?? "MBPP experiment")}{" "}
+          {library
+            ? "Models"
+            : analyzing
+              ? "Model Analysis"
+              : exploring
+                ? "Experiment Explorer"
+                : (run?.name ?? "MBPP experiment")}{" "}
           <Activity />
         </h1>
         {current.stale && <p>Connection interrupted · restoring history</p>}
@@ -134,8 +139,32 @@ export function App() {
             {error || current.error?.message || history.error?.message}
           </p>
         )}
-        {analyzing ? (
-          <Analysis token={token} />
+        {library ? (
+          <Library
+            token={token}
+            choose={(m, scan) => {
+              if (scan) {
+                pick(m);
+                open("analysis");
+                return;
+              }
+              if (
+                draft.invalid ||
+                (draft.dirty &&
+                  !confirm(
+                    "Replace the starting model and clear the selection?",
+                  ))
+              )
+                return;
+              draft.change((c) => {
+                c.model = { ...c.model, ...m };
+                c.training.selection = { strategy: "full" };
+              });
+              open("");
+            }}
+          />
+        ) : analyzing ? (
+          <Analysis token={token} model={model} />
         ) : exploring ? (
           <Explorer token={token} open={open} rows={history.data ?? []} />
         ) : review ? (

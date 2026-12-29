@@ -70,12 +70,19 @@ def load_model(
         hardware=describe(device, torch),
         precision=str(dtype),
     )
+    from .library import source
+
     model_config = recipe.model
+    starting = (
+        source(model_config.name, model_config.revision, path.parents[3])
+        if not worker_cuda and len(path.parents) > 3
+        else model_config.name
+    )
     with phase(path, "tokenizer_loading", stage=role):
         tokenizer = AutoTokenizer.from_pretrained(
-            model_config.name, revision=model_config.revision
+            starting, revision=model_config.revision
         )
-    model_source = file(path, "candidate") if role == "sft" else model_config.name
+    model_source = file(path, "candidate") if role == "sft" else starting
     with phase(path, "weight_loading", stage=role):
         model = AutoModelForCausalLM.from_pretrained(
             model_source,

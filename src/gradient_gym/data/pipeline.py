@@ -145,9 +145,12 @@ class DataPipeline:
         if preprocessor is None:
             from transformers import AutoTokenizer
 
+            from gradient_gym.models.library import source as model_source
+
             preprocessor = SFTPreprocessor(
                 AutoTokenizer.from_pretrained(
-                    recipe.model.name, revision=recipe.model.revision
+                    model_source(recipe.model.name, recipe.model.revision),
+                    revision=recipe.model.revision,
                 )
             )
         raw: dict[str, list[Row]] = {}
