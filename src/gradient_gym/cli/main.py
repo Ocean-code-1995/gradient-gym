@@ -82,6 +82,9 @@ def main() -> None:
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("jobs", help="Review and control HF Jobs")
     commands.add_parser("doctor")
+    select = commands.add_parser("select")
+    select.add_argument("policy", type=Path)
+    select.add_argument("--save", action="store_true")
     scan = commands.add_parser("spectrum")
     scan.add_argument("--revision")
     scan.add_argument("--model", default="Qwen/Qwen3-1.7B")
@@ -141,6 +144,20 @@ def main() -> None:
         return locate(key, root)
 
     try:
+        if args.action == "select":
+            import yaml
+
+            from gradient_gym.selection.policies import Policy
+            from gradient_gym.selection.policies import resolve as resolve_selection
+
+            Console().print_json(
+                data=resolve_selection(
+                    root,
+                    Policy.model_validate(yaml.safe_load(args.policy.read_text())),
+                    args.save,
+                )
+            )
+            return
         if args.action == "spectrum":
             from gradient_gym.model_analysis.spectrum import Scan, reopen
             from gradient_gym.model_analysis.spectrum import analyze as scan_model
