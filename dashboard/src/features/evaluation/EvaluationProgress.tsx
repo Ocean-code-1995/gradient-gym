@@ -41,7 +41,7 @@ export function EvaluationProgress({
             Base<strong>{(scores.base * 100).toFixed(2)}%</strong>
           </div>
           <div>
-            Full SFT<strong>{(scores.sft * 100).toFixed(2)}%</strong>
+            SFT candidate<strong>{(scores.sft * 100).toFixed(2)}%</strong>
           </div>
           <div>
             Gain
@@ -64,7 +64,7 @@ export function EvaluationProgress({
     : remote.released || (latest?.arm === "sft" && latest.kind === "arm_result")
       ? "Finalizing"
       : latest?.arm === "sft"
-        ? "Evaluating Full SFT"
+        ? "Evaluating SFT candidate"
         : latest
           ? "Evaluating base"
           : "Waiting for progress";
@@ -78,7 +78,7 @@ export function EvaluationProgress({
       </header>
       {(["base", "sft"] as const).map((arm) => {
         const row = rows.filter((r) => r.arm === arm).at(-1);
-        const name = arm === "base" ? "Base model" : "Full SFT";
+        const name = arm === "base" ? "Base model" : "SFT candidate";
         return (
           <div key={arm}>
             <h3>{name}</h3>

@@ -91,6 +91,21 @@ class Selection(Contract):
     strategy: Literal["full"] = "full"
 
 
+class SavedSelection(Contract):
+    """Carry the exact reviewed mask into isolated workers."""
+
+    strategy: Literal["saved"]
+    id: str
+    model: str
+    revision: str
+    names: list[str]
+    shapes: dict[str, list[int]]
+    policy: dict[str, object]
+    mask: str
+    trainable: int = Field(gt=0)
+    total: int = Field(gt=0)
+
+
 class Loss(Contract):
     """Resolved native objective."""
 
@@ -108,7 +123,7 @@ class Training(Contract):
 
     optimizer: Literal["adamw_torch", "adafactor"] = "adamw_torch"
     method: str
-    selection: Selection
+    selection: Selection | SavedSelection
     loss: Loss
     max_length: int = Field(4096, ge=32, le=32768)
     epochs: int = Field(2, gt=0)
@@ -181,6 +196,28 @@ class Recipe(Contract):
     @model_validator(mode="after")
     def schedule(self) -> Self:
         """Reject remote-only options locally and validation cadence without a holdout."""
+        sel = self.training.selection
+        if isinstance(sel, SavedSelection):
+            import hashlib
+            import json
+
+            expected = hashlib.sha256(
+                json.dumps(
+                    sel.model_dump(exclude={"id", "strategy"}),
+                    sort_keys=True,
+                    allow_nan=False,
+                ).encode()
+            ).hexdigest()
+            if (
+                sel.id != expected
+                or sel.model != self.model.name
+                or sel.revision != self.model.revision
+                or set(sel.names) != sel.shapes.keys()
+                or len(set(sel.names)) != len(sel.names)
+            ):
+                raise ValueError(
+                    "Selection fingerprint or pinned model differs from review"
+                )
         if self.execution.provider == "local" and (
             self.evaluation or self.artifacts.model
         ):

@@ -201,6 +201,17 @@ def validate_receipt(plan: dict[str, Any], data: dict[str, Any]) -> None:
         if trained.effective.profile == "smoke":
             raise ReceiptError("Synthetic profiles cannot produce remote receipts")
         trained.check_metrics()
+        selection = plan.get("recipe", {}).get("training", {}).get("selection", {})
+        if selection.get("strategy") == "saved":
+            receipt = trained.metadata.get("training/parameters.json", {})
+            if (
+                receipt.get("selection_id") != selection["id"]
+                or sorted(receipt.get("trainable", [])) != sorted(selection["names"])
+                or receipt.get("trainable_count") != selection["trainable"]
+                or not receipt.get("changed_samples")
+                or not receipt.get("frozen_checked")
+            ):
+                raise ReceiptError("Missing or inconsistent selection evidence")
     elif stage == "probe":
         ProbeReceipt.model_validate(data)
     elif stage == "evaluation":
