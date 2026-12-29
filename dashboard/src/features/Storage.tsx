@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { api, type Recipe } from "../api/client";
 import { InfoHint } from "../ui/InfoHint";
-export function Storage({
+import { jobs } from "../api/client";
+import { saved } from "./useEditor";
+export function Identity({
   config,
   change,
 }: {
@@ -10,15 +12,30 @@ export function Storage({
   change: (fn: (r: Recipe) => void) => void;
 }) {
   const exp = config.experiment;
+  const history = useQuery({
+    queryKey: ["jobs"],
+    queryFn: () => api("runs", jobs),
+  });
+  const mask = saved.safeParse(config.training.selection).data;
+  const suggestion =
+    "SFT · " +
+    (mask
+      ? String(mask.policy.strategy) +
+        (mask.policy.top_percent ? " " + mask.policy.top_percent + "%" : "")
+      : "Full") +
+    " · Seed " +
+    exp.seed;
   return (
     <section>
       <h2>
-        Storage <InfoHint topic="storage" />
+        Experiment identity <InfoHint topic="storage" />
       </h2>
       <div className="grid">
         <label>
           Experiment
           <input
+            list="groups"
+            required
             value={exp.name}
             onChange={(e) =>
               change((c) => (c.experiment.name = e.target.value))
@@ -65,6 +82,33 @@ export function Storage({
           />
         </label>
       </div>
+      <datalist id="groups">
+        {[...new Set(history.data?.map((r) => r.name))].map((name) => (
+          <option value={name} key={name} />
+        ))}
+      </datalist>
+      <p>
+        Choose a group or type a new name. Training seed is independent of split
+        and selection seeds.
+      </p>
+      <button
+        onClick={() => change((c) => (c.experiment.run_name = suggestion))}
+      >
+        Use suggestion: {suggestion}
+      </button>
+    </section>
+  );
+}
+export function Storage({
+  config,
+  change,
+}: {
+  config: Recipe;
+  change: (fn: (r: Recipe) => void) => void;
+}) {
+  return (
+    <section>
+      <h2>Storage</h2>
       <header>
         {(["checkpoints", "prepared_dataset"] as const).map((k) => (
           <label key={k}>

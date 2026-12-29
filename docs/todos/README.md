@@ -10,13 +10,15 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Next manual verification:** [Checkpoint 1.2.5](#checkpoint-125--model-analysis-and-selective-training) on the existing MBPP experiment before FC-01. This moves reusable parts of Phase 4 forward without marking that study complete.
 
+**Next proposed implementation:** [Checkpoint 1.2.6](#checkpoint-126--unified-experiment-workflows) connects the existing SFT, Spectrum and comparison screens. Planning only; separate approval is required to implement.
+
 ## Final certificate — subsequent track
 
 Start with the [Unit 7 roadmap](final-certificate/README.md) and [FC-01: model and task selection](final-certificate/01-model-and-tasks.plan.md). Build evaluation before generating demonstrations. Compare full, random and Spectrum SFT on development tasks before opening the public benchmark. GRPO is a contingency, not a prerequisite. FC numbers are independent of the provider checkpoints and research phases below; reuse their infrastructure without blocking on Runpod, LoRA or DPO.
 
 ## Where to resume
 
-Status at `bf7b5dc` (through [#28](https://github.com/Ocean-code-1995/gradient-gym/pull/28)). **Merged** means on main. **Verified offline** covers fixtures, not a live provider. **Accepted** requires explicit review before handbook conversion. A checked item applies only to the scope stated; the linked plans own the remaining acceptance tests.
+Checkpoint 1.2.5 merged through [#43](https://github.com/Ocean-code-1995/gradient-gym/pull/43). **Merged** means on main. **Verified offline** covers fixtures, not a live provider. **Accepted** requires explicit review before handbook conversion. A checked item applies only to the scope stated; the linked plans own the remaining acceptance tests.
 
 1. Review the remaining [storage checks](experiment-artifacts.plan.md#implementation-and-acceptance-checklist). The nine engineering plans and both domain refactors are merged.
 2. Review outstanding [HF Jobs acceptance](huggingface-jobs.plan.md#implementation-and-acceptance-checklist), including recovery and private reload. Review [observability acceptance](#checkpoint-121--experiment-observability) using saved runs and fixtures. Use offline fixtures; each paid job needs separate approval.
@@ -109,6 +111,24 @@ Complete this series before Runpod monitoring. The Phase 4 study can use these r
 Selective SFT requires a reviewed mask. The saved Quick summary does not supply paired task rows. Verify a development evaluation path before spending; reuse eligible weights rather than automatically retraining. Remote scans, exact budget optimization, automatic cutoff selection, scalar editing, new rankers and automatic paid sweeps are outside this sequence.
 
 Shared checks: live acceptance is separate. Use offline synthetic fixtures; run `make check` for Python and `make web` for dashboard changes. Review CLI/API parity, historical replay and cost boundaries. Record evidence and seek explicit acceptance before handbook conversion. Wireframes are design examples, not live measurements. No automatic paid jobs.
+
+## Checkpoint 1.2.6 — Unified experiment workflows
+
+**Draft · seven sequential PRs.** [Architecture and resource contracts](../architecture.md#unified-experiment-workflows). Numbers are delivery order, not GitHub IDs. Each plan owns its implementation and acceptance checks. Start from the merged 1.2.5 functionality; its manual verification and development scoring gates remain open.
+
+| PR | Plan | Exit condition |
+|---|---|---|
+| 01 | [Experiment and run identity across providers](unified-workflows/01-experiment-identity.plan.md) | Name and review the same run locally and on HF Jobs. |
+| 02 | [Model library and Hub acquisition](unified-workflows/02-model-library.plan.md) | Acquire a pinned model, remove a listing or confirm deletion of eligible managed local weights. |
+| 03 | [Named selections and Spectrum handoff](unified-workflows/03-named-selections.plan.md) | Save a named mask and matched control. Promote to training opens a draft only. |
+| 04 | [One capability-driven training builder](unified-workflows/04-training-builder.plan.md) | Verify promoted inputs; separate configuration, review and explicit job submission. |
+| 05 | [Checkpoint catalog, destinations and lineage](unified-workflows/05-checkpoints-and-lineage.plan.md) | Trace a checkpoint to its producing run and prepare a compatible child. |
+| 06 | [Experiment grouping, duplication, differences and drafts](unified-workflows/06-experiment-workspace.plan.md) | Duplicate original inputs, inspect effective differences and restore a safe draft. |
+| 07 | [Navigation, accessibility and workflow acceptance](unified-workflows/07-workflow-integration.plan.md) | Test accessible promotion, deletion blockers and recovery without live provider calls. |
+
+Use the same model, dataset, selection and experiment references in every entry point. PRs 01–03 feed the builder in 04. PR 05 adds reusable outputs; 06 distinguishes duplication from continuation; 07 tests the integrated journey. Keep each PR usable without future controls. Run `make check` and `make web` with offline fixtures. Record evidence before asking for human acceptance or writing handbook pages.
+
+This checkpoint precedes new training algorithms. DPO and GRPO forms illustrate extension points only. Defer LoRA/QLoRA execution, automated training chains, visual pipeline editors, sweeps, new providers, bulk or automatic cleanup and database infrastructure. PR 02 permits reviewed deletion of managed model downloads only; shared caches, external originals and remote repositories remain untouched. No paid jobs, publication or certificate submissions are authorized by these plans.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
@@ -212,7 +232,7 @@ Use the block-range selector from 1.2.5c for last-N comparisons.
 
 ## Dashboard implementation track
 
-Use the [six-view UI sub-plan](dashboard-ui.plan.md) for wireframes, [module ownership](dashboard-ui.plan.md#proposed-module-ownership) and the **[single UI implementation checklist](dashboard-ui.plan.md#delivery-and-acceptance)**. See the [architecture](../architecture.md#optional-training-dashboard) for shared Python boundaries. The minimum workspace is required for Checkpoint 1; the table maps the wider backlog to its dependencies.
+Use the [six-view UI sub-plan](dashboard-ui.plan.md) for shared styling, [module ownership](dashboard-ui.plan.md#proposed-module-ownership) and the [wider backlog](dashboard-ui.plan.md#delivery-and-acceptance). For overlapping UI 1–8 work the [seven 1.2.6 plans](#checkpoint-126--unified-experiment-workflows) own delivery and acceptance; do not duplicate their checklists. See the [architecture](../architecture.md#optional-training-dashboard) for shared Python boundaries.
 
 | Milestones | Outcome | Start when |
 |---|---|---|

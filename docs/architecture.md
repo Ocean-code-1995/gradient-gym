@@ -90,9 +90,55 @@ flowchart TD
 
 Keep Python, CLI and dashboard on the same operations. Extend provider packaging for pinned dependencies without embedding course logic in the Jobs client. Never execute model code on the host. Preserve old runs for replay; changes under `evaluation/` can invalidate existing source fingerprints and require fresh baseline inference for new comparisons.
 
+## Unified experiment workflows
+
+**Proposed · [Checkpoint 1.2.6](todos/README.md#checkpoint-126--unified-experiment-workflows).** Today the local form exposes naming in Storage, remote setup hides it, dashboard analysis targets a cached Qwen3-1.7B revision and saved selections are chosen manually. The checkpoint connects those operations without changing the statistical estimator or adding a training method.
+
+```mermaid
+flowchart LR
+  Model[Model reference] --> Analysis[Analysis of pinned weights]
+  Analysis --> Selection[Reusable selection]
+  Model --> Draft[Run draft]
+  Selection -->|Promote to training| Draft
+  Data[Dataset and split] --> Draft
+  Experiment[Experiment] --> Draft
+  Draft --> Preview[Effective configuration and review]
+  Preview -->|Submit training job| Run[One execution]
+  Run --> Checkpoint[Verified checkpoint]
+  Checkpoint -->|New starting weights| Model
+  Checkpoint --> Evaluation[Separate evaluation]
+  Evaluation --> Compare[Saved evidence comparison]
+  Run -->|Duplicate original inputs| Draft
+```
+
+| Resource | Example | Identity and handoff |
+|---|---|---|
+| Model | Qwen3-1.7B | Source plus immutable revision or digest. Multiple verified locations may represent the same weights. |
+| Dataset | MBPP Teacher Traces | Source revision, preparation policy, split assignments and fingerprints distinguish inputs. |
+| Analysis | Qwen3-1.7B · Spectrum | Bound to the model inventory and scorer. Changing the cutoff reuses scores, changing weights does not. |
+| Selection | Spectrum Top 25% | Policy, parent and explicit tensor mask. A mutable label never changes a selection ID or copies weights. |
+| Experiment | MBPP Parameter Efficiency | Root-scoped group ID. The name describes a research question, not an output directory supplied by the browser. |
+| Run | SFT · Spectrum 25% · Seed 42 | Unique execution ID with recorded configuration and events. Display labels can repeat. |
+| Checkpoint | qwen3-mbpp-spectrum-25-s42 | Output with producer, verified weights and optional private Hub revision. Neither its name nor its repository alone identifies the bytes. |
+
+### Model removal and promotion
+
+[PR 02](todos/unified-workflows/02-model-library.plan.md) separates **Remove from library** (reversible listing change, no disk reclamation) from **Delete local weights** (confirmed removal of one managed download). Use shared snapshots read-only and acquire missing revisions into managed storage. Only the backend resolves locations, estimates uniquely reclaimable space and validates ownership. Recheck the confirmed revision, inventory, protections and active or queued leases under lock. Block on uncertainty or changes. Preserve shared blobs, external originals, remote repositories, checkpoints, history, scans and masks. Refresh availability per location and report actual reclamation where measurable.
+
+[PR 03](todos/unified-workflows/03-named-selections.plan.md) names and saves unsaved selections before **Promote to training**. [PR 04](todos/unified-workflows/04-training-builder.plan.md) resolves the exact scoped selection, model and revision into an editable draft. No download, quote, approval or dispatch occurs on promotion. If local weights are missing, keep the draft, explain the blocker and offer explicit recovery; remote eligibility is independent. **Review training** is separate from **Submit training job**, which requires current explicit approval. [PR 07](todos/unified-workflows/07-workflow-integration.plan.md) verifies the transitions and recovery paths.
+
+### Workflow ownership
+
+- **PRs 01–03:** Keep identity fields independent of storage and compute. Catalog references, not copied weights; use scoped filesystem and Hub adapters. Keep analysis, immutable selection policies and editable display metadata separate. A selected ID must resolve to a verified mask for the exact starting weights before review.
+- **PR 04:** One draft feeds the form, YAML and normalized review. CLI/API call shared pipeline operations. Project capabilities from configuration, data, method, loss, selection and execution rules, not a second React registry. Keep method, adaptation, trainable scope and objective independent. Only SFT is executable here. Confirm destructive draft changes and invalidate cost reviews on edits.
+- **PRs 05–06:** Use ExperimentWriter/Reader and the existing filesystem layout. Separate editable root-scoped drafts and catalog labels from sealed run evidence. Snapshot resolved inputs at submission. Separate evaluation parentage, checkpoint ancestry and copied-from provenance. Duplicate reuses inputs; continue starts fresh optimization from output weights; neither resumes optimizer state. Recompute scores or explicitly review a derived name/shape transfer. No automatic chaining.
+- **PR 07:** React owns navigation, focus and draft interaction. Parse typed responses before state updates. Resource IDs and output root determine cache identity. Restoring history or a draft cannot restore credentials, approval or a running subscription. Explicit downloads, training, evaluation and publication are distinct actions; no side effects on navigation.
+
+See the [builder examples](todos/unified-workflows/04-training-builder.plan.md) and [end-to-end walkthrough](todos/unified-workflows/07-workflow-integration.plan.md). Database storage, arbitrary model support, automatic cleanup, new providers and new algorithms remain outside this checkpoint.
+
 ## Optional training dashboard
 
-The current React workspace provides experiment setup, run history, live detail and Experiment Explorer. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The six-view [UI sub-plan](todos/dashboard-ui.plan.md) and the resource library below are future design, not a list of available screens.
+The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.
 
 ### Resources and operations (planned)
 

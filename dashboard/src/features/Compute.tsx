@@ -276,6 +276,10 @@ export function Compute({
         <div className="quote">
           <h2>
             Review {plan.stage} only · {plan.account}
+            <small>
+              {cfg.experiment.name} / {cfg.experiment.run_name || plan.stage} ·
+              Seed {cfg.experiment.seed} · {cfg.experiment.tags.join(", ")}
+            </small>
           </h2>
           {plan.effective && (
             <p>{profileSummary(plan.effective, plan.stage)}</p>

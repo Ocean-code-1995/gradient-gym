@@ -14,6 +14,11 @@ export function LocalReview({
         Review · {review.mode} / {review.action}
       </h2>
       <p>
+        {review.cfg.experiment.name} /{" "}
+        {review.cfg.experiment.run_name || review.action} · Seed{" "}
+        {review.cfg.experiment.seed} · {review.cfg.experiment.tags.join(", ")}
+      </p>
+      <p>
         {review.mode === "smoke"
           ? "Offline simulation. No GPU or model."
           : "Local execution only. May download public weights and datasets. Real runs require a GPU and Docker."}
