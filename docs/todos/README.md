@@ -8,6 +8,12 @@ Use the [statistical evaluation priorities](../statistical-evaluation.md#13-what
 
 Use the linked plan sections for examples and design context. Check off each milestone after its verification step passes. Keep evidence in a test, a run manifest or a reviewed experiment report.
 
+**Next proposed work:** [Checkpoint 1.2.5](#checkpoint-125--model-analysis-and-selective-training) on the existing MBPP experiment before FC-01. This moves reusable parts of Phase 4 forward without marking that study complete.
+
+## Final certificate — subsequent track
+
+Start with the [Unit 7 roadmap](final-certificate/README.md) and [FC-01: model and task selection](final-certificate/01-model-and-tasks.plan.md). Build evaluation before generating demonstrations. Compare full, random and Spectrum SFT on development tasks before opening the public benchmark. GRPO is a contingency, not a prerequisite. FC numbers are independent of the provider checkpoints and research phases below; reuse their infrastructure without blocking on Runpod, LoRA or DPO.
+
 ## Where to resume
 
 Status at `bf7b5dc` (through [#28](https://github.com/Ocean-code-1995/gradient-gym/pull/28)). **Merged** means on main. **Verified offline** covers fixtures, not a live provider. **Accepted** requires explicit review before handbook conversion. A checked item applies only to the scope stated; the linked plans own the remaining acceptance tests.
@@ -85,6 +91,25 @@ Complete this series before Runpod monitoring. The Phase 4 study can use these r
 
 **Awaiting acceptance · PR 2 of 2.** [Observation integrity](evaluation-observation-integrity.plan.md) validates paired attempts, enables eligible drill-down, Parquet export and offline replay, and checks whether the pinned course job supports permitted observation capture. Pinned HF course jobs remain summary-only: no supported structured export. Then proceed to Runpod.
 
+## Checkpoint 1.2.5 — Model analysis and selective training
+
+**Draft · six plans, eight sequential PRs.** Numbers below are delivery order, not GitHub PR numbers. Each linked plan owns its acceptance tests. See [architecture and handoffs](../architecture.md#model-analysis-and-selective-training-proposed). Begin with PR 01 after implementation approval.
+
+| PR | Checkpoint | Deliverable and exit condition |
+|---|---|---|
+| 01 | [1.2.5a](selective-training/a-model-analysis.plan.md) | Inventory, bounded local scans, pinned numerical parity and reusable scores |
+| 02 | [1.2.5b](selective-training/b-analysis-workspace.plan.md) | Read-only heatmap, rankings, depth chart and live Spectrum budget preview |
+| 03 | [1.2.5c](selective-training/c-selection-controls.plan.md) | Selection backend, reproducible masks, matched controls and CLI replay |
+| 04 | [1.2.5c](selective-training/c-selection-controls.plan.md) | Interactive editor, saved Spectrum-assisted overrides and explicit reset decisions |
+| 05 | [1.2.5d](selective-training/d-training-integration.plan.md) | Local and remote SFT verification with frozen early blocks, receipts and metadata-driven labels |
+| 06 | [1.2.5e](selective-training/e-experiment-comparison.plan.md) | Direct candidate-versus-reference comparisons with verified task observations and explicit eligibility |
+| 07 | [1.2.5e](selective-training/e-experiment-comparison.plan.md) | Generic multi-run dashboard with reference switching, costs and unavailable states |
+| 08 | [1.2.5f](selective-training/f-mbpp-study.plan.md) | MBPP recipes, offline verification, report and feasibility decision before paid experiments |
+
+Keep non-full dispatch disabled through PR 04. The saved Quick summary does not supply paired task rows. Verify a development evaluation path before spending; reuse eligible weights rather than automatically retraining. Remote scans, exact budget optimization, automatic cutoff selection, scalar editing, new rankers and automatic paid sweeps are outside this sequence.
+
+Shared checks: obtain implementation approval first. Use offline synthetic fixtures; run `make check` for Python and `make web` for dashboard changes. Review CLI/API parity, historical replay and cost boundaries. Record evidence and seek explicit acceptance before handbook conversion. Wireframes are design examples, not live measurements. No automatic paid jobs.
+
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
 [Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.
@@ -159,8 +184,9 @@ Complete this series before Runpod monitoring. The Phase 4 study can use these r
 
 [Section 3](overall-plan.md#3-the-vago-solutions-research-you-remembered) · [Section 10](overall-plan.md#10-what-would-make-this-an-excellent-portfolio-project)
 
-- [ ] Implement Spectrum scoring, seeded random selection and last-N selection. Log module names, scores and trainable counts.
-- [ ] Verify frozen weights remain unchanged after an update.
+Reuse the [1.2.5 selection and training checks](#checkpoint-125--model-analysis-and-selective-training) for scoring, random controls, parameter receipts and frozen-weight integrity.
+
+Use the block-range selector from 1.2.5c for last-N comparisons.
 - [ ] Run E0–E5 with matched controls and a compute-matched additional SFT run. Document whether E6 fits the budget.
 - [ ] Report paired confidence intervals, regression cases, peak memory, GPU hours and cost. Document negative results.
 
@@ -194,7 +220,7 @@ Use the [six-view UI sub-plan](dashboard-ui.plan.md) for wireframes, [module own
 | UI 5–6 | Background execution, live metrics, checkpoint inventory and manual cleanup | Phase 2 supplies a runner, durable events and artifact ownership. |
 | UI 7–8 | Saved-checkpoint evaluation, cloning and comparison | Phase 2 supplies persisted scores. Extend to DPO with Phase 3. |
 | UI 9 | Advisory training memory estimates | Measured trainer peaks are available. |
-| UI 10 | Spectrum analysis and opt-in retention automation | Phase 4 selection reports and verified dependency protection exist. |
+| UI 10 | Extend 1.2.5 analysis for Phase 4 studies and opt-in retention automation | Phase 4 selection reports and verified dependency protection exist. |
 
 HF worker monitoring shipped in [Checkpoint 1.2](huggingface-jobs.plan.md); the dashboard stays on loopback. Terminal-only experiments never require the dashboard. See [Experiment observability](#checkpoint-121--experiment-observability) for the Run Detail extensions.
 

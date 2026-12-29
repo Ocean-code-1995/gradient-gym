@@ -6,6 +6,86 @@
 
 The [first release](todos/certificate-1-checkpoint-1.plan.md) must demonstrate base evaluation, full SFT, live losses, fresh checkpoint reload and paired task-level comparison. The [minimum dashboard](todos/dashboard-ui.plan.md#checkpoint-1-workspace) is a release deliverable, but an optional runtime dependency. Use [persisted contracts](todos/certificate-1-checkpoint-1.architecture.md#boundaries-and-persisted-contracts) for CLI and browser parity. Keep the exploratory validation comparison separate from the frozen course benchmark.
 
+## Model analysis and selective training (proposed)
+
+[Checkpoint 1.2.5](todos/README.md#checkpoint-125--model-analysis-and-selective-training) extends the [full-only recipe](../src/gradient_gym/config/models/recipe.py). Analysis is a read of model weights, not a training method. A saved scan supports several percentage previews without a dataset or another decomposition. Full training needs no scan.
+
+```mermaid
+flowchart TD
+    A["Pinned weights and unique parameter inventory"] --> B["Model analysis: Spectrum"]
+    B --> C["Verified analysis artifact"]
+    C --> D["Per-family ranked selection"]
+    A --> E["Full selection"]
+    D -->|Optional matched control| F["Seeded random selection"]
+    D --> G["Immutable selection manifest"]
+    A --> J1["Inventory-based range or family"]
+    J1 --> G
+    D --> K["Custom draft with explicit overrides"]
+    J1 --> K
+    K --> G
+    K -->|Match final quotas| F
+    E --> G
+    F --> G
+    G --> H["Worker verifies mask before SFT optimizer"]
+    H --> I["Existing experiment writer and reader"]
+    I --> J["Generic comparison of selected runs"]
+```
+
+| Owner | Handoff and invariant |
+|---|---|
+| Model analysis and artifacts · A | Inventory tied aliases once. Persist scores, ranks, shapes and exclusions against immutable weight and scorer identities. Keep scan cost separate from training. |
+| Model Analysis UI and selection · B/C | The editor keeps SNR shading independent of the trainable mask. Backend resolves ranked, range, family, custom and matched random inputs into unique tensors. Preview and dispatch share one resolver. Save overrides as Custom with immutable parent lineage and separate mask and recipe fingerprints. Match controls to final family budgets, not original scores. |
+| Pipeline, execution and training · D | Route Python, CLI and React/API drafts through the same preflight. Bind approval to a selection hash. Verify observed trainable tensors and optimizer groups, record a receipt and export complete weights. Keep method, loss and selection separate for later DPO. |
+| Explorer and comparison · E/F | Extend saved-report operations with selectable references, typed metric availability and compatibility reasons. Rank heatmaps live in Model Analysis, not generic reports. Configuration differences require no paired data; quality contrasts require compatible verified observations. |
+
+Use [dashboard conventions](todos/dashboard-ui.plan.md#design-system): proposed dashboard/src/features/model-analysis owns scan views; features/experiments owns selection drafts and comparison views. Use shared chart adapters, strict validated transport and stable run identity. Inspectors read immutable data; changing a cutoff or reference never mutates history. Model-specific support must be reverified for [FC-05](todos/final-certificate/05-selective-sft.plan.md).
+
+### Implementation boundaries
+
+Follow the [eight-PR sequence](todos/README.md#checkpoint-125--model-analysis-and-selective-training). These are responsibilities, not a requirement to scaffold every file:
+
+- **PR 01 · model_analysis/** — inventory, Spectrum scorer and typed results. Read Safetensors incrementally on an explicit local device. CPU is a supported analysis choice, not a training fallback. Accelerators require numerical and capability checks. Artifacts own persistence and cache verification.
+- **PRs 02–04 · selection/** — expose a read-only ranked preview first. Extend the same resolver to full, range, family, random and custom masks. The editor stores drafts, not selection rules. Changing a modified recommendation requires cancel, save or explicit reset; never migrate edits silently.
+- **PR 05 · training/ and execution/** — selection verification owns tensor identities, probe selection and mask checks. Training applies the reviewed mask before initialization and verifies optimizer membership and updates without assuming a particular layer trains. Execution validates the receipt. All dashboard labels derive from observed or resolved metadata.
+- **PRs 06–07 · evaluation/ and pipeline/** — pipeline verifies artifacts and resolves selected arms. Evaluation computes paired differences from compatible task rows; summary-only results retain their original interpretation. React consumes per-metric eligibility and never infers statistical comparability from run names.
+- **PR 08 · experiment recipes and reports** — prove development scoring and row retention before paying for training. Distinguish a missing evaluation from a missing checkpoint. No paid execution is implied by delivery of a recipe.
+
+## Final certificate (proposed)
+
+The [Unit 7 roadmap](todos/final-certificate/README.md) introduces a second task protocol, not a replacement for MBPP. Current [model validation](../src/gradient_gym/config/models/recipe.py) and [remote preflight](../src/gradient_gym/pipeline/quotes.py) do not yet accept the new recipe. Resolve an explicit protocol before quoting a job. Reject mixed model, environment, objective or dataset combinations rather than relaxing existing checks globally.
+
+```mermaid
+flowchart TD
+    A["CLI / API / dashboard"] --> B["Pipeline: resolve recipe, approvals and run identity"]
+    B --> C["DataPipeline: source groups and task manifest"]
+    C --> D["Isolated course environment"]
+    D -->|Training sources| E["Graded teacher traces"]
+    E --> F["SFTPreprocessor: labels and masks"]
+    F --> G["SupervisedFineTuning: full or selective"]
+    G --> H["Private complete checkpoint"]
+    H --> I["Evaluator: paired agent episodes"]
+    H -.->|Optional FC-06.1| L["Sample SFT attempts on training tasks"]
+    D -->|Reset per attempt| L
+    L --> M["Validate and pair graded histories"]
+    M --> N["DPO policy with frozen SFT reference"]
+    N --> O["Private child checkpoint"]
+    O --> I
+    D -->|Development or qualification| I
+    I --> J["Worker records attempts; comparison aggregates tasks"]
+    J --> K["Read-only reports and release review"]
+```
+
+| Boundary | Proposed responsibility and handoff |
+|---|---|
+| Config, schemas and data · FC-01/03 | Distinguish source tasks from graded demonstrations. Split linked sources before generating traces. Validate tool histories and labels independently of storage. |
+| Execution and evaluation · FC-02/03 | Share the pinned sandbox and tool protocol across teacher and candidate inference. Keep credentials, gold answers and generated code away from the coordinator. The evaluator returns observations; only the training path turns approved successes into demonstrations. |
+| Training · FC-04/05 | Resolve full, Spectrum or matched random parameter selection before building the optimizer. Keep SFT and loss independent of freezing. Export all weights, not just trainable tensors. |
+| Pipeline and artifacts · FC-06/07 | Link immutable split, trace, selection, checkpoint and protocol fingerprints to attempts and decision reports. Verify the exact candidate again at release. Public qualification cannot substitute for development scoring or hidden grading. |
+| Optional preferences · [FC-06.1](todos/final-certificate/06.1-preference-dpo.plan.md) | Data validation separates permitted graded failures from invalid attempts. Pair fresh SFT histories only within one training task and initial context. Loss validation requires both branches and assistant-only scoring. Training updates the policy, never the SFT reference. |
+| Optional RL · FC-08 | Reuse isolation, artifact and evaluation contracts only if separately approved. No RL dependency for SFT. |
+
+Keep Python, CLI and dashboard on the same operations. Extend provider packaging for pinned dependencies without embedding course logic in the Jobs client. Never execute model code on the host. Preserve old runs for replay; changes under `evaluation/` can invalidate existing source fingerprints and require fresh baseline inference for new comparisons.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail and Experiment Explorer. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The six-view [UI sub-plan](todos/dashboard-ui.plan.md) and the resource library below are future design, not a list of available screens.
@@ -131,7 +211,7 @@ Both workers call [run_training](../src/gradient_gym/pipeline/training.py) with 
 
 For future extensions, resolve short names through explicit registries. Use a training method, an evaluator and a selector interface as described in [section 7](todos/overall-plan.md#7-abstract-classes-and-interchangeable-modules). Keep task-specific evaluators and private loaders in separate packages.
 
-For a future SFT → DPO pipeline, initialize the trainable policy from the SFT result. Keep the SFT reference frozen for standard DPO, including adapter state. Store base and adapter revisions together. Record selected module names and actual trainable parameter counts so Spectrum can be compared with a matched random control.
+For the proposed [SFT → DPO experiment](todos/final-certificate/06.1-preference-dpo.plan.md), initialize policy and frozen reference from the same immutable SFT revision, including any adapter state. Preserve the parent's trainable module selection on the policy. Tool observations condition later actions but contribute no scored tokens. Link the child to its parent, reference and pair manifest through experiment storage. Compare both checkpoints on development tasks before selecting one for qualification. Record module names and actual trainable counts for matched controls.
 
 ## Reproducibility and recovery
 
