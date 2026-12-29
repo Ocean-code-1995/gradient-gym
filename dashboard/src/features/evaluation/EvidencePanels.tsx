@@ -2,6 +2,7 @@ import { useState } from "react";
 import { InfoHint } from "../../ui/InfoHint";
 import { pct, pp, type Report } from "./evidenceSchema";
 import "./analysis.css";
+import { Observations } from "./Observations";
 import { GainIntervalChart } from "./GainIntervalChart";
 
 function Bar({
@@ -78,7 +79,8 @@ function Reliability({ r }: { r: Report }) {
   );
 }
 
-function Tasks({ r }: { r: Report }) {
+function Tasks({ r, token }: { r: Report; token: string }) {
+  const [task, select] = useState<number | null>(null);
   const [sort, set] = useState<keyof Report["tasks"][number]>("gain");
   const [asc, order] = useState(true);
   const rows = [...r.tasks].sort(
@@ -87,6 +89,7 @@ function Tasks({ r }: { r: Report }) {
   return (
     <details>
       <summary>Individual tasks · sort by column</summary>
+      {token && <Observations key={task} r={r} token={token} task={task} />}
       <div className="scroll ev-tasks" tabIndex={0}>
         <table aria-label="Paired task scores">
           <thead>
@@ -114,7 +117,20 @@ function Tasks({ r }: { r: Report }) {
           <tbody>
             {rows.map((t) => (
               <tr key={t.task_id}>
-                <td>{t.task_id}</td>
+                <td>
+                  {token ? (
+                    <button
+                      aria-pressed={task === t.task_id}
+                      onClick={() =>
+                        select(task === t.task_id ? null : t.task_id)
+                      }
+                    >
+                      {t.task_id}
+                    </button>
+                  ) : (
+                    t.task_id
+                  )}
+                </td>
                 <td>{pct(t.base)}</td>
                 <td>{pct(t.sft)}</td>
                 <td>
@@ -187,7 +203,13 @@ function test(value: number, alpha: number) {
 }
 
 /** Separate uncertainty in mean gain from direction and subset sensitivity. */
-export function EvidencePanels({ r }: { r: Report }) {
+export function EvidencePanels({
+  r,
+  token = "",
+}: {
+  r: Report;
+  token?: string;
+}) {
   const total = r.better + r.worse + r.tied;
 
   return (
@@ -259,10 +281,13 @@ export function EvidencePanels({ r }: { r: Report }) {
         )}
         {r.tasks.length ? (
           <>
-            <Tasks r={r} />
+            <Tasks token={token} r={r} />
           </>
         ) : (
-          <p>Individual task scores unavailable in this aggregate report.</p>
+          <p>
+            Course summary only · Individual observations were not retained. No
+            attempt export or replay.
+          </p>
         )}
       </section>
       <section>

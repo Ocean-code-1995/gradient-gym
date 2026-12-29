@@ -238,7 +238,7 @@ export function Analysis({ id, token }: { id: string; token: string }) {
         {action.error && <p role="alert">{action.error.message}</p>}
         {r?.path && <p role="status">Saved: {r.path}</p>}
       </section>
-      {r && <EvidencePanels r={r} />}
+      {r && <EvidencePanels token={token} r={r} />}
     </>
   );
 }

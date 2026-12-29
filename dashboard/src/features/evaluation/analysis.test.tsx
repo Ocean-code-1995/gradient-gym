@@ -3,6 +3,7 @@ import { afterEach, it, expect, vi } from "vitest";
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import { gainAxis } from "./GainIntervalChart";
+import { Observations } from "./Observations";
 import { Analysis } from "./Analysis";
 import { analysis } from "./evidenceSchema";
 import { EvidencePanels } from "./EvidencePanels";
@@ -162,4 +163,38 @@ it("orders regressions first and renders resampled evidence", () => {
   fireEvent.click(page.getByText(/Gain ↑/));
   expect(table.querySelector("td")?.textContent).toBe("1");
   expect(page.getByText(/50.00% positive/)).toBeTruthy();
+});
+
+it("fetches a task page with the current session and displays one-based attempts", async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({
+      task: 7,
+      total: 3,
+      rows: [0, 1, 2].map((attempt) => ({ attempt, base: 0.5, sft: 1 })),
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const page = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Observations
+        task={7}
+        token="session"
+        r={{
+          ...report,
+          source: "task-level",
+          tasks: [{ task_id: 7, base: 0.5, sft: 1, gain: 0.5 }],
+        }}
+      />
+    </QueryClientProvider>,
+  );
+  expect(
+    (await page.findByLabelText("Generation attempts")).querySelector("td")
+      ?.textContent,
+  ).toBe("1");
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining("task=7"),
+    expect.objectContaining({
+      headers: expect.objectContaining({ "X-GG": "session" }),
+    }),
+  );
 });
