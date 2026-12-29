@@ -88,6 +88,11 @@ def main() -> None:
     study.add_argument(
         "--template", type=Path, default=Path("configs/experiments/mbpp-sft.yaml")
     )
+    models = commands.add_parser("models")
+    models.add_argument("operation", nargs="?", default="list")
+    models.add_argument("name", nargs="?", default="")
+    models.add_argument("--revision", default="main")
+    models.add_argument("--confirmation", default="")
     select = commands.add_parser("select")
     select.add_argument("policy", type=Path)
     select.add_argument("--save", action="store_true")
@@ -158,6 +163,27 @@ def main() -> None:
             design = Study.model_validate(yaml.safe_load(args.design.read_text()))
             Console().print_json(
                 data=materialize(root, args.template, design, args.destination)
+            )
+            return
+        if args.action == "models":
+            from gradient_gym.models.library import (
+                Request,
+                operate,
+            )
+            from gradient_gym.models.library import listing as list_models
+
+            Console().print_json(
+                data=list_models(root)
+                if args.operation == "list"
+                else operate(
+                    root,
+                    Request(
+                        name=args.name,
+                        revision=args.revision,
+                        action=args.operation,
+                        confirmation=args.confirmation,
+                    ),
+                )
             )
             return
         if args.action == "select":

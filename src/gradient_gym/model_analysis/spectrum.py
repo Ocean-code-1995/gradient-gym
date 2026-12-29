@@ -126,6 +126,13 @@ def analyze(
     """Stream cached weights through a bounded scanner without launching training."""
     from huggingface_hub import snapshot_download
 
+    from gradient_gym.artifacts.layout import exclusive
+    from gradient_gym.models.library import source
+
+    with exclusive(root):
+        local = source(request.model, request.revision, root)
+        if local != request.model:
+            return scan_snapshot(root, request, Path(local), progress)
     folder = Path(
         snapshot_download(
             request.model, revision=request.revision, local_files_only=True

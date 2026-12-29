@@ -28,9 +28,15 @@ import { useEditor } from "./useEditor";
 type Matrix = z.infer<typeof matrix>;
 const count = (rows: Matrix[]) => rows.reduce((n, r) => n + r.count, 0);
 
-export function Analysis({ token }: { token: string }) {
+export function Analysis({
+  token,
+  model,
+}: {
+  token: string;
+  model: import("./Library").ModelRef | undefined;
+}) {
   const [revision, setRevision] = useState(
-    "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+    model?.revision ?? "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
   );
   const [device, setDevice] = useState("cpu");
   const [id, setId] = useState("");
@@ -44,7 +50,8 @@ export function Analysis({ token }: { token: string }) {
     queryFn: () => api("scans/" + id, scan),
   });
   const run = useMutation({
-    mutationFn: () => api("scans", scan, { revision, device }, token),
+    mutationFn: () =>
+      api("scans", scan, { revision, device, model: model?.name }, token),
     onSuccess: (data) => {
       void list.refetch();
       setId(data.id);
@@ -57,7 +64,10 @@ export function Analysis({ token }: { token: string }) {
         <h2>
           Spectrum <InfoHint topic="spectrum" />
         </h2>
-        <p>Local cached Qwen/Qwen3-1.7B · no download or training</p>
+        <p>
+          Local cached {model?.name ?? "Qwen/Qwen3-1.7B"} · no download or
+          training
+        </p>
         <label>
           Revision{" "}
           <input

@@ -30,6 +30,8 @@ from gradient_gym.config.profiles import EffectiveProfile, resolve_profile
 from gradient_gym.execution.diagnostics import probe
 from gradient_gym.model_analysis.spectrum import Scan, catalog, reopen
 from gradient_gym.model_analysis.spectrum import analyze as scan_model
+from gradient_gym.models.library import Request as LibraryRequest
+from gradient_gym.models.library import listing, operate
 from gradient_gym.pipeline.analysis import analyze
 from gradient_gym.pipeline.eligibility import Action, validate_operation
 from gradient_gym.pipeline.history import (
@@ -114,6 +116,23 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
     from .jobs import register
 
     register(app, selected, resolve)
+
+    @app.get("/api/models")
+    def models(root: str = "default") -> list[Row]:
+        """Read the local model catalog."""
+        return listing(selected(root))
+
+    @app.post("/api/models")
+    def model_operation(request: LibraryRequest, root: str = "default") -> Row:
+        """Apply a scoped model operation after session authentication."""
+        try:
+            return operate(selected(root), request)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                400, "Model operation failed; check access, availability and storage"
+            ) from exc
 
     @app.get("/api/selections")
     def masks(root: str = "default") -> list[Row]:
