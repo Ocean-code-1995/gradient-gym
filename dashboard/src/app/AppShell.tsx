@@ -2,6 +2,7 @@ import { Navigation } from "./Navigation";
 import { Library, type ModelRef } from "../features/Library";
 import { Selections } from "../features/Selections";
 import { saved, type Saved } from "../features/useEditor";
+import { Checkpoints } from "../features/Checkpoints";
 import { Analysis } from "../features/Analysis";
 import { RunDetail } from "../features/runs/RunDetail";
 import { LocalReview } from "../features/experiments/LocalReview";
@@ -28,7 +29,10 @@ export function App() {
   const library = page === "models";
   const [copy, reopen] = useState<{ s: Saved; match: boolean }>();
   const selecting = page === "selections";
-  const id = selecting || library || exploring || analyzing ? "" : page;
+  const id =
+    page === "checkpoints" || selecting || library || exploring || analyzing
+      ? ""
+      : page;
   const auth = useQuery({
     queryKey: ["session"],
     queryFn: () => api("session", session),
@@ -68,6 +72,7 @@ export function App() {
     )
       return;
     draft.change((c) => {
+      delete c.model.parent;
       c.model.name = s.model;
       c.model.revision = s.revision;
       c.training.selection = { strategy: "saved", ...saved.parse(s) };
@@ -163,7 +168,22 @@ export function App() {
             {error || current.error?.message || history.error?.message}
           </p>
         )}
-        {selecting ? (
+        {page === "checkpoints" ? (
+          <Checkpoints
+            rows={history.data ?? []}
+            token={token}
+            open={open}
+            load={(r) => {
+              if (
+                !draft.dirty ||
+                confirm("Replace draft with a new local training run?")
+              ) {
+                draft.load(r, "quick");
+                open("");
+              }
+            }}
+          />
+        ) : selecting ? (
           <Selections
             token={token}
             promote={promote}
@@ -191,6 +211,7 @@ export function App() {
               )
                 return;
               draft.change((c) => {
+                delete c.model.parent;
                 c.model = { ...c.model, name: m.name, revision: m.revision };
                 c.training.selection = { strategy: "full" };
               });

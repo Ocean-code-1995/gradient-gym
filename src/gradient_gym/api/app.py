@@ -118,6 +118,19 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     register(app, selected, resolve)
 
+    @app.post("/api/continue/{key}")
+    def continue_training(key: str, root: str = "default") -> Row:
+        """Verify a training parent and return an unsubmitted local recipe."""
+        from gradient_gym.pipeline.lineage import continuation
+
+        try:
+            return continuation(selected(root), key).model_dump()
+        except (KeyError, ValueError, OSError) as exc:
+            raise HTTPException(
+                400,
+                "Verify local training weights or download a completed private checkpoint first",
+            ) from exc
+
     @app.post("/api/builder")
     def builder(recipe: Recipe, profile: Profile) -> Row:
         """Validate a draft without acquiring provider resources."""

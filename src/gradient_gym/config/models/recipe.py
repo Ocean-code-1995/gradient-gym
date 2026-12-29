@@ -31,11 +31,19 @@ class Experiment(Contract):
     seed: int = Field(42, ge=0, lt=2**32)
 
 
+class Parent(Contract):
+    """Identify a verified training checkpoint within the output root."""
+
+    run_id: str = Field(pattern="^[a-f0-9]{32}$")
+    digest: str = Field(pattern="^[a-f0-9]{64}$")
+
+
 class Model(Contract):
     """Checkpoint one supports Qwen3 instruct weights only."""
 
     name: Literal["Qwen/Qwen3-1.7B", "Qwen/Qwen3-0.6B"] = "Qwen/Qwen3-1.7B"
     revision: str = "main"
+    parent: Parent | None = None
     enable_thinking: Literal[False] = False
 
 
@@ -172,6 +180,7 @@ class Evaluation(Contract):
 class Artifacts(Contract):
     """Storage overrides for trusted CLI callers."""
 
+    checkpoint_name: str | None = Field(default=None, min_length=1, max_length=100)
     output_dir: str | None = None
     model: PrivateModel | None = None
     save: Retention = Field(default_factory=Retention)
@@ -197,6 +206,12 @@ class Recipe(Contract):
     def schedule(self) -> Self:
         """Reject remote-only options locally and validation cadence without a holdout."""
         sel = self.training.selection
+        if self.model.parent and (
+            self.execution.provider != "local" or sel.strategy != "full"
+        ):
+            raise ValueError(
+                "Checkpoint continuation requires local full SFT; prior masks are not transferable"
+            )
         if isinstance(sel, SavedSelection):
             import hashlib
             import json

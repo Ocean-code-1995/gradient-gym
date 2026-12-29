@@ -24,6 +24,8 @@ TERMINAL = {"succeeded", "failed", "cancelled", "interrupted"}
 def summary(path: Path) -> Row:
     """Reconstruct state from committed events."""
     req = read(path / "request.json")
+    if not isinstance(req.get("recipe"), dict):
+        raise ValueError("Missing run recipe")
     manifest = load_manifest(path).model_dump(mode="json")
     status = manifest["status"]
     history = events(path) if status == "running" else []
@@ -58,6 +60,10 @@ def summary(path: Path) -> Row:
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
     return {
+        "checkpoint_name": req["recipe"].get("artifacts", {}).get("checkpoint_name"),
+        "training_parent": (req["recipe"].get("model", {}).get("parent") or {}).get(
+            "run_id"
+        ),
         "analysis_summary": analysis_summary,
         "score": score,
         "protocol": protocol,

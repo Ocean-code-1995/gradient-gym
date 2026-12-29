@@ -75,6 +75,11 @@ export function useExperimentDraft(
     setRaw(undefined);
   }
   return {
+    load: (next: Recipe, mode: string) => {
+      reset();
+      apply(next);
+      setProfile(mode);
+    },
     config,
     profile,
     cloud,
