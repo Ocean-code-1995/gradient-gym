@@ -26,6 +26,7 @@ export function Navigation({
       >
         Experiment Explorer
       </button>
+      <button onClick={() => open("analysis")}>Model Analysis</button>
       <small>RUN HISTORY</small>
       {rows.map((r) => (
         <button

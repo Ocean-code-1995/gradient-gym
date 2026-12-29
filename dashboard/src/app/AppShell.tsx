@@ -1,4 +1,5 @@
 import { Navigation } from "./Navigation";
+import { Analysis } from "../features/Analysis";
 import { RunDetail } from "../features/runs/RunDetail";
 import { LocalReview } from "../features/experiments/LocalReview";
 import { useRun } from "../features/runs/useRun";
@@ -19,7 +20,8 @@ export function App() {
   const [navigation, advance] = useState(0);
   const [page, select] = useState(location.hash.slice(1));
   const exploring = page === "explorer";
-  const id = exploring ? "" : page;
+  const analyzing = page === "analysis";
+  const id = exploring || analyzing ? "" : page;
   const auth = useQuery({
     queryKey: ["session"],
     queryFn: () => api("session", session),
@@ -74,7 +76,13 @@ export function App() {
         <header>
           <span>
             Workspace　/　
-            {exploring ? "Explorer" : id ? "Run detail" : "New experiment"}
+            {analyzing
+              ? "Analysis"
+              : exploring
+                ? "Explorer"
+                : id
+                  ? "Run detail"
+                  : "New experiment"}
           </span>
           <label>
             Output root{" "}
@@ -113,7 +121,11 @@ export function App() {
           </select>
         </header>
         <h1>
-          {exploring ? "Experiment Explorer" : (run?.name ?? "MBPP experiment")}{" "}
+          {analyzing
+            ? "Model Analysis"
+            : exploring
+              ? "Experiment Explorer"
+              : (run?.name ?? "MBPP experiment")}{" "}
           <Activity />
         </h1>
         {current.stale && <p>Connection interrupted · restoring history</p>}
@@ -122,7 +134,9 @@ export function App() {
             {error || current.error?.message || history.error?.message}
           </p>
         )}
-        {exploring ? (
+        {analyzing ? (
+          <Analysis token={token} />
+        ) : exploring ? (
           <Explorer token={token} open={open} rows={history.data ?? []} />
         ) : review ? (
           <LocalReview submission={submission} />
