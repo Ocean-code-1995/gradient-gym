@@ -108,6 +108,11 @@ def test_portable_evaluation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert (saved / "report.md").read_text() == publication["markdown"]
     assert read(saved / "analysis.json")["source_sha256"] == preview["source_sha256"]
     assert reader.verify(w.run_id) == []
+    route = "/api/contrasts?root=custom"
+    report = client.post(route, headers=headers, json={"ids": keys}).json()
+    assert report["reference"] == keys[0]
+    assert report["rows"][1]["paired"]["gain_pp"] == 0
+    assert report["rows"][1]["paired"]["tied"] == 3
     initial = analyze(copy, keys)
     again = analyze(copy, keys, 10000)
     assert initial["id"] != again["id"]
@@ -129,6 +134,9 @@ def test_portable_evaluation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     with pytest.raises(ValueError, match="one evaluation"):
         analyze(copy, keys * 2)
     (evaluation_path(path) / "attempts.parquet").write_bytes(b"damaged")
+    broken = client.post(route, headers=headers, json={"ids": keys}).json()
+    assert "paired" not in broken["rows"][1]
+    assert "Damaged" in broken["rows"][1]["reason"]
     assert client.post(endpoint, headers=headers).status_code == 400
     with pytest.raises(ValueError, match="Damaged"):
         statistics_report(path, persist=True)
