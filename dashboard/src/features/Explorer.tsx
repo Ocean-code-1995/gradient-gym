@@ -1,3 +1,4 @@
+import { CompareRuns } from "./contrasts/CompareRuns";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
@@ -63,6 +64,7 @@ export function Explorer({
   const result = compare.data;
   return (
     <>
+      <CompareRuns rows={rows} token={token} />
       <section>
         <header>
           <h2>
