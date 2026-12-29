@@ -12,7 +12,7 @@ from gradient_gym.evaluation.comparison.paired import replay
 from .history import evaluation_path
 
 
-def resolve_evidence(path: Path) -> tuple[Evidence, Path]:
+def verified_source(path: Path) -> tuple[Path, dict[str, object], bool]:
     """Check only the relevant inventories, avoiding large checkpoint reads."""
     job = load_manifest(path)
     if job.status != "succeeded" or "evaluation.json" not in {
@@ -43,6 +43,14 @@ def resolve_evidence(path: Path) -> tuple[Evidence, Path]:
     protocol = read(component(folder, "protocol.json"))
     if digest(protocol) != child.metadata.get("protocol"):
         raise ValueError("Protocol mismatch")
+    if course and "attempts.parquet" in files:
+        raise ValueError("Unsupported course attempt artifact")
+    return folder, protocol, course
+
+
+def resolve_evidence(path: Path) -> tuple[Evidence, Path]:
+    """Replay complete pairs or preserve the original aggregate course evidence."""
+    folder, protocol, course = verified_source(path)
     if course:
         return course_evidence(read(component(folder, "course.json")), protocol), folder
     return Evidence.model_validate(

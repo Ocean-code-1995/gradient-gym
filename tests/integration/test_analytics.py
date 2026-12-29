@@ -73,6 +73,28 @@ def test_portable_evaluation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     }
     url = f"/api/runs/{w.run_id}/analysis?root=custom"
     assert client.post(url, headers=headers).json() == preview
+    endpoint = f"/api/runs/{w.run_id}/observations?root=custom"
+    assert client.post(endpoint).status_code == 403
+    assert (
+        client.post(endpoint.replace("custom", "unknown"), headers=headers).status_code
+        == 400
+    )
+    page = client.post(endpoint + "&task=1", headers=headers).json()
+    assert page["rows"] == [{"attempt": 0, "base": 0.25, "sft": 0.75}]
+    assert client.post(endpoint + "&task=99", headers=headers).status_code == 400
+    import io
+
+    exported = pq.read_table(io.BytesIO(client.post(endpoint, headers=headers).content))
+    assert exported.num_rows == 6
+    assert set(exported.column_names) == {
+        "attempt",
+        "task_id",
+        "role",
+        "passed",
+        "total",
+        "score",
+        "protocol",
+    }
     assert client.post(url + "&persist=true").status_code == 403
     assert (
         client.post(url, headers=headers, json={"statistics": {"seed": -1}}).status_code
@@ -107,6 +129,7 @@ def test_portable_evaluation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     with pytest.raises(ValueError, match="one evaluation"):
         analyze(copy, keys * 2)
     (evaluation_path(path) / "attempts.parquet").write_bytes(b"damaged")
+    assert client.post(endpoint, headers=headers).status_code == 400
     with pytest.raises(ValueError, match="Damaged"):
         statistics_report(path, persist=True)
     with pytest.raises(ValueError, match="Damaged"):
