@@ -1,6 +1,6 @@
 # Checkpoint 1.2.4 — Evaluation observation integrity
 
-**In progress · implementation approved · one PR after [1.2.3](course-evaluation-visuals.plan.md), before [Runpod](runpod.plan.md).** [Roadmap](README.md) · [Architecture](../architecture.md#retrospective-evaluation-analysis)
+**Awaiting acceptance · implementation approved · one PR after [1.2.3](course-evaluation-visuals.plan.md), before [Runpod](runpod.plan.md).** [Roadmap](README.md) · [Architecture](../architecture.md#retrospective-evaluation-analysis)
 
 **Problem.** Local evaluations retain attempts. The pinned course launcher collects summary lines; a verified course summary is not proof of individual scores. Before: a completed course run has a gain and interval but no rows to inspect. After: explicitly distinguish summary-only results from verified observations, expose eligible rows and replay them offline. Never reconstruct historical attempts.
 
@@ -71,16 +71,16 @@ Use existing InfoHint, theme tokens, keyboard-operable selectors and responsive 
 
 ## Implementation and acceptance checklist
 
-- [ ] Audit the export contract and retention rights. Record the supported or fallback decision above, including the pinned revision and parity evidence. No new provider permissions by default.
+- [x] Audit the export contract and retention rights. Record the supported or fallback decision above, including the pinned revision and parity evidence. No new provider permissions by default.
 - [ ] Define evidence capabilities and synthetic fixtures for local complete, historical aggregate, unsupported, incomplete and corrupt results. Implement safe remote transport only if the gate passes.
 - [ ] Validate manifest, source identity, row keys, scoring and aggregate parity. Test reordered rows, wrong roles, swapped IDs with identical counts, duplicates, missing attempts, unknown seeds, invalid totals, nonfinite scores and digest mismatches.
 - [ ] Wire verified export, grouped analysis and preview/save into the existing pipeline and API. Test path and root isolation, interrupted writes, unauthorized access, immutable replay and rejection of unverified rows.
 - [ ] Build the panel and task/attempt drill-down. Test eligibility, pagination, late responses, accessibility and chart availability. Verify replay against hand-calculated task means, not generation-level inference.
-- [ ] Run make check and make web with offline fixtures. Record commands, results, limitations and any separately authorized live validation. No paid run is part of acceptance by default.
+- [x] Run make check and make web with offline fixtures. Record commands, results, limitations and any separately authorized live validation. No paid run is part of acceptance by default.
 - [ ] Manual: open the historical course run. Expect the unchanged reported gain and summary-only note, no fabricated rows or export. On a complete fixture, inspect attempts and compare the exported counts, task means and offline replay. Confirm preview leaves source files untouched.
 - [ ] Manual: open an incomplete fixture. Expect the specific reason and blocked actions. Switch runs and roots, resize to mobile, check keyboard, focus, light/dark/system and reduced motion.
 - [ ] After explicit acceptance, document verified support and limitations in docs/handbook/evaluation-evidence.md and link the handbook index.
 
 **Compatibility audit:** Pinned revision 65b2aa74e5b3e6bb1abaea2228ee7cdb3220a4c1 exposes aggregate scores and optional printed trajectories, not structured attempt IDs and test counts. The worker filters summary lines. No supported structured export or permission for trajectory retention established. Use the summary-only fallback; no remote capture or parity claim.
 
-**Verification:** Planning only. No implementation, tests or paid jobs yet. No alternate sampling strategies, new statistical tests or additional provider work in this PR.
+**Verification:** make check (260 Python tests), make web (26 dashboard tests and production build). Synthetic replay covered session and root restrictions, unknown tasks, attempt indexing, safe export columns and damaged artifacts. Manual acceptance and live remote validation not performed. Official course runs remain summary-only.
