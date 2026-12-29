@@ -1,3 +1,4 @@
+import { Workspace, DraftBar, type Draft } from "../features/Workspace";
 import { Navigation } from "./Navigation";
 import { Library, type ModelRef } from "../features/Library";
 import { Selections } from "../features/Selections";
@@ -23,6 +24,8 @@ export function App() {
   const [theme, setTheme] = useState(localStorage.getItem("theme") ?? "dark");
   const [navigation, advance] = useState(0);
   const [page, select] = useState(location.hash.slice(1));
+  const [item, save] = useState<Draft>();
+  const workspace = page === "experiments";
   const exploring = page === "explorer";
   const analyzing = page === "analysis";
   const [model, pick] = useState<ModelRef>();
@@ -30,7 +33,12 @@ export function App() {
   const [copy, reopen] = useState<{ s: Saved; match: boolean }>();
   const selecting = page === "selections";
   const id =
-    page === "checkpoints" || selecting || library || exploring || analyzing
+    workspace ||
+    page === "checkpoints" ||
+    selecting ||
+    library ||
+    exploring ||
+    analyzing
       ? ""
       : page;
   const auth = useQuery({
@@ -153,13 +161,15 @@ export function App() {
           </select>
         </header>
         <h1>
-          {library
-            ? "Models"
-            : analyzing
-              ? "Model Analysis"
-              : exploring
-                ? "Experiment Explorer"
-                : (run?.name ?? "MBPP experiment")}{" "}
+          {workspace
+            ? "Experiments"
+            : library
+              ? "Models"
+              : analyzing
+                ? "Model Analysis"
+                : exploring
+                  ? "Experiment Explorer"
+                  : (run?.name ?? "MBPP experiment")}{" "}
           <Activity />
         </h1>
         {current.stale && <p>Connection interrupted · restoring history</p>}
@@ -168,7 +178,19 @@ export function App() {
             {error || current.error?.message || history.error?.message}
           </p>
         )}
-        {page === "checkpoints" ? (
+        {workspace ? (
+          <Workspace
+            rows={history.data ?? []}
+            token={token}
+            open={open}
+            load={(d) => {
+              if (draft.dirty && !confirm("Replace current settings?")) return;
+              save(d);
+              draft.load(d.recipe, d.profile);
+              open("");
+            }}
+          />
+        ) : page === "checkpoints" ? (
           <Checkpoints
             rows={history.data ?? []}
             token={token}
@@ -178,6 +200,7 @@ export function App() {
                 !draft.dirty ||
                 confirm("Replace draft with a new local training run?")
               ) {
+                save(undefined);
                 draft.load(r, "quick");
                 open("");
               }
@@ -238,15 +261,26 @@ export function App() {
         ) : id ? (
           <p>Reading run…</p>
         ) : (
-          <ExperimentSetup
-            key={navigation}
-            draft={draft}
-            submission={submission}
-            local={auth.data.recipe}
-            remote={auth.data.remote_preset}
-            token={token}
-            open={open}
-          />
+          <>
+            <DraftBar
+              key={draft.generation}
+              item={item}
+              save={save}
+              config={draft.config ?? auth.data.recipe}
+              profile={draft.profile}
+              token={token}
+              invalid={draft.invalid}
+            />
+            <ExperimentSetup
+              key={navigation}
+              draft={draft}
+              submission={submission}
+              local={auth.data.recipe}
+              remote={auth.data.remote_preset}
+              token={token}
+              open={open}
+            />
+          </>
         )}
       </main>
     </div>

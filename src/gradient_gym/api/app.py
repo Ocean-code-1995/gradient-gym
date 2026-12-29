@@ -33,6 +33,7 @@ from gradient_gym.model_analysis.spectrum import analyze as scan_model
 from gradient_gym.models.library import Request as LibraryRequest
 from gradient_gym.models.library import listing, operate
 from gradient_gym.pipeline.analysis import analyze
+from gradient_gym.pipeline.drafts import Draft, differences, drafts, duplicate, persist
 from gradient_gym.pipeline.eligibility import Action, validate_operation
 from gradient_gym.pipeline.history import (
     TERMINAL,
@@ -130,6 +131,38 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
                 400,
                 "Verify local training weights or download a completed private checkpoint first",
             ) from exc
+
+    @app.get("/api/drafts")
+    def list_drafts(root: str = "default") -> list[Row]:
+        """List workspace drafts independently from immutable runs."""
+        return drafts(selected(root))
+
+    @app.post("/api/drafts")
+    def save_draft(draft: Draft, root: str = "default", discard: bool = False) -> Row:
+        """Apply a versioned edit or discard."""
+        try:
+            return persist(selected(root), draft, discard)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(
+                409,
+                "Cannot save draft. Check references, remove credentials or reload the latest version.",
+            ) from exc
+
+    @app.post("/api/duplicate/{key}")
+    def copy_run(key: str, root: str = "default") -> Draft:
+        """Start a fresh configuration from saved inputs."""
+        try:
+            return duplicate(selected(root), key)
+        except (ValueError, OSError, KeyError) as exc:
+            raise HTTPException(422, "Original recipe unavailable") from exc
+
+    @app.post("/api/differences")
+    def compare_inputs(draft: Draft, root: str = "default") -> Row:
+        """Show effective input changes before launch."""
+        try:
+            return differences(selected(root), draft)
+        except (ValueError, OSError, KeyError) as exc:
+            raise HTTPException(422, "Original recipe unavailable") from exc
 
     @app.post("/api/builder")
     def builder(recipe: Recipe, profile: Profile) -> Row:
