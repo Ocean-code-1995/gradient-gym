@@ -28,6 +28,8 @@ from gradient_gym.artifacts.storage import Row, events
 from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
 from gradient_gym.config.profiles import EffectiveProfile, resolve_profile
 from gradient_gym.execution.diagnostics import probe
+from gradient_gym.model_analysis.spectrum import Scan, catalog, reopen
+from gradient_gym.model_analysis.spectrum import analyze as scan_model
 from gradient_gym.pipeline.analysis import analyze
 from gradient_gym.pipeline.eligibility import Action, validate_operation
 from gradient_gym.pipeline.history import (
@@ -110,6 +112,29 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
     from .jobs import register
 
     register(app, selected, resolve)
+
+    @app.get("/api/scans")
+    def scans(root: str = "default") -> list[str]:
+        """List saved model scans in the selected root."""
+        return sorted(p.stem for p in catalog(selected(root)).glob("*.json"))
+
+    @app.get("/api/scans/{key}")
+    def scan_result(key: str, root: str = "default") -> Row:
+        """Verify and reopen a saved model scan."""
+        try:
+            return reopen(selected(root), key)
+        except (ValueError, OSError, KeyError) as exc:
+            raise HTTPException(400, "Invalid or missing scan") from exc
+
+    @app.post("/api/scans")
+    def scan_weights(request: Scan, root: str = "default") -> Row:
+        """Analyze an already cached immutable model on the selected device."""
+        try:
+            return scan_model(selected(root), request)
+        except Exception as exc:
+            raise HTTPException(
+                400, "Scan failed: check cached weights, device and memory limit"
+            ) from exc
 
     @app.middleware("http")
     async def gate(request: Request, call_next: RequestResponseEndpoint) -> Response:

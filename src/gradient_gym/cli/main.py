@@ -82,6 +82,11 @@ def main() -> None:
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("jobs", help="Review and control HF Jobs")
     commands.add_parser("doctor")
+    scan = commands.add_parser("spectrum")
+    scan.add_argument("--revision")
+    scan.add_argument("--model", default="Qwen/Qwen3-1.7B")
+    scan.add_argument("--device", default="cpu")
+    scan.add_argument("--open")
     commands.add_parser("dashboard").add_argument("--port", type=int, default=8765)
     listing = commands.add_parser("list")
     for flag in ("created-after", "created-before", "method", "status", "experiment"):
@@ -136,6 +141,21 @@ def main() -> None:
         return locate(key, root)
 
     try:
+        if args.action == "spectrum":
+            from gradient_gym.model_analysis.spectrum import Scan, reopen
+            from gradient_gym.model_analysis.spectrum import analyze as scan_model
+
+            result = (
+                reopen(root, args.open)
+                if args.open
+                else scan_model(
+                    root,
+                    Scan(model=args.model, revision=args.revision, device=args.device),
+                    lambda i, n: print(f"Matrix {i + 1}/{n}", file=sys.stderr),
+                )
+            )
+            Console().print_json(data=result)
+            return
         if args.action == "analyze":
             import yaml
 
