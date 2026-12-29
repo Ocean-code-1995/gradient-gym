@@ -203,6 +203,9 @@ it("imports HF execution choices, blocks stale starts and warns on root change",
   fireEvent.change(editor, { target: { value: YAML.stringify(remote) } });
   fireEvent.blur(editor);
   const probe = await screen.findByText("Review 5 min probe");
+  const label = screen.getByLabelText("Run name");
+  fireEvent.change(label, { target: { value: "ranked seed 42" } });
+  expect(screen.getByDisplayValue("ranked seed 42")).toBeTruthy();
   await waitFor(() => expect(probe.hasAttribute("disabled")).toBe(false));
   expect(screen.getByDisplayValue("120")).toBeTruthy();
   expect(screen.getByDisplayValue("7")).toBeTruthy();

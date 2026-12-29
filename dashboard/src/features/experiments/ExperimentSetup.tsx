@@ -4,7 +4,7 @@ import { api, rootID } from "../../api/client";
 import { saved } from "../useEditor";
 import { z } from "zod";
 import { Compute } from "../Compute";
-import { Storage } from "../Storage";
+import { Identity, Storage } from "../Storage";
 import { InfoHint } from "../../ui/InfoHint";
 import type { Recipe } from "../../api/client";
 import type { useExperimentDraft } from "./useExperimentDraft";
@@ -37,6 +37,9 @@ export function ExperimentSetup({
   const { warn, check, message, busy } = submission;
   return (
     <>
+      <fieldset disabled={invalid}>
+        <Identity config={config} change={change} />
+      </fieldset>
       <section>
         <header>
           <h2>
@@ -192,7 +195,6 @@ export function ExperimentSetup({
                     per_device: 1,
                     gradient_accumulation_steps: 1,
                   };
-                  c.experiment.name = "mbpp-local-quick";
                 });
                 choose("quick");
               }}
