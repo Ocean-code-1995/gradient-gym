@@ -222,7 +222,9 @@ def test_training_worker(
                 "labels": torch.ones(len(rows), 1),
                 "attention_mask": torch.ones(len(rows), 1),
             },
-            compute_loss=lambda *_: model.weight.sum(),
+            compute_loss=lambda *_: model(torch.ones(1, 1)).sum(),
+            create_optimizer=lambda: None,
+            optimizer=Obj(param_groups=[{"params": list(model.parameters())}]),
             train=run,
         )
 

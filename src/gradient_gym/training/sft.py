@@ -150,6 +150,7 @@ class SupervisedFineTuning(TrainingMethod):
             bf16=False,
             fp16=False,
             gradient_checkpointing=True,
+            gradient_checkpointing_kwargs={"use_reentrant": False},
             optim=t.optimizer,
             dataloader_pin_memory=False,
             prediction_loss_only=True,
@@ -190,7 +191,7 @@ class SupervisedFineTuning(TrainingMethod):
         """Train and save a candidate after checking placement and supervision.
 
         Probe the longest training example before optimization. After training,
-        check a first-layer query projection for a finite change; this is not
+        check selected and frozen weight samples for changes; this is not
         a claim that every parameter changed or that task performance improved.
 
         Args:
@@ -215,19 +216,31 @@ class SupervisedFineTuning(TrainingMethod):
             recipe, path, "training", worker_cuda=context.worker_cuda
         )
         model.config.use_cache = False
+        from gradient_gym.selection.verification import (
+            freeze,
+            verify_optimizer,
+            verify_updates,
+        )
+
+        selection = recipe.training.selection.model_dump()
+        freeze(model, selection)
         if model.device.type == "mps" and recipe.training.optimizer == "adamw_torch":
             # Adam allocates two additional dense moment tensors after backward.
             footprint = sum(p.numel() * p.element_size() for p in model.parameters())
-            if footprint * 4 > torch.mps.recommended_max_memory() * 0.75:
+            active = sum(
+                p.numel() * p.element_size()
+                for p in model.parameters()
+                if p.requires_grad
+            )
+            if footprint + active * 3 > torch.mps.recommended_max_memory() * 0.75:
                 raise ValueError(
                     "Full AdamW state plus gradients leaves insufficient MPS headroom. Review mbpp-local-quick.yaml (Adafactor) or use a larger GPU."
                 )
         with phase(path, "trainer_initialization", "setup"):
             trainer = self._initialize_sft_trainer(context, model, tok, data)
-        _probe_batch(context, model, trainer, data["partitions"]["train"])
-        probe = model.model.layers[0].self_attn.q_proj.weight
-        _record_parameters(path, model)
-        original = probe.detach().clone()
+        before = _probe_batch(context, model, trainer, data["partitions"]["train"])
+        trainer.create_optimizer()
+        verify_optimizer(model, trainer.optimizer)
         start = time.monotonic()
         with phase(path, "optimization", "training"):
             output = trainer.train()
@@ -236,12 +249,12 @@ class SupervisedFineTuning(TrainingMethod):
             for item in trainer.state.log_history
         ):
             trainer.evaluate()
-        if (
-            not output.global_step
-            or torch.equal(original, probe)
-            or not torch.isfinite(probe).all()
-        ):
-            raise ValueError("No finite weight update verified")
+        if not output.global_step:
+            raise ValueError("No steps")
+        evidence = verify_updates(model, before)
+        _record_parameters(
+            path, model, {**evidence, "selection_id": selection.get("id")}
+        )
         train_seconds = time.monotonic() - start
         check_cancel(path)
         with phase(path, "serialization", "artifacts"):
@@ -250,7 +263,7 @@ class SupervisedFineTuning(TrainingMethod):
 
 def _probe_batch(
     context: RunContext, model: Any, trainer: SFTTrainer, prepared: list[Row]
-) -> None:
+) -> Row:
     """Exercise the longest batch without stepping the optimizer."""
     import torch
 
@@ -273,6 +286,9 @@ def _probe_batch(
         torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None
     ):
         raise ValueError("Nonfinite preflight loss or gradient")
+    from gradient_gym.selection.verification import probes
+
+    before = probes(model)
     model.zero_grad(set_to_none=True)
     del loss, batch
     if model.device.type == "mps":
@@ -283,13 +299,16 @@ def _probe_batch(
         detail="Native label parity and longest batch verified",
     )
 
+    return before
 
-def _record_parameters(path: Path, model: Any) -> None:
+
+def _record_parameters(path: Path, model: Any, evidence: Row) -> None:
     import torch
 
     save(
         path / "training/parameters.json",
         {
+            **evidence,
             "trainable": [n for n, p in model.named_parameters() if p.requires_grad],
             "trainable_count": sum(
                 p.numel() for p in model.parameters() if p.requires_grad

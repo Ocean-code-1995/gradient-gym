@@ -1,4 +1,8 @@
 import { ArrowRight } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api, rootID } from "../../api/client";
+import { saved } from "../useEditor";
+import { z } from "zod";
 import { Compute } from "../Compute";
 import { Storage } from "../Storage";
 import { InfoHint } from "../../ui/InfoHint";
@@ -23,6 +27,12 @@ export function ExperimentSetup({
 }) {
   const { profile, cloud, choose, invalid, change, yaml } = draft;
   const config = draft.config ?? local;
+  const choices = useQuery({
+    queryKey: ["selections", rootID],
+    queryFn: () => api("selections", z.array(saved)),
+    staleTime: 0,
+  });
+  const selected = saved.safeParse(config.training.selection).data;
   const low = config.training.optimizer === "adafactor";
   const { warn, check, message, busy } = submission;
   return (
@@ -191,7 +201,34 @@ export function ExperimentSetup({
             </button>
           )}
           <p>
-            Full SFT <InfoHint topic="weights" />
+            <label>
+              SFT selection <InfoHint topic="weights" />
+              <select
+                value={selected?.id ?? ""}
+                onChange={(e) => {
+                  const s = choices.data?.find((x) => x.id === e.target.value);
+                  change((c) => {
+                    c.training.selection = s
+                      ? { strategy: "saved", ...s }
+                      : { strategy: "full" };
+                    if (s) {
+                      c.model.name = s.model;
+                      c.model.revision = s.revision;
+                    }
+                  });
+                }}
+              >
+                <option value="">Full SFT</option>
+                {choices.data?.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {String(s.policy.strategy)} ·{" "}
+                    {((100 * s.trainable) / s.total).toFixed(1)}% ·{" "}
+                    {s.id.slice(0, 8)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {choices.error && "Could not read saved selections"}
             　·　TRL / NLL　·　Assistant only　·　
             {config.data.split.validation * 100}% validation
           </p>

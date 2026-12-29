@@ -223,7 +223,7 @@ export function EvidencePanels({
           model · mean fraction of tests passed (including example)
         </p>
         <Bar label="Base" width={r.base} value={pct(r.base)} color="val" />
-        <Bar label="Full SFT" width={r.sft} value={pct(r.sft)} />
+        <Bar label="SFT candidate" width={r.sft} value={pct(r.sft)} />
         <p>
           Relative change{" "}
           {r.relative_pct === null

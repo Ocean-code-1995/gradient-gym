@@ -115,6 +115,17 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
 
     register(app, selected, resolve)
 
+    @app.get("/api/selections")
+    def masks(root: str = "default") -> list[Row]:
+        """List available verified local masks for a new experiment."""
+        from gradient_gym.selection.policies import stored
+
+        folder = selected(root)
+        return [
+            {"id": p.stem, **stored(folder, p.stem)}
+            for p in (folder / "selections").glob("*.json")
+        ]
+
     @app.post("/api/selections")
     def selections(policy: Policy, root: str = "default", persist: bool = False) -> Row:
         """Preview or explicitly persist a mask without enabling training."""

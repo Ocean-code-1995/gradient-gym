@@ -29,7 +29,8 @@ const hints = {
     "Smoke uses synthetic examples. Quick uses a limited set of tasks and updates. Development uses all training groups and the configured validation split (39 tasks by default).",
   compare:
     "MBPP scores include the shown example. The interval resamples paired task differences and is conditional on these weights.",
-  weights: "All model weights are updated. No LoRA or silent CPU fallback.",
+  weights:
+    "Full enables all parameters. A saved selection pins its source model and trains only the reviewed tensors.",
   sample:
     "A label of −100 means this token provides context but does not contribute to the loss.",
 };

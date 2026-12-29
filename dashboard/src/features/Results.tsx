@@ -104,9 +104,15 @@ export function Results({
         )}
         {run.training && (
           <p>
-            Full SFT · {run.training.steps} updates ·{" "}
-            {run.training.seconds.toFixed(1)} s ·{" "}
-            {run.training.parameters.toLocaleString()} parameters
+            SFT ·{" "}
+            {String(
+              (
+                run.recipe.training.selection as
+                  { policy?: { strategy?: string } } | undefined
+              )?.policy?.strategy ?? "full",
+            )}{" "}
+            · {run.training.steps} updates · {run.training.seconds.toFixed(1)} s
+            · {run.training.parameters.toLocaleString()} parameters
           </p>
         )}
         {run.actions.evaluate === null && (

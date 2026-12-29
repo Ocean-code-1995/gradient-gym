@@ -160,7 +160,8 @@ it("imports HF execution choices, blocks stale starts and warns on root change",
         token: "token",
         roots: { default: "Local", custom: "Other" },
       });
-    if (path === "/api/runs") return Response.json([]);
+    if (path === "/api/runs" || path === "/api/selections")
+      return Response.json([]);
     if (path === "/api/check") return Response.json(remote);
     if (path === "/api/jobs/catalog")
       return Response.json({

@@ -8,7 +8,7 @@ export type Cell = {
   family: string | null;
   block: number | null;
 };
-const saved = z.object({
+export const saved = z.object({
   id: z.string(),
   names: z.array(z.string()),
   mask: z.string(),

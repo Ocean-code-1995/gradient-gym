@@ -20,7 +20,7 @@ export function Comparison({
       <div className="metrics">
         {[
           ["Base", pct(r.base)],
-          ["Full SFT", pct(r.sft)],
+          ["SFT candidate", pct(r.sft)],
           ["Change", r.gain_pp.toFixed(2) + " pp"],
           [
             "95% interval",
