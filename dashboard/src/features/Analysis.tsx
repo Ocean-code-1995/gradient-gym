@@ -28,10 +28,16 @@ import { useEditor } from "./useEditor";
 type Matrix = z.infer<typeof matrix>;
 const count = (rows: Matrix[]) => rows.reduce((n, r) => n + r.count, 0);
 
+type Handoff = {
+  promote: (s: import("./useEditor").Saved) => void;
+  copy: { s: import("./useEditor").Saved; match: boolean } | undefined;
+};
 export function Analysis({
+  promote,
+  copy,
   token,
   model,
-}: {
+}: Handoff & {
   token: string;
   model: import("./Library").ModelRef | undefined;
 }) {
@@ -39,7 +45,7 @@ export function Analysis({
     model?.revision ?? "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
   );
   const [device, setDevice] = useState("cpu");
-  const [id, setId] = useState("");
+  const [id, setId] = useState(String(copy?.s.policy.analysis_id ?? ""));
   const list = useQuery({
     queryKey: ["scans", rootID],
     queryFn: () => api("scans", z.array(z.string())),
@@ -114,15 +120,25 @@ export function Analysis({
         </label>
         {error && <p role="alert">{error.message}</p>}
       </section>
-      {open.data && <Workspace key={id} data={open.data} token={token} />}
+      {open.data && (
+        <Workspace
+          promote={promote}
+          copy={copy?.s.policy.analysis_id === id ? copy : undefined}
+          key={id}
+          data={open.data}
+          token={token}
+        />
+      )}
     </>
   );
 }
 
 function Workspace({
+  promote,
+  copy,
   data,
   token,
-}: {
+}: Handoff & {
   data: z.infer<typeof scan>;
   token: string;
 }) {
@@ -141,7 +157,7 @@ function Workspace({
   const ranked = rows
     .filter((r) => r.family === family)
     .sort((a, b) => Number(a.rank) - Number(b.rank));
-  const editor = useEditor(data.id, token, rows, percent, embed);
+  const editor = useEditor(data.id, token, rows, percent, embed, promote, copy);
   const selected = (r: Matrix) => editor.names.includes(r.name);
   const current = editor.ready
     ? {

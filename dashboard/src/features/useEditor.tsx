@@ -34,31 +34,41 @@ export function useEditor(
   rows: Cell[],
   percent: number,
   embed: boolean,
+  promote: (s: Saved) => void,
+  copy?: { s: Saved; match: boolean },
 ) {
-  const [preset, set] = useState("spectrum");
+  const [preset, set] = useState(
+    copy?.match ? "random" : copy ? "copy" : "spectrum",
+  );
   const [start, from] = useState(0);
   const [end, to] = useState(Math.max(...rows.map((r) => Number(r.block))));
   const [history, record] = useState<string[][]>([]);
   const [index, move] = useState(-1);
   const [editing, enable] = useState(false);
   const [seed, change] = useState(42);
-  const [target, match] = useState("");
+  const [target, match] = useState(copy?.s.id ?? "");
+  const [name, label] = useState(""),
+    [description, describe] = useState(""),
+    [control, generate] = useState(false);
+  const [paired, notify] = useState("");
   const [savedId, remember] = useState("");
   const rule = {
     analysis_id: id,
-    strategy: preset,
-    ...(preset === "random"
-      ? { seed, match_selection_id: target }
-      : {
-          include_embeddings_and_head: embed,
-          ...(preset === "spectrum"
-            ? { top_percent: percent }
-            : {
-                start_block: start,
-                end_block: end,
-                module_families: [...new Set(rows.map((r) => r.family))],
-              }),
-        }),
+    strategy: preset === "copy" ? "custom" : preset,
+    ...(preset === "copy"
+      ? { based_on: copy?.s.id, include: [], exclude: [] }
+      : preset === "random"
+        ? { seed, match_selection_id: target }
+        : {
+            include_embeddings_and_head: embed,
+            ...(preset === "spectrum"
+              ? { top_percent: percent }
+              : {
+                  start_block: start,
+                  end_block: end,
+                  module_families: [...new Set(rows.map((r) => r.family))],
+                }),
+          }),
   };
   const base = useQuery({
     queryKey: ["baseMask", rootID, rule],
@@ -78,13 +88,54 @@ export function useEditor(
     exclude,
   };
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (advance: boolean) => {
+      const title =
+        name.trim() ||
+        prompt(
+          "Name this selection before saving",
+          preset + " · " + percent + "%",
+        )?.trim();
+      if (!title) return;
+      notify("");
       const parent = await api("selections?persist=true", saved, rule, token);
       if (parent.id !== base.data?.id) throw Error("Recommendation changed");
       const result = dirty
         ? await api("selections?persist=true", saved, custom, token)
         : parent;
+      await api(
+        "selections/" + result.id,
+        saved,
+        { name: title, description },
+        token,
+      );
       remember(result.id);
+      if (control && preset !== "random") {
+        const other = await api(
+          "selections?persist=true",
+          saved,
+          {
+            strategy: "random",
+            analysis_id: id,
+            match_selection_id: result.id,
+            seed,
+          },
+          token,
+        );
+        await api(
+          "selections/" + other.id,
+          saved,
+          { name: ("Random · " + title + " · Seed " + seed).slice(0, 120) },
+          token,
+        );
+        notify(
+          other.mask === result.mask
+            ? "Identical control — choose another seed"
+            : "Control saved · " +
+                other.names.filter((n) => result.names.includes(n)).length +
+                " shared tensors",
+        );
+      }
+      if (advance) promote(result);
       return result;
     },
   });
@@ -122,6 +173,7 @@ export function useEditor(
           value={preset}
           onChange={(e) => update(() => set(e.target.value))}
         >
+          {copy && <option value="copy">Saved copy</option>}
           <option value="spectrum">Spectrum</option>
           <option value="block_range">Block range</option>
           <option value="random">Matched random</option>
@@ -210,10 +262,57 @@ export function useEditor(
         <button
           className="primary"
           disabled={!base.data || !rows.some((r) => names.includes(r.name))}
-          onClick={() => save.mutate()}
+          onClick={() => save.mutate(false)}
         >
           Save selection
         </button>
+        <label>
+          Selection name
+          <input
+            value={name}
+            maxLength={120}
+            onChange={(e) => label(e.target.value)}
+          />
+        </label>
+        <label>
+          Description
+          <input
+            value={description}
+            maxLength={500}
+            onChange={(e) => describe(e.target.value)}
+          />
+        </label>
+        {preset !== "random" && (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={control}
+                onChange={(e) => generate(e.target.checked)}
+              />{" "}
+              Also generate matched random control
+            </label>
+            {control && (
+              <label>
+                Control seed
+                <input
+                  type="number"
+                  min="0"
+                  value={seed}
+                  onChange={(e) => change(+e.target.value)}
+                />
+              </label>
+            )}
+          </>
+        )}
+        <button
+          disabled={!base.data || !rows.some((r) => names.includes(r.name))}
+          onClick={() => save.mutate(true)}
+        >
+          Promote to training →
+        </button>
+        <small> Opens a draft only. No job starts.</small>
+        <p role="status">{paired}</p>
         {savedId && (
           <>
             <p style={{ overflowWrap: "anywhere" }}>Saved {savedId}</p>

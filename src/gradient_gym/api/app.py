@@ -44,6 +44,7 @@ from gradient_gym.pipeline.history import (
 from gradient_gym.pipeline.preparation import inspect
 from gradient_gym.pipeline.statistics import statistics_report
 from gradient_gym.pipeline.submission import submit
+from gradient_gym.selection.labels import Label, annotated
 from gradient_gym.selection.policies import Policy
 from gradient_gym.selection.policies import resolve as resolve_selection
 
@@ -137,13 +138,18 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
     @app.get("/api/selections")
     def masks(root: str = "default") -> list[Row]:
         """List available verified local masks for a new experiment."""
-        from gradient_gym.selection.policies import stored
-
         folder = selected(root)
         return [
-            {"id": p.stem, **stored(folder, p.stem)}
-            for p in (folder / "selections").glob("*.json")
+            annotated(folder, p.stem) for p in (folder / "selections").glob("*.json")
         ]
+
+    @app.post("/api/selections/{key}")
+    def label_selection(key: str, label: Label, root: str = "default") -> Row:
+        """Name or archive a verified selection without modifying its mask."""
+        try:
+            return annotated(selected(root), key, label)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(400, "Invalid selection or label") from exc
 
     @app.post("/api/selections")
     def selections(policy: Policy, root: str = "default", persist: bool = False) -> Row:
