@@ -18,6 +18,7 @@ def markdown(r: Row) -> str:
         f"{r['better']} improved / {r['tied']} tied / {r['worse']} regressed · {r['attempts']} attempts per task per model",
         f"**{r['verdict']}** · exploratory, conditional on the checkpoint pair. Not training-seed uncertainty.",
     ]
+    lines.append(r["interpretation"])
     if r["win_rate"] is not None:
         lines.append(f"Win rate among changed tasks: {r['win_rate']:.2%}")
     if r["relative_pct"] is not None:
@@ -32,7 +33,7 @@ def markdown(r: Row) -> str:
             f"Lower bound exceeds retrospective threshold of {r['threshold']} pp: {r['practical']}"
         )
     for name, key in [
-        ("Exact two-sided sign test (ties excluded)", "sign_p"),
+        ("Exact two-sided sign test (direction only, ties excluded)", "sign_p"),
         ("Paired permutation (exchangeable labels)", "permutation_p"),
     ]:
         if r[key] is not None:
@@ -47,7 +48,29 @@ def markdown(r: Row) -> str:
             ]
         )
         for arm, values in r["behavior"].items():
+            if "tool_errors" not in values:
+                lines.append(
+                    f"- {arm}: reliability unavailable (missing or inconsistent counts)"
+                )
+            else:
+                errors = int(values["tool_errors"])
+                recovery = (
+                    f"{int(values['recovered'])}/{errors} ({values['recovery_pct']:.2f}%)"
+                    if errors
+                    else "undefined (no errors)"
+                )
+                lines.append(
+                    f"- {arm}: tool errors {errors}/{int(values['generations'])} ({values['tool_error_pct']:.2f}%); recovery {recovery}"
+                )
             for k, v in values.items():
+                if k in {
+                    "tool_errors",
+                    "generations",
+                    "recovered",
+                    "tool_error_pct",
+                    "recovery_pct",
+                }:
+                    continue
                 lines.append(f"- {arm} · {k}: {v:.4g}")
     if r["subsets"]:
         lines.extend(
