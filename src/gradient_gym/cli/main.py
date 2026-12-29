@@ -82,6 +82,12 @@ def main() -> None:
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("jobs", help="Review and control HF Jobs")
     commands.add_parser("doctor")
+    study = commands.add_parser("study", help="Prepare offline Quick recipes only")
+    study.add_argument("design", type=Path)
+    study.add_argument("destination", type=Path)
+    study.add_argument(
+        "--template", type=Path, default=Path("configs/experiments/mbpp-sft.yaml")
+    )
     select = commands.add_parser("select")
     select.add_argument("policy", type=Path)
     select.add_argument("--save", action="store_true")
@@ -144,6 +150,16 @@ def main() -> None:
         return locate(key, root)
 
     try:
+        if args.action == "study":
+            import yaml
+
+            from gradient_gym.pipeline.study import Study, materialize
+
+            design = Study.model_validate(yaml.safe_load(args.design.read_text()))
+            Console().print_json(
+                data=materialize(root, args.template, design, args.destination)
+            )
+            return
         if args.action == "select":
             import yaml
 
