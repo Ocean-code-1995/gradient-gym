@@ -53,10 +53,29 @@ export function ExperimentSetup({
           <b>01 / Configure</b>
         </header>
         <fieldset className="setup-fields" disabled={invalid}>
+          <label>
+            Checkpoint name
+            <input
+              value={String(config.artifacts.checkpoint_name ?? "")}
+              placeholder="Defaults to run label"
+              onChange={(e) =>
+                change(
+                  (c) => (c.artifacts.checkpoint_name = e.target.value || null),
+                )
+              }
+            />
+          </label>
+          {Boolean(config.model.parent) && (
+            <p>
+              Continuing from verified checkpoint · local full SFT only · new
+              optimizer
+            </p>
+          )}
           <div className="group" aria-label="Compute provider">
             {["Local", "Hugging Face Jobs"].map((label, i) => (
               <button
                 key={label}
+                disabled={Boolean(i && config.model.parent)}
                 aria-pressed={cloud === !!i}
                 className={cloud === !!i ? "selected" : ""}
                 onClick={() => {
@@ -139,7 +158,7 @@ export function ExperimentSetup({
             <label>
               Base model
               <select
-                disabled={cloud}
+                disabled={cloud || Boolean(config.model.parent)}
                 value={config.model.name}
                 onChange={(e) =>
                   change((c) => {
@@ -216,7 +235,7 @@ export function ExperimentSetup({
               />
             </label>
           </div>
-          {!cloud && profile !== "smoke" && (
+          {!cloud && !config.model.parent && profile !== "smoke" && (
             <button
               onClick={() => {
                 if (
@@ -244,6 +263,7 @@ export function ExperimentSetup({
             <label>
               SFT selection <InfoHint topic="weights" />
               <select
+                disabled={Boolean(config.model.parent)}
                 value={selected?.id ?? ""}
                 onChange={(e) => {
                   const s = choices.data?.find((x) => x.id === e.target.value);

@@ -83,6 +83,10 @@ def load_model(
             starting, revision=model_config.revision
         )
     model_source = file(path, "candidate") if role == "sft" else starting
+    if model_config.parent and role != "sft":
+        from .checkpoints import starting_weights
+
+        model_source = starting_weights(path.parents[3], model_config)
     with phase(path, "weight_loading", stage=role):
         model = AutoModelForCausalLM.from_pretrained(
             model_source,

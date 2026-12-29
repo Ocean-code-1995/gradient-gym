@@ -84,6 +84,8 @@ const job = z.object({
   profile: str,
   action: str,
   time: str,
+  checkpoint_name: str.nullish(),
+  training_parent: str.nullish(),
   candidate: z.boolean(),
   prepared: z.boolean(),
   error: str.nullish(),
