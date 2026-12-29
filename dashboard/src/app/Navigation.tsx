@@ -28,6 +28,7 @@ export function Navigation({
       </button>
       <button onClick={() => open("models")}>Models</button>
       <button onClick={() => open("analysis")}>Model Analysis</button>
+      <button onClick={() => open("selections")}>Selections</button>
       <small>RUN HISTORY</small>
       {rows.map((r) => (
         <button

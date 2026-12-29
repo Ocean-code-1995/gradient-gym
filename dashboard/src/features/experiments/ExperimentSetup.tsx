@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api, rootID } from "../../api/client";
+import { named } from "../Selections";
 import { saved } from "../useEditor";
 import { z } from "zod";
 import { Compute } from "../Compute";
@@ -29,7 +30,7 @@ export function ExperimentSetup({
   const config = draft.config ?? local;
   const choices = useQuery({
     queryKey: ["selections", rootID],
-    queryFn: () => api("selections", z.array(saved)),
+    queryFn: () => api("selections", z.array(named)),
     staleTime: 0,
   });
   const selected = saved.safeParse(config.training.selection).data;
@@ -211,7 +212,7 @@ export function ExperimentSetup({
                   const s = choices.data?.find((x) => x.id === e.target.value);
                   change((c) => {
                     c.training.selection = s
-                      ? { strategy: "saved", ...s }
+                      ? { strategy: "saved", ...saved.parse(s) }
                       : { strategy: "full" };
                     if (s) {
                       c.model.name = s.model;
@@ -221,13 +222,15 @@ export function ExperimentSetup({
                 }}
               >
                 <option value="">Full SFT</option>
-                {choices.data?.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {String(s.policy.strategy)} ·{" "}
-                    {((100 * s.trainable) / s.total).toFixed(1)}% ·{" "}
-                    {s.id.slice(0, 8)}
-                  </option>
-                ))}
+                {choices.data
+                  ?.filter((s) => !s.label?.archived || s.id === selected?.id)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label?.name ?? String(s.policy.strategy)} ·{" "}
+                      {((100 * s.trainable) / s.total).toFixed(1)}% ·{" "}
+                      {s.id.slice(0, 8)}
+                    </option>
+                  ))}
               </select>
             </label>
             {choices.error && "Could not read saved selections"}

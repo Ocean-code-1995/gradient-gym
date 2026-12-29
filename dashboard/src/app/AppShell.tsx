@@ -1,5 +1,7 @@
 import { Navigation } from "./Navigation";
 import { Library, type ModelRef } from "../features/Library";
+import { Selections } from "../features/Selections";
+import { saved, type Saved } from "../features/useEditor";
 import { Analysis } from "../features/Analysis";
 import { RunDetail } from "../features/runs/RunDetail";
 import { LocalReview } from "../features/experiments/LocalReview";
@@ -24,7 +26,9 @@ export function App() {
   const analyzing = page === "analysis";
   const [model, pick] = useState<ModelRef>();
   const library = page === "models";
-  const id = library || exploring || analyzing ? "" : page;
+  const [copy, reopen] = useState<{ s: Saved; match: boolean }>();
+  const selecting = page === "selections";
+  const id = selecting || library || exploring || analyzing ? "" : page;
   const auth = useQuery({
     queryKey: ["session"],
     queryFn: () => api("session", session),
@@ -37,6 +41,7 @@ export function App() {
   });
   const current = useRun(id);
   function open(key: string) {
+    if (key !== "analysis") reopen(undefined);
     advance((n) => n + 1);
     location.hash = key;
     select(key);
@@ -50,6 +55,25 @@ export function App() {
     submission.invalidate,
   );
 
+  function promote(s: Saved) {
+    if (draft.invalid) {
+      alert("Resolve YAML edits first");
+      return;
+    }
+    if (
+      draft.dirty &&
+      !confirm(
+        "Keep draft settings and replace its starting weights and selection?",
+      )
+    )
+      return;
+    draft.change((c) => {
+      c.model.name = s.model;
+      c.model.revision = s.revision;
+      c.training.selection = { strategy: "saved", ...saved.parse(s) };
+    });
+    open("");
+  }
   useEffect(() => {
     localStorage.setItem("theme", theme);
     document.documentElement.dataset.theme = theme;
@@ -139,7 +163,17 @@ export function App() {
             {error || current.error?.message || history.error?.message}
           </p>
         )}
-        {library ? (
+        {selecting ? (
+          <Selections
+            token={token}
+            promote={promote}
+            edit={(s, match) => {
+              pick({ name: s.model, revision: s.revision });
+              reopen({ s, match });
+              open("analysis");
+            }}
+          />
+        ) : library ? (
           <Library
             token={token}
             choose={(m, scan) => {
@@ -157,14 +191,14 @@ export function App() {
               )
                 return;
               draft.change((c) => {
-                c.model = { ...c.model, ...m };
+                c.model = { ...c.model, name: m.name, revision: m.revision };
                 c.training.selection = { strategy: "full" };
               });
               open("");
             }}
           />
         ) : analyzing ? (
-          <Analysis token={token} model={model} />
+          <Analysis token={token} model={model} promote={promote} copy={copy} />
         ) : exploring ? (
           <Explorer token={token} open={open} rows={history.data ?? []} />
         ) : review ? (
