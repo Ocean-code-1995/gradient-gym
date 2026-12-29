@@ -42,6 +42,7 @@ export const analysis = z.object({
   permutation_p: n.nullable(),
   win_rate: n.nullable(),
   ratio: n.nullable(),
+  interpretation: z.string(),
   verdict: z.string(),
   practical: z.boolean().nullable(),
   alpha: n,

@@ -225,12 +225,15 @@ export function Analysis({ id, token }: { id: string; token: string }) {
           </p>
         )}
         {r && (
-          <Controls
-            key={revision}
-            r={r}
-            busy={action.isPending}
-            submit={(cfg, save) => action.mutate({ cfg, save })}
-          />
+          <details>
+            <summary>Statistical settings &amp; save</summary>
+            <Controls
+              key={revision}
+              r={r}
+              busy={action.isPending}
+              submit={(cfg, save) => action.mutate({ cfg, save })}
+            />
+          </details>
         )}
         {action.error && <p role="alert">{action.error.message}</p>}
         {r?.path && <p role="status">Saved: {r.path}</p>}

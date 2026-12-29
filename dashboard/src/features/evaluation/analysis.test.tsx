@@ -2,6 +2,7 @@
 import { afterEach, it, expect, vi } from "vitest";
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
+import { gainAxis } from "./GainIntervalChart";
 import { Analysis } from "./Analysis";
 import { analysis } from "./evidenceSchema";
 import { EvidencePanels } from "./EvidencePanels";
@@ -43,12 +44,47 @@ const report = analysis.parse({
   permutation_p: null,
   win_rate: 2 / 3,
   ratio: 2,
+  interpretation: "Positive gain",
   verdict: "Improvement",
   practical: true,
   alpha: 0.05,
   threshold: 2,
   histogram: [],
   subsets: [],
+});
+it("keeps zero, gain and visible thresholds in the chart domain", () => {
+  for (const values of [
+    [-100, -98],
+    [0, 0],
+    [-0.001, 0.001],
+    [5, 7, 100],
+  ]) {
+    const { ticks, x } = gainAxis(values);
+    expect(ticks).toContain(0);
+    for (const v of values) expect(parseFloat(x(v))).toBeGreaterThan(0);
+  }
+});
+it("only plots supported distributions and separates recovery from error rates", () => {
+  const page = render(
+    <EvidencePanels
+      r={{
+        ...report,
+        behavior: {
+          base: {
+            tool_errors: 366,
+            generations: 771,
+            recovered: 111,
+            tool_error_pct: 47.47,
+            recovery_pct: 30.33,
+          },
+        },
+      }}
+    />,
+  );
+  expect(page.getByText(/111\/366 · 30.33%/)).toBeTruthy();
+  expect(page.container.querySelectorAll(".ev-mark")).toHaveLength(0);
+  fireEvent.click(page.getByLabelText(/Exploratory target/));
+  expect(page.container.querySelector('[stroke-dasharray="2 4"]')).toBeNull();
 });
 afterEach(() => {
   cleanup();
@@ -68,11 +104,13 @@ it("previews aggregate evidence without pretending to have pairs and saves only 
       <Analysis id="test" token="session" />
     </QueryClientProvider>,
   );
-  await page.findByText("+9.98 pp");
+  await page.findByText("+9.98 pp", { selector: "strong" });
+  fireEvent.click(page.getByText(/Statistical settings/));
   expect(page.getByText(/6.10 pp to/)).toBeTruthy();
   expect(page.getByText(/direction only/)).toBeTruthy();
   expect(page.queryByLabelText("Seed")).toBeNull();
   expect(page.getByText("366")).toBeTruthy();
+  expect(page.queryByText("Bootstrap means")).toBeNull();
   expect(page.getByText(/Course interval fixed/)).toBeTruthy();
   fireEvent.change(page.getByLabelText(/Minimum gain/), {
     target: { value: "4" },
@@ -102,17 +140,23 @@ it("orders regressions first and renders resampled evidence", () => {
       r={{
         ...report,
         source: "task-level",
+        better: 1,
+        worse: 1,
+        tied: 0,
         tasks: [
           { task_id: 1, base: 0, sft: 1, gain: 1 },
           { task_id: 2, base: 1, sft: 0, gain: -1 },
         ],
-        histogram: [{ low: -100, high: 100, count: 4 }],
+        histogram: [{ low: -100, high: 100, count: 5000 }],
         subsets: [
           { size: 1, median_pp: 0, range_pp: [-100, 100], positive: 0.5 },
         ],
       }}
     />,
   );
+  expect(page.getByText("Bootstrap means")).toBeTruthy();
+  fireEvent.click(page.getByRole("button", { name: "Individual tasks" }));
+  expect(page.container.querySelectorAll(".ev-mark").length).toBe(2);
   const table = page.getByLabelText("Paired task scores");
   expect(table.querySelector("td")?.textContent).toBe("2");
   fireEvent.click(page.getByText(/Gain ↑/));
