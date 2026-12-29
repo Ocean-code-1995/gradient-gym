@@ -92,7 +92,7 @@ Keep Python, CLI and dashboard on the same operations. Extend provider packaging
 
 ## Unified experiment workflows
 
-**Proposed · [Checkpoint 1.2.6](todos/README.md#checkpoint-126--unified-experiment-workflows).** Today the local form exposes naming in Storage, remote setup hides it, dashboard analysis targets a cached Qwen3-1.7B revision and saved selections are chosen manually. The checkpoint connects those operations without changing the statistical estimator or adding a training method.
+**[Checkpoint 1.2.6](todos/README.md#checkpoint-126--unified-experiment-workflows) · offline implementation.** The dashboard shares one editable recipe across model, dataset, selection and checkpoint entry points. Promotion changes inputs without dispatch. Duplication records copied_from separately from parent weights. Versioned JSON drafts live under the active root in .drafts/ and use a registry lock plus generation checks. Reviews and approvals are not persisted in drafts. The diagram describes the intended workflow; see each plan for remaining acceptance checks.
 
 ```mermaid
 flowchart LR

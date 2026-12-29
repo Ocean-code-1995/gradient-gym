@@ -1,6 +1,6 @@
 # Checkpoint 1.2.6 · PR 02 — Model library and Hub acquisition
 
-**Draft · implementation approval pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
+**Implementation · [PR #45](https://github.com/Ocean-code-1995/gradient-gym/pull/45) · manual acceptance pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
 
 Previous: [Experiment and run identity across providers](01-experiment-identity.plan.md) · Next: [Named selections and Spectrum handoff](03-named-selections.plan.md)
 
@@ -117,4 +117,4 @@ Checkpoint rows and actions arrive in PR 05; PR 03 connects analyses. Until then
 
 **Open question:** Should private base-model acquisition ship initially? Default to public snapshots and already authorized references; never expand token scopes automatically.
 
-**Evidence:** Not run. Record fixture commands, results and limits separately from manual acceptance. No paid work or publication. After explicit acceptance: `docs/handbook/model-library.md`.
+**Evidence:** Offline `make check` and `make web` passed. Managed download and deletion previews. Transfers use synchronous requests; durable progress and cancellation remain open. Unchecked items are acceptance criteria, not claims of coverage. No paid work or publication. After explicit acceptance: `docs/handbook/model-library.md`.

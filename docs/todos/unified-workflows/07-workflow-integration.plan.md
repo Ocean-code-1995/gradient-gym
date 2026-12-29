@@ -1,6 +1,6 @@
 # Checkpoint 1.2.6 · PR 07 — Navigation, accessibility and workflow acceptance
 
-**Draft · implementation approval pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
+**Implementation · [PR #50](https://github.com/Ocean-code-1995/gradient-gym/pull/50) · manual acceptance pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
 
 Previous: [Experiment grouping, duplication, differences and drafts](06-experiment-workspace.plan.md)
 
@@ -91,4 +91,4 @@ Keep [AppShell](../../../dashboard/src/app/AppShell.tsx) responsible for navigat
 
 **Open question:** Should Compare become a top-level page? Start with a deep link into Explorer and share the same selection and reference state.
 
-**Evidence:** Not run. Record fixture commands, results and limits separately from manual acceptance. No paid work or publication. After explicit acceptance: `docs/handbook/workflow-integration.md`.
+**Evidence:** Offline `make check` and `make web` passed. Navigation, dataset selection and destructive-action review. Desktop and narrow-screen keyboard walkthroughs remain open. Unchecked items are acceptance criteria, not claims of coverage. No paid work or publication. After explicit acceptance: `docs/handbook/workflow-integration.md`.

@@ -10,7 +10,7 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Next manual verification:** [Checkpoint 1.2.5](#checkpoint-125--model-analysis-and-selective-training) on the existing MBPP experiment before FC-01. This moves reusable parts of Phase 4 forward without marking that study complete.
 
-**Next proposed implementation:** [Checkpoint 1.2.6](#checkpoint-126--unified-experiment-workflows) connects the existing SFT, Spectrum and comparison screens. Planning only; separate approval is required to implement.
+**Offline implementation:** [Checkpoint 1.2.6](#checkpoint-126--unified-experiment-workflows) connects the existing SFT, Spectrum and comparison screens. Manual acceptance remains open.
 
 ## Final certificate — subsequent track
 
@@ -114,7 +114,7 @@ Shared checks: live acceptance is separate. Use offline synthetic fixtures; run 
 
 ## Checkpoint 1.2.6 — Unified experiment workflows
 
-**Draft · seven sequential PRs.** [Architecture and resource contracts](../architecture.md#unified-experiment-workflows). Numbers are delivery order, not GitHub IDs. Each plan owns its implementation and acceptance checks. Start from the merged 1.2.5 functionality; its manual verification and development scoring gates remain open.
+**Implementation · PRs #44–#50.** [Architecture and resource contracts](../architecture.md#unified-experiment-workflows). Numbers are delivery order, not GitHub IDs. Each plan owns its implementation and acceptance checks. Start from the merged 1.2.5 functionality; its manual verification and development scoring gates remain open.
 
 | PR | Plan | Exit condition |
 |---|---|---|

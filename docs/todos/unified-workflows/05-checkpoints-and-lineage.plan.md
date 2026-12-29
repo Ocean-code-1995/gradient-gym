@@ -1,6 +1,6 @@
 # Checkpoint 1.2.6 · PR 05 — Checkpoint catalog, destinations and lineage
 
-**Draft · implementation approval pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
+**Implementation · [PR #48](https://github.com/Ocean-code-1995/gradient-gym/pull/48) · manual acceptance pending.** [Roadmap](../README.md#checkpoint-126--unified-experiment-workflows) · [Architecture](../../architecture.md#unified-experiment-workflows) · [UI conventions](../dashboard-ui.plan.md#design-system)
 
 Previous: [One capability-driven training builder](04-training-builder.plan.md) · Next: [Experiment grouping, duplication, differences and drafts](06-experiment-workspace.plan.md)
 
@@ -54,4 +54,4 @@ Recompute Spectrum on a changed checkpoint or explicitly review transfer of matc
 
 **Open question:** Should private remote-to-remote continuation be enabled for the first release? Default to explicit verified local reuse unless least-privilege worker read access is proven.
 
-**Evidence:** Not run. Record fixture commands, results and limits separately from manual acceptance. No paid work or publication. After explicit acceptance: `docs/handbook/checkpoints-and-lineage.md`.
+**Evidence:** Offline `make check` and `make web` passed. Verified local full-weight continuation; download remote weights first. No chained remote execution. Unchecked items are acceptance criteria, not claims of coverage. No paid work or publication. After explicit acceptance: `docs/handbook/checkpoints-and-lineage.md`.
