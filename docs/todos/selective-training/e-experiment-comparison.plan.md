@@ -1,6 +1,6 @@
 # Checkpoint 1.2.5e · Generic multi-experiment comparison
 
-**Draft · not implemented.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
+**Offline implementation · manual acceptance pending.** [Roadmap and shared checks](../README.md#checkpoint-125--model-analysis-and-selective-training) · [Architecture](../../architecture.md#model-analysis-and-selective-training-proposed)
 
 **Problem.** [Explorer](../../../dashboard/src/features/Explorer.tsx) already requests reports from saved evaluations. Extend that path so a user can pick runs and change the reference without a fixed Full/Spectrum/Random layout, new inference or a second statistics implementation. Compare optimizer, learning rate, dataset size, method, hardware or selection as ordinary dimensions.
 
@@ -93,4 +93,4 @@ The scatter is a separate four-run illustration. Mark the preferred direction fo
 - [ ] Offline tests: change reference, mixed methods, different benchmarks, missing vs zero, summary-only, sparse events, stale queries, corrupt records, incompatible cost bases and duplicate selections.
 - [ ] Manual: compare three fixtures, then two optimizer-only runs. Add an incompatible fourth run: configuration stays visible, paired quality shows why unavailable. Check both themes, keyboard navigation and no dispatch.
 
-**Evidence:** Not run. Record commands, results and limitations separately from human acceptance. After acceptance: `docs/handbook/e-experiment-comparison.md`.
+**Evidence:** [Offline review and limitations](quick-review.md). Checklists remain acceptance criteria, not claims of live verification. After acceptance: `docs/handbook/e-experiment-comparison.md`.

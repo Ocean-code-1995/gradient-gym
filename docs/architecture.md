@@ -6,9 +6,13 @@
 
 The [first release](todos/certificate-1-checkpoint-1.plan.md) must demonstrate base evaluation, full SFT, live losses, fresh checkpoint reload and paired task-level comparison. The [minimum dashboard](todos/dashboard-ui.plan.md#checkpoint-1-workspace) is a release deliverable, but an optional runtime dependency. Use [persisted contracts](todos/certificate-1-checkpoint-1.architecture.md#boundaries-and-persisted-contracts) for CLI and browser parity. Keep the exploratory validation comparison separate from the frozen course benchmark.
 
-## Model analysis and selective training (proposed)
+<a id="model-analysis-and-selective-training-proposed"></a>
 
-[Checkpoint 1.2.5](todos/README.md#checkpoint-125--model-analysis-and-selective-training) extends the [full-only recipe](../src/gradient_gym/config/models/recipe.py). Analysis is a read of model weights, not a training method. A saved scan supports several percentage previews without a dataset or another decomposition. Full training needs no scan.
+## Model analysis and selective training
+
+The [offline study review](todos/selective-training/quick-review.md) generates local recipes only. The shipped scope uses cached Qwen3 weights, CPU analysis and reviewed tensor manifests. The Explorer directly pairs compatible candidates through the existing comparison engine; aggregate course reports remain descriptive. The design below includes acceptance targets beyond the offline checks.
+
+[Checkpoint 1.2.5](todos/README.md#checkpoint-125--model-analysis-and-selective-training) extends the [training recipe](../src/gradient_gym/config/models/recipe.py). Analysis is a read of model weights, not a training method. A saved scan supports several percentage previews without a dataset or another decomposition. Full training needs no scan.
 
 ```mermaid
 flowchart TD

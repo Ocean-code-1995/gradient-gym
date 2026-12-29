@@ -1,0 +1,7 @@
+# Local review only. Replace these IDs with verified receipts.
+spectrum_id: "SAVED_SPECTRUM_ID"
+model_revision: "ORIGINAL_MODEL_SHA"
+data_revision: "COURSE_TRACES_SHA"
+benchmark_revision: "BENCHMARK_SHA"
+random_seed: 42
+training_seed: 42

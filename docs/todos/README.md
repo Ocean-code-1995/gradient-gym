@@ -8,7 +8,7 @@ Use the [statistical evaluation priorities](../statistical-evaluation.md#13-what
 
 Use the linked plan sections for examples and design context. Check off each milestone after its verification step passes. Keep evidence in a test, a run manifest or a reviewed experiment report.
 
-**Next proposed work:** [Checkpoint 1.2.5](#checkpoint-125--model-analysis-and-selective-training) on the existing MBPP experiment before FC-01. This moves reusable parts of Phase 4 forward without marking that study complete.
+**Next manual verification:** [Checkpoint 1.2.5](#checkpoint-125--model-analysis-and-selective-training) on the existing MBPP experiment before FC-01. This moves reusable parts of Phase 4 forward without marking that study complete.
 
 ## Final certificate — subsequent track
 
@@ -93,7 +93,7 @@ Complete this series before Runpod monitoring. The Phase 4 study can use these r
 
 ## Checkpoint 1.2.5 — Model analysis and selective training
 
-**Draft · six plans, eight sequential PRs.** Numbers below are delivery order, not GitHub PR numbers. Each linked plan owns its acceptance tests. See [architecture and handoffs](../architecture.md#model-analysis-and-selective-training-proposed). Begin with PR 01 after implementation approval.
+**Offline implementation · six plans, eight sequential PRs.** Numbers below are delivery order, not GitHub PR numbers. Each linked plan owns its acceptance tests. See [architecture and handoffs](../architecture.md#model-analysis-and-selective-training-proposed). See the [Quick review and feasibility decision](selective-training/quick-review.md).
 
 | PR | Checkpoint | Deliverable and exit condition |
 |---|---|---|
@@ -106,9 +106,9 @@ Complete this series before Runpod monitoring. The Phase 4 study can use these r
 | 07 | [1.2.5e](selective-training/e-experiment-comparison.plan.md) | Generic multi-run dashboard with reference switching, costs and unavailable states |
 | 08 | [1.2.5f](selective-training/f-mbpp-study.plan.md) | MBPP recipes, offline verification, report and feasibility decision before paid experiments |
 
-Keep non-full dispatch disabled through PR 04. The saved Quick summary does not supply paired task rows. Verify a development evaluation path before spending; reuse eligible weights rather than automatically retraining. Remote scans, exact budget optimization, automatic cutoff selection, scalar editing, new rankers and automatic paid sweeps are outside this sequence.
+Selective SFT requires a reviewed mask. The saved Quick summary does not supply paired task rows. Verify a development evaluation path before spending; reuse eligible weights rather than automatically retraining. Remote scans, exact budget optimization, automatic cutoff selection, scalar editing, new rankers and automatic paid sweeps are outside this sequence.
 
-Shared checks: obtain implementation approval first. Use offline synthetic fixtures; run `make check` for Python and `make web` for dashboard changes. Review CLI/API parity, historical replay and cost boundaries. Record evidence and seek explicit acceptance before handbook conversion. Wireframes are design examples, not live measurements. No automatic paid jobs.
+Shared checks: live acceptance is separate. Use offline synthetic fixtures; run `make check` for Python and `make web` for dashboard changes. Review CLI/API parity, historical replay and cost boundaries. Record evidence and seek explicit acceptance before handbook conversion. Wireframes are design examples, not live measurements. No automatic paid jobs.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
