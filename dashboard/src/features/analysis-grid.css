@@ -1,0 +1,26 @@
+.matrixgrid {
+  overflow: auto;
+  max-height: 52vh;
+  margin: 1rem 0;
+}
+.matrixgrid table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.matrixgrid thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+.matrixgrid button {
+  width: 100%;
+  min-width: 3rem;
+  padding: 0.35rem;
+}
+.matrixgrid button[aria-pressed="true"] {
+  border-color: var(--mint);
+}
+.matrixgrid meter {
+  width: 5rem;
+}

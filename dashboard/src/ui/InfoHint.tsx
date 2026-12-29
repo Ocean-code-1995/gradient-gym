@@ -1,6 +1,8 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  spectrum:
+    "Ranks are within each projection family. A high SNR is not evidence of task performance. The cutoff counts matrices, not parameters.",
   threshold:
     "The smallest improvement you consider worthwhile, in percentage points. The interval clears this target only if its lower end is above the line. Change it in Statistical settings. Hiding the line only changes the chart.",
   interval:

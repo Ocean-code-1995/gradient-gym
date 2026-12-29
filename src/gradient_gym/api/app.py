@@ -118,6 +118,16 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
         """List saved model scans in the selected root."""
         return sorted(p.stem for p in catalog(selected(root)).glob("*.json"))
 
+    @app.post("/api/scans/{key}/preview")
+    def budget(key: str, percent: int, embeddings: bool, root: str = "default") -> Row:
+        """Preview only, never dispatch training."""
+        from gradient_gym.selection.preview import preview
+
+        try:
+            return preview(reopen(selected(root), key), percent, embeddings)
+        except (ValueError, OSError, KeyError) as exc:
+            raise HTTPException(400, "Check analysis and cutoff") from exc
+
     @app.get("/api/scans/{key}")
     def scan_result(key: str, root: str = "default") -> Row:
         """Verify and reopen a saved model scan."""
