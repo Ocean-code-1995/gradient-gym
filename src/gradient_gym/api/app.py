@@ -42,6 +42,8 @@ from gradient_gym.pipeline.history import (
 from gradient_gym.pipeline.preparation import inspect
 from gradient_gym.pipeline.statistics import statistics_report
 from gradient_gym.pipeline.submission import submit
+from gradient_gym.selection.policies import Policy
+from gradient_gym.selection.policies import resolve as resolve_selection
 
 
 class Selection(BaseModel):
@@ -112,6 +114,19 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
     from .jobs import register
 
     register(app, selected, resolve)
+
+    @app.post("/api/selections")
+    def selections(policy: Policy, root: str = "default", persist: bool = False) -> Row:
+        """Preview or explicitly persist a mask without enabling training."""
+        try:
+            return resolve_selection(selected(root), policy, persist)
+        except (OSError, KeyError, ValueError) as exc:
+            raise HTTPException(
+                400,
+                str(exc)
+                if isinstance(exc, ValueError)
+                else "Missing selection or scan",
+            ) from exc
 
     @app.get("/api/scans")
     def scans(root: str = "default") -> list[str]:
