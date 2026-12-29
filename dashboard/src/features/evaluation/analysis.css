@@ -23,6 +23,33 @@
     12px "Geist Mono Variable",
     monospace;
 }
+.ev-guide {
+  position: relative;
+  margin-top: 16px;
+  height: 26px;
+}
+.ev-guide span {
+  position: absolute;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--val);
+  background: color-mix(in srgb, var(--val) 10%, transparent);
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+.ev-guide + .ev-chart {
+  margin-top: 0;
+}
+.ev-target,
+.ev-target label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ev-target input {
+  accent-color: var(--val);
+}
 .ev-chart {
   container-type: inline-size;
 }

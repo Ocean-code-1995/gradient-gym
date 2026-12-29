@@ -1,3 +1,4 @@
+import { InfoHint } from "../../ui/InfoHint";
 import { useState } from "react";
 import { pct, pp, type Report } from "./evidenceSchema";
 
@@ -177,6 +178,18 @@ export function GainIntervalChart({ r }: { r: Report }) {
           </button>
         </div>
       )}
+      {target && (
+        <div className="ev-guide">
+          <span
+            style={{
+              left: x(r.threshold),
+              transform: `translateX(-${x(r.threshold)})`,
+            }}
+          >
+            Minimum gain · {pp(r.threshold)}
+          </span>
+        </div>
+      )}
       <svg
         className="ev-chart"
         width="100%"
@@ -205,12 +218,15 @@ export function GainIntervalChart({ r }: { r: Report }) {
           <line
             x1={x(r.threshold)}
             x2={x(r.threshold)}
-            y1="8"
+            y1="0"
             y2="181"
             stroke="var(--val)"
             strokeWidth="2"
             strokeDasharray="2 4"
           />
+        )}
+        {target && (
+          <circle cx={x(r.threshold)} cy="3" r="3" fill="var(--val)" />
         )}
         {!marks.length && (
           <text x={x(0)} y="42" textAnchor="middle">
@@ -254,14 +270,17 @@ export function GainIntervalChart({ r }: { r: Report }) {
       <header>
         <span>← Base better · 0 = no change · SFT better → (pp)</span>
         {r.practical !== null && (
-          <label>
-            <input
-              type="checkbox"
-              checked={guide}
-              onChange={(e) => show(e.target.checked)}
-            />{" "}
-            Exploratory target · {pp(r.threshold)}
-          </label>
+          <div className="ev-target">
+            <label>
+              <input
+                type="checkbox"
+                checked={guide}
+                onChange={(e) => show(e.target.checked)}
+              />{" "}
+              Show minimum gain · {pp(r.threshold)}
+            </label>
+            <InfoHint topic="threshold" />
+          </div>
         )}
       </header>
       {focus && <p>{focus}</p>}
