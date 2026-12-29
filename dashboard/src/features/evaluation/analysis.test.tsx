@@ -84,7 +84,19 @@ it("only plots supported distributions and separates recovery from error rates",
   );
   expect(page.getByText(/111\/366 · 30.33%/)).toBeTruthy();
   expect(page.container.querySelectorAll(".ev-mark")).toHaveLength(0);
-  fireEvent.click(page.getByLabelText(/Exploratory target/));
+  expect(page.getByText("Minimum gain · +2.00 pp")).toBeTruthy();
+  fireEvent.click(page.getByLabelText("Help for threshold"));
+  expect(
+    page.getByText(/smallest improvement you consider worthwhile/),
+  ).toBeTruthy();
+  fireEvent.click(page.getByLabelText(/Show minimum gain/));
+  expect(page.queryByText("Minimum gain · +2.00 pp")).toBeNull();
+  expect(page.getByText(report.interpretation)).toBeTruthy();
+  expect(page.container.querySelector('[stroke-dasharray="2 4"]')).toBeNull();
+});
+it("labels a zero threshold without drawing a duplicate guide", () => {
+  const page = render(<EvidencePanels r={{ ...report, threshold: 0 }} />);
+  expect(page.getByText("Minimum gain · 0.00 pp")).toBeTruthy();
   expect(page.container.querySelector('[stroke-dasharray="2 4"]')).toBeNull();
 });
 afterEach(() => {
@@ -106,7 +118,7 @@ it("previews aggregate evidence without pretending to have pairs and saves only 
     </QueryClientProvider>,
   );
   await page.findByText("+9.98 pp", { selector: "strong" });
-  fireEvent.click(page.getByText(/Statistical settings/));
+  fireEvent.click(page.getByText("Statistical settings & save"));
   expect(page.getByText(/6.10 pp to/)).toBeTruthy();
   expect(page.getByText(/direction only/)).toBeTruthy();
   expect(page.queryByLabelText("Seed")).toBeNull();

@@ -1,6 +1,8 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  threshold:
+    "The smallest improvement you consider worthwhile, in percentage points. The interval clears this target only if its lower end is above the line. Change it in Statistical settings. Hiding the line only changes the chart.",
   interval:
     "Resample whole paired tasks with replacement at the original task count. The interval estimates mean gain, not variation across training seeds.",
   direction:
