@@ -24,12 +24,7 @@ const scan = z.object({
   modules: z.array(matrix),
   seconds: z.number(),
 });
-const mask = z.object({
-  names: z.array(z.string()),
-  total: z.number(),
-  trainable: z.number(),
-  mask: z.string(),
-});
+import { useEditor } from "./useEditor";
 type Matrix = z.infer<typeof matrix>;
 const count = (rows: Matrix[]) => rows.reduce((n, r) => n + r.count, 0);
 
@@ -136,23 +131,15 @@ function Workspace({
   const ranked = rows
     .filter((r) => r.family === family)
     .sort((a, b) => Number(a.rank) - Number(b.rank));
-  const result = useQuery({
-    queryKey: ["preview", rootID, data.id, percent, embed],
-    queryFn: () =>
-      api(
-        "scans/" +
-          data.id +
-          "/preview?percent=" +
-          percent +
-          "&embeddings=" +
-          embed,
-        mask,
-        {},
-        token,
-      ),
-  });
-  const current = result.data;
-  const selected = (r: Matrix) => !!current?.names.includes(r.name);
+  const editor = useEditor(data.id, token, rows, percent, embed);
+  const selected = (r: Matrix) => editor.names.includes(r.name);
+  const current = editor.ready
+    ? {
+        names: editor.names,
+        trainable: count(data.modules.filter(selected)),
+        total: count(data.modules),
+      }
+    : null;
   return (
     <section>
       <h2>
@@ -161,25 +148,29 @@ function Workspace({
       <p>
         {data.identity.device} · {data.seconds.toFixed(1)}s
       </p>
-      <label>
-        Top {percent}% per family{" "}
-        <input
-          type="range"
-          min={1}
-          max={100}
-          value={percent}
-          onChange={(e) => setPercent(+e.target.value)}
-        />
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={embed}
-          onChange={(e) => setEmbed(e.target.checked)}
-        />{" "}
-        Include embeddings and head
-      </label>
-      {result.error && <p role="alert">{result.error.message}</p>}
+      {editor.controls}
+      {editor.preset === "spectrum" && (
+        <label>
+          Top {percent}% per family{" "}
+          <input
+            type="range"
+            min={1}
+            max={100}
+            value={percent}
+            onChange={(e) => editor.update(() => setPercent(+e.target.value))}
+          />
+        </label>
+      )}
+      {editor.preset !== "random" && (
+        <label>
+          <input
+            type="checkbox"
+            checked={embed}
+            onChange={(e) => editor.update(() => setEmbed(e.target.checked))}
+          />{" "}
+          Include embeddings and head
+        </label>
+      )}
       {current && (
         <p aria-live="polite">
           {rows.filter(selected).length}/{rows.length} projections ·{" "}
@@ -204,7 +195,16 @@ function Workspace({
             <tr>
               <th>Block</th>
               {families.map((f) => (
-                <th key={f}>{f.replace("_proj", "")}</th>
+                <th key={f}>
+                  <button
+                    disabled={!editor.editing}
+                    onClick={() =>
+                      editor.toggle(rows.filter((r) => r.family === f))
+                    }
+                  >
+                    {f.replace("_proj", "")}
+                  </button>
+                </th>
               ))}
               <th>Trainable</th>
             </tr>
@@ -214,7 +214,14 @@ function Workspace({
               const group = rows.filter((r) => r.block === b);
               return (
                 <tr key={b}>
-                  <th>{b}</th>
+                  <th>
+                    <button
+                      disabled={!editor.editing}
+                      onClick={() => editor.toggle(group)}
+                    >
+                      {b}
+                    </button>
+                  </th>
                   {families.map((f) => {
                     const r = group.find((x) => x.family === f);
                     if (!r) return <td key={f}>—</td>;
@@ -232,7 +239,10 @@ function Workspace({
                           aria-label={r.name}
                           aria-pressed={selected(r)}
                           onFocus={() => inspect(r)}
-                          onClick={() => inspect(r)}
+                          onClick={() => {
+                            inspect(r);
+                            editor.toggle([r]);
+                          }}
                           style={{
                             background:
                               "color-mix(in srgb,var(--mint) " +
@@ -240,7 +250,13 @@ function Workspace({
                               "%,var(--panel))",
                           }}
                         >
-                          {selected(r) ? "✓ " : ""}
+                          {editor.include.includes(r.name)
+                            ? "+ "
+                            : editor.exclude.includes(r.name)
+                              ? "− "
+                              : selected(r)
+                                ? "✓ "
+                                : ""}
                           {mode === "SNR" ? r.snr?.toPrecision(2) : r.rank}
                         </button>
                       </td>
