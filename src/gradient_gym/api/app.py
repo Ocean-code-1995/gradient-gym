@@ -183,6 +183,36 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
         except (ValueError, OSError) as exc:
             raise HTTPException(400, "No valid sealed inventory") from exc
 
+    @app.post("/api/runs/{key}/observations")
+    def inspect_observations(
+        key: str, task: int | None = None, offset: int = 0, root: str = "default"
+    ) -> Response:
+        """Serve one verified task page or a session-protected Parquet download."""
+        from gradient_gym.pipeline.observations import (
+            attempt_page,
+            observations,
+            parquet_bytes,
+        )
+
+        try:
+            if offset < 0:
+                raise ValueError("Negative offset")
+            rows = observations(resolve(key, root))
+            if task is not None:
+                return JSONResponse(attempt_page(rows, task, offset))
+            return Response(
+                parquet_bytes(rows),
+                media_type="application/vnd.apache.parquet",
+                headers={
+                    "Content-Disposition": "attachment; filename=attempts.parquet"
+                },
+            )
+        except (ValueError, TypeError, KeyError, OSError, OverflowError) as exc:
+            raise HTTPException(
+                400,
+                "No verified paired attempts available. Check the evidence and protocol.",
+            ) from exc
+
     @app.post("/api/runs/{key}/analysis")
     def statistics(
         key: str,
@@ -197,7 +227,8 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
             )
         except (ValueError, TypeError, KeyError, OSError) as exc:
             raise HTTPException(
-                400, "Analysis unavailable. Verify the evaluation and its protocol."
+                400,
+                "Analysis unavailable. Incomplete or damaged evidence: verify the evaluation and its protocol.",
             ) from exc
 
     @app.post("/api/comparisons")
