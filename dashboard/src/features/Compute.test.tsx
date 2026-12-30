@@ -474,3 +474,31 @@ it("shows the remote verification failure in the run alert", () => {
   );
   expect(screen.getByRole("alert").textContent).toBe(run.error);
 });
+it("blocks both cost actions when a catalog reports no credit", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        huggingface: { account: "tester", credits: 0, observed: 1, offers: [] },
+      }),
+    ),
+  );
+  render(
+    <Compute
+      config={{
+        ...config,
+        artifacts: {
+          ...config.artifacts,
+          model: { repository: "tester/out", visibility: "private" },
+        },
+      }}
+      profile="quick"
+      token="test"
+      open={vi.fn()}
+    />,
+    { wrapper: wrapper() },
+  );
+  await screen.findByText(/No credits available/);
+  for (const label of ["Review 5 min probe", "Review training cost"])
+    expect(screen.getByText(label).hasAttribute("disabled")).toBe(true);
+});
