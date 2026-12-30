@@ -205,8 +205,16 @@ def validate_operation(
     root: Path, recipe: Recipe, profile: Profile, action: str, source: str | None
 ) -> EffectiveProfile:
     """Reject invalid local requests before creating a record or starting a worker."""
-    if recipe.training.selection.strategy == "lora":
-        raise ValueError("LoRA preview only; execution unavailable")
+    if recipe.training.selection.strategy == "lora" and action in ("run", "resume"):
+        from importlib.util import find_spec
+
+        from .lora_preview import require_review
+
+        if profile == "smoke" or not find_spec("peft"):
+            raise ValueError(
+                "Choose Quick or Development with the PEFT training extra installed"
+            )
+        require_review(root, recipe)
     validate_shape(recipe, profile, action, source)
     effective = resolve_profile(recipe, profile)
     if source is not None:

@@ -165,12 +165,14 @@ def register(
         return safe(lambda: archived_diagnostics(client(), resolve(key, root)))
 
     @app.post("/api/jobs/{key}/download")
-    def fetch(key: str, root: str = "default") -> Row:
+    def fetch(key: str, root: str = "default", adapter: bool = False) -> Row:
         """Download the verified remote candidate and return its root-relative path."""
         return safe(
             lambda: {
                 "path": str(
-                    download(client(), resolve(key, root)).relative_to(selected(root))
+                    download(client(), resolve(key, root), adapter=adapter).relative_to(
+                        selected(root)
+                    )
                 )
             }
         )

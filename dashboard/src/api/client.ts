@@ -166,6 +166,7 @@ const remote = z.object({
   scores: z.object({ base: num, sft: num }).optional(),
   elapsed_seconds: num.optional(),
   size: num.optional(),
+  adapter_bytes: num.optional(),
   bucket: str,
 });
 /** Parse run detail and action restrictions. History ordering is checked separately. */

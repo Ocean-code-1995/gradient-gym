@@ -15,6 +15,9 @@ const operations = [
   ["optimization", "Training", "Verify weight updates"],
   ["validation", "Validating", "Resume training or verify updates"],
   ["update_verification", "Verifying weight updates", "Serialize model"],
+  ["adapter_save", "Saving adapter", "Reload adapter"],
+  ["adapter_reload", "Verifying adapter", "Merge checkpoint"],
+  ["adapter_merge", "Merging standalone model", "Verify standalone model"],
   ["serialization", "Serializing model", "Upload checkpoint"],
   [
     "checkpoint_upload",

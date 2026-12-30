@@ -275,7 +275,9 @@ class SupervisedFineTuning(TrainingMethod):
         train_seconds = time.monotonic() - start
         check_cancel(path)
         with phase(path, "serialization", "artifacts"):
-            return _save_outputs(path, model, tok, output, train_seconds, start)
+            return _save_outputs(
+                path, model, tok, output, train_seconds, start, adapter
+            )
 
 
 def _probe_batch(
@@ -347,6 +349,7 @@ def _save_outputs(
     output: Any,
     train_seconds: float,
     start: float,
+    adapter: Row | None = None,
 ) -> TrainingResult:
     """Publish safe weights and performance metadata in the existing layout."""
     import torch
@@ -354,7 +357,12 @@ def _save_outputs(
     result = TrainingResult(file(path, "candidate"), file(path, "training.json"))
     model.config.use_cache = True
     temp = path / "candidate.partial"
-    model.save_pretrained(temp, safe_serialization=True)
+    if adapter:
+        from .lora_export import export
+
+        model = export(path, model, temp, adapter)
+    else:
+        model.save_pretrained(temp, safe_serialization=True)
     tokenizer.save_pretrained(temp)
     identity = candidate_digest(temp)
     result.model_dir.parent.mkdir(parents=True, exist_ok=True)

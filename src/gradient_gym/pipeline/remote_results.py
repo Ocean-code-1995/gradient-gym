@@ -124,6 +124,13 @@ def complete(api: Services, path: Path, plan: Row) -> None:
     if plan["stage"] == "training":
         plan.update(revision=data["revision"], files=data["files"])
         plan["size"] = validate_files(api, plan)
+        if plan["recipe"]["training"]["selection"]["strategy"] == "lora":
+            from .adapter_files import check_adapter, verify_private
+
+            report = check_adapter(plan, data["metadata"])
+            verify_private(api, plan, report)
+            save(path / "training/adapter.json", report)
+            plan["adapter_bytes"] = report["adapter_bytes"]
         for name in (
             "training/performance.json",
             "training/parameters.json",
@@ -135,25 +142,37 @@ def complete(api: Services, path: Path, plan: Row) -> None:
             save(component(path, name), data["metadata"][name])
 
 
-def download(api: Services, path: Path) -> Path:
+def download(api: Services, path: Path, *, adapter: bool = False) -> Path:
     """Explicit local materialization outside the sealed source record."""
     plan = read(path / "remote.json")
     if load_manifest(path).status != "succeeded" or plan["stage"] != "training":
         raise ValueError("Choose a verified training job")
     root = path.parents[3]
     size = validate_files(api, plan)
-    dest = component(root, "downloads/" + identity(path))
+    files = plan["files"]
+    if adapter:
+        from .adapter_files import verify_private
+
+        if not plan.get("adapter_bytes"):
+            raise ValueError("No verified adapter")
+        report = read(component(path, "training/adapter.json"))
+        verify_private(api, plan, report)
+        files = {"adapter/" + name: h for name, h in report["files"].items()}
+        size = plan["adapter_bytes"]
+    dest = component(
+        root, "downloads/" + identity(path) + ("-adapter" if adapter else "")
+    )
     if dest.exists():
         raise ValueError("Download already exists")
     if shutil.disk_usage(root).free < size * 2:
         raise ValueError("Insufficient disk space")
     dest.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
-        for name, expected in plan["files"].items():
+        for name, expected in files.items():
             f = api.repository.download(plan["repo"], name, plan["revision"], Path(tmp))
             if fingerprint(Path(f)) != expected:
                 raise ValueError("Checkpoint checksum mismatch")
-        Path(tmp).rename(dest)
+        (Path(tmp) / "adapter" if adapter else Path(tmp)).rename(dest)
     return dest
 
 

@@ -36,6 +36,7 @@ export function ReviewedWeights({ selection }: { selection: Selection }) {
             ? "Reviewed " + selection.fingerprint.slice(0, 10)
             : "Apply placement in Model before review"}
         </p>
+        <p>Reusable adapter + standalone merged checkpoint</p>
         <details>
           <summary>Inspect targets</summary>
           <pre>{JSON.stringify(selection.targets, null, 2)}</pre>
