@@ -1,6 +1,6 @@
 # Checkpoint 1.2.10 — Interactive dataset split editor
 
-**In progress · implementation authorized.** [Roadmap](README.md#checkpoint-1210--interactive-dataset-split-editor) · [Architecture](../architecture.md#dataset-split-editor) · [Guided Data step](guided-training/03-model-and-data.plan.md) · [Design system](dashboard-ui.plan.md#design-system)
+**Awaiting manual acceptance.** [Roadmap](README.md#checkpoint-1210--interactive-dataset-split-editor) · [Architecture](../architecture.md#dataset-split-editor) · [Guided Data step](guided-training/03-model-and-data.plan.md) · [Design system](dashboard-ui.plan.md#design-system)
 
 ## Problem and outcome
 
@@ -148,16 +148,16 @@ The editor receives values and emits one change. Only temporary drag position an
 
 ## Ordered implementation checklist
 
-- [ ] 1. Confirm normalized split fields and profile inputs. Add pure edits and tests for bounds, complements, rounding, fixed neighbors, ties and fractional round trips.
-- [ ] 2. Build the two-way editor, presets, numeric entry, pointer capture, cancellation, keyboard semantics and accessible help.
-- [ ] 3. Add local three-way mode, adjacent redistribution, overlapping-handle recovery and explicit source/provider conflict handling.
-- [ ] 4. Replace the validation-only control in DataStep. Connect draft, YAML, zero-validation scheduling, effective summary, save/restore, review invalidation and errors. Keep existing dataset inspection.
+- [x] 1. Confirm normalized split fields and profile inputs. Add pure edits and tests for bounds, complements, rounding, fixed neighbors, ties and fractional round trips.
+- [x] 2. Build the two-way editor, presets, numeric entry, pointer capture, cancellation, keyboard semantics and accessible help.
+- [x] 3. Add local three-way mode, adjacent redistribution, overlapping-handle recovery and explicit source/provider conflict handling.
+- [x] 4. Replace the validation-only control in DataStep. Connect draft, YAML, zero-validation scheduling, effective summary, save/restore, review invalidation and errors. Keep existing dataset inspection.
 - [ ] 5. Test desktop, narrow and touch layouts, both themes, System and reduced motion. Preserve focus and typed corrections. Verify no unintended backend work.
 - [ ] 6. Record automated results and limitations below, then request hands-on acceptance before handbook conversion.
 
 ## Verification and acceptance
 
-**Automated · pending:** Run `make web` and `make check`. Exercise click/drag/keyboard/numeric/preset equivalence, invalid input, cancelled gestures, 100/0 and Quick rejection, 80/10/10, coincident boundaries, stale counts, YAML restore and no approval reuse. Keep [group split tests](../../tests/unit/test_group_splits.py) green for disjoint, order-independent IDs. Mock provider calls and assert zero submissions, downloads or repository writes.
+**Automated checks:** Run `make web` and `make check`. Exercise click/drag/keyboard/numeric/preset equivalence, invalid input, cancelled gestures, 100/0 and Quick rejection, 80/10/10, coincident boundaries, stale counts, YAML restore and no approval reuse. Keep [group split tests](../../tests/unit/test_group_splits.py) green for disjoint, order-independent IDs. Mock provider calls and assert zero submissions, downloads or repository writes.
 
 **Manual · pending:**
 
@@ -168,4 +168,4 @@ The editor receives values and emits one change. Only temporary drag position an
 
 **Open question:** Can existing inspection evidence supply counts for the exact source revision and split? If not, ship limits and unknown counts; defer a new preview endpoint.
 
-**Evidence:** Planning only. No runtime changes or acceptance claimed. After explicit acceptance, document the Data step in `docs/handbook/training-workspace.md` and link it from the [handbook](../handbook/README.md).
+**Evidence:** Offline `make check` (305 Python tests) and `make web` (50 dashboard tests, type checks and build) passed. No live services, GPU, browser layout or manual accessibility checks. No runtime changes or acceptance claimed. After explicit acceptance, document the Data step in `docs/handbook/training-workspace.md` and link it from the [handbook](../handbook/README.md).

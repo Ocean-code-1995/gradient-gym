@@ -16,7 +16,7 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Implemented locally, awaiting acceptance:** [Checkpoint 1.2.8](#checkpoint-128--credentials-and-private-repositories) adds typed credential loading and separately confirmed private repository creation.
 
-**Next Data step:** [1.2.10 · Interactive dataset split editor](#checkpoint-1210--interactive-dataset-split-editor) · Draft.
+**Next Data step:** [1.2.10 · Interactive dataset split editor](#checkpoint-1210--interactive-dataset-split-editor) · Awaiting manual acceptance.
 
 **Training UX:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six sequential PRs. Earlier manual acceptance remains independent.
 
@@ -165,7 +165,7 @@ This checkpoint precedes new training algorithms. DPO and GRPO forms illustrate 
 
 ## Checkpoint 1.2.10 — Interactive dataset split editor
 
-**Draft.** [Wireframes, folder structure and acceptance checklist](dataset-split-editor.plan.md) · [Architecture](../architecture.md#dataset-split-editor). Extend the guided Data step with a clickable, draggable bar, synchronized numbers and presets. Keep the external MBPP benchmark separate, support internal holdouts for compatible local data, and distinguish configured ratios from Quick requirements and verified task counts.
+**Awaiting manual acceptance.** [Wireframes, folder structure and acceptance checklist](dataset-split-editor.plan.md) · [Architecture](../architecture.md#dataset-split-editor). Extend the guided Data step with a clickable, draggable bar, synchronized numbers and presets. Keep the external MBPP benchmark separate, support internal holdouts for compatible local data, and distinguish configured ratios from Quick requirements and verified task counts.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 

@@ -192,7 +192,7 @@ Keep repository creation, paid probe, training and evaluation separately confirm
 
 ### Dataset split editor
 
-**Proposed · [Checkpoint 1.2.10](todos/dataset-split-editor.plan.md).** The Data step binds a shared React editor to the draft’s `data.split`. Track gestures, numeric fields and presets commit one change through the existing draft path. Only unfinished interaction state stays local. YAML, save/restore and review use the same fractions. A split edit invalidates earlier approvals.
+**Implemented · [Checkpoint 1.2.10](todos/dataset-split-editor.plan.md).** The Data step binds a shared React editor to the draft’s `data.split`. Track gestures, numeric fields and presets commit one change through the existing draft path. Only unfinished interaction state stays local. YAML, save/restore and review use the same fractions. A split edit invalidates earlier approvals.
 
 The course view keeps the external benchmark outside the bar. Compatible local datasets can reserve an internal test partition. Python owns whole-task allocation, feasibility and effective profile limits. Display requested ratios, Quick requirements and verified counts separately. Never turn a provider switch into an implicit holdout change.
 
