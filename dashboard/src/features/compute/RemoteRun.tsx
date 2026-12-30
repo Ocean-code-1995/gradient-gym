@@ -1,3 +1,4 @@
+import { JobLogs } from "./monitoring/JobLogs";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
@@ -78,7 +79,8 @@ export function RemoteRun({
   token,
   open,
 }: { run: Run; active: boolean } & Props) {
-  const monitor = useMonitor(run, active, token);
+  const [logs, setLogs] = useState(false);
+  const monitor = useMonitor(run, active, token, logs);
   const [evaluate, show] = useState(false);
   const remote = run.remote;
   if (!remote) return null;
@@ -170,6 +172,21 @@ export function RemoteRun({
           >
             {monitor.error ? "Reconnect" : "Sync now"}
           </button>
+        )}
+        {remote.stage === "training" && remote.job_id && (
+          <details onToggle={(e) => setLogs(e.currentTarget.open)}>
+            <summary>Live logs · sanitized</summary>
+            {logs && (
+              <JobLogs
+                id={run.id}
+                active={active}
+                token={token}
+                live={monitor.data?.diagnostics}
+                error={!!monitor.error}
+                retry={() => void monitor.refetch()}
+              />
+            )}
+          </details>
         )}
         <Checkpoint run={run} token={token} toggle={() => show(!evaluate)} />
         <details>

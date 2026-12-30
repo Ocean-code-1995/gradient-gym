@@ -21,9 +21,40 @@ from gradient_gym.artifacts.layout import evaluation_dir, locate
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import Row, events, read, save
 from gradient_gym.execution.providers import catalogs
+from gradient_gym.pipeline.job_diagnostics import DiagnosticTail
 from gradient_gym.pipeline.quotes import Request, review
 from gradient_gym.pipeline.remote import submit_remote, sync
 from gradient_gym.pipeline.remote_results import download
+
+
+def test_diagnostic_tail() -> None:
+    tail = DiagnosticTail()
+    for line in (
+        "hf_secret",
+        "GG_EVENT {",
+        "<script>",
+        "GG_SETUP ready hf_secret",
+        "x" * 5000,
+    ):
+        tail.observe(line, "a")
+    assert not tail.entries
+    event = {
+        "version": 1,
+        "id": 1,
+        "stage": "training",
+        "time": "2026-01-01T01:00:00+00:00",
+        "kind": "weight_loading_failed",
+        "run_id": "a",
+        "detail": "hf_secret",
+    }
+    line = "GG_EVENT " + json.dumps(event)
+    tail.observe(line, "b")
+    assert not tail.entries
+    for _ in range(501):
+        tail.observe(line, "a")
+    assert len(tail.entries) == 500 and tail.truncated
+    assert tail.entries[-1]["level"] == "error"
+    assert "hf_secret" not in str(tail.snapshot())
 
 
 def test_scheduling_and_setup(tmp_path: Path, request_job: Request) -> None:
@@ -47,7 +78,9 @@ def test_scheduling_and_setup(tmp_path: Path, request_job: Request) -> None:
     job.started_at = datetime.fromtimestamp(1203, UTC)
     job.finished_at = None
     api.logs = ["GG_SETUP started", "GG_SETUP ready"]
-    running = sync(api.services, path)
+    tail = DiagnosticTail()
+    running = sync(api.services, path, diagnostics=tail)
+    assert len(tail.entries) == 2 and "diagnostics" not in running
     assert running["started_at"] - running["submitted_at"] == 203
     assert running["environment"] == "ready"
     assert running["events_synced_at"] and not running["events_degraded"]
@@ -85,6 +118,12 @@ def test_quote_and_dispatch(tmp_path: Path, request_job: Request) -> None:
     api.jobs[0].status.stage = "CANCELED"
     assert sync(api.services, path)["released"]
     assert load_manifest(path).status == "cancelled"
+    from gradient_gym.pipeline.remote import archived_diagnostics
+
+    api.logs = ["GG_SETUP ready"]
+    assert len(archived_diagnostics(api.services, path)["entries"]) == 1
+    api.jobs[0].owner.name = "foreign"
+    assert archived_diagnostics(api.services, path)["unavailable"]
 
 
 @pytest.mark.parametrize(

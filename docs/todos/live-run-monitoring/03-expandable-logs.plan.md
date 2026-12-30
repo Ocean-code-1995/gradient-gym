@@ -1,6 +1,6 @@
 # 1.2.12 · PR 03 — Expandable live logs and diagnostics
 
-**Draft** · After [PR 01](01-status-and-lifecycle.plan.md) and [PR 02](02-live-run-overview.plan.md) · [Architecture](../../architecture.md#live-run-monitoring) · [Roadmap](../README.md#checkpoint-1212--live-run-monitoring-and-execution-transparency)
+**Awaiting manual acceptance** · After [PR 01](01-status-and-lifecycle.plan.md) and [PR 02](02-live-run-overview.plan.md) · [Architecture](../../architecture.md#live-run-monitoring) · [Roadmap](../README.md#checkpoint-1212--live-run-monitoring-and-execution-transparency)
 
 ## Problem and outcome
 
@@ -83,7 +83,7 @@ tests/unit/test_job_diagnostics.py
 
 ## Verification and acceptance
 
-- [ ] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid runs, retries or Hub writes.
+- [x] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid runs, retries or Hub writes.
 - [ ] Complete the manual walkthrough above and request user acceptance separately. After acceptance, link this plan to the monitoring section of the Hugging Face Jobs how-to in [the handbook](../../handbook/README.md).
 
-Evidence: not run. Human acceptance: pending. Open questions: none blocking implementation.
+Offline evidence: `make check` (308 Python tests) and `make web` (59 dashboard tests and production build) passed. No live provider or interactive browser verification. Human acceptance: pending. Open questions: none blocking implementation.

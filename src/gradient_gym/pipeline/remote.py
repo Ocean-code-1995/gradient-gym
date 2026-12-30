@@ -13,6 +13,7 @@ from gradient_gym.execution.contracts import ReceiptError
 from gradient_gym.execution.providers.contracts import JobRef, Services, Status
 
 from .course_progress import parse_progress, record_progress
+from .job_diagnostics import DiagnosticTail
 from .remote_results import ReceiptPending, complete, ingest
 from .remote_submission import fail_staging
 from .remote_submission import submit_remote as submit_remote
@@ -78,7 +79,34 @@ def _read_attempt(api: Services, remote: Path, key: str) -> Row:
     return plan
 
 
-def sync(api: Services, path: Path, cancel: bool = False) -> Row:
+def archived_diagnostics(api: Services, path: Path) -> Row:
+    """Read one finished training attempt after validating owner and provider labels."""
+    record = load_manifest(path)
+    plan = _read_attempt(api, component(path, "remote.json"), record.run_id)
+    if (
+        record.status not in {"failed", "cancelled", "succeeded"}
+        or plan["stage"] != "training"
+        or not plan["job_id"]
+        or api.jobs.account() != plan["account"]
+    ):
+        raise ValueError("Finished training job required")
+    tail = DiagnosticTail()
+    try:
+        ref = reconcile(api, plan).reference
+        for line in api.jobs.logs(ref):
+            tail.observe(line, ref.key)
+    except Exception:
+        tail.unavailable = True
+    return tail.snapshot()
+
+
+def sync(
+    api: Services,
+    path: Path,
+    cancel: bool = False,
+    *,
+    diagnostics: DiagnosticTail | None = None,
+) -> Row:
     """Reconcile one registered attempt under the dispatch lock.
 
     May import progress, retry receipt publication, clean up owned staging
@@ -119,12 +147,17 @@ def sync(api: Services, path: Path, cancel: bool = False) -> Row:
         if cancel and not plan["released"]:
             plan["cancel_pending"] = True
             save(remote, plan)
-        _poll(api, writer, plan)
+        _poll(api, writer, plan, diagnostics)
 
     return plan
 
 
-def _poll(api: Services, writer: ExperimentWriter, plan: Row) -> None:
+def _poll(
+    api: Services,
+    writer: ExperimentWriter,
+    plan: Row,
+    diagnostics: DiagnosticTail | None,
+) -> None:
     path = writer.path
     remote = path / "remote.json"
     job = reconcile(api, plan)
@@ -154,7 +187,7 @@ def _poll(api: Services, writer: ExperimentWriter, plan: Row) -> None:
         save(remote, plan)
     plan["events_degraded"] = True
     try:
-        _sync_events(api, path, plan, job.reference, terminal)
+        _sync_events(api, path, plan, job.reference, terminal, diagnostics)
     finally:
         save(remote, plan)
     if state == "RUNNING" or terminal:
@@ -174,7 +207,12 @@ def _poll(api: Services, writer: ExperimentWriter, plan: Row) -> None:
 
 
 def _sync_events(
-    api: Services, path: Path, plan: Row, ref: JobRef, terminal: bool
+    api: Services,
+    path: Path,
+    plan: Row,
+    ref: JobRef,
+    terminal: bool,
+    diagnostics: DiagnosticTail | None,
 ) -> None:
     state = plan["state"]
     lines = []
@@ -182,6 +220,8 @@ def _sync_events(
     log_error = False
     try:
         for line in api.jobs.logs(ref):
+            if diagnostics is not None:
+                diagnostics.observe(line, ref.key)
             if plan["stage"] == "evaluation":
                 if point := parse_progress(line):
                     progress.append(point)
@@ -197,6 +237,8 @@ def _sync_events(
                     continue
     except Exception:
         log_error = True
+        if diagnostics is not None:
+            diagnostics.unavailable = True
     record_progress(path, plan, progress)
     contiguous = ingest(path, lines)
     if not log_error and contiguous:

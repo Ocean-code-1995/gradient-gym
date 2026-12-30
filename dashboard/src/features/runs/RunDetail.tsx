@@ -78,7 +78,13 @@ export function RunDetail({
           ))}
       </section>
       {run.remote && (
-        <RemoteRun run={run} active={active} token={token} open={open} />
+        <RemoteRun
+          key={id}
+          run={run}
+          active={active}
+          token={token}
+          open={open}
+        />
       )}
       {run.remote && (
         <HardwareResources key={id} id={id} active={active} theme={theme} />
