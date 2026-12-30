@@ -284,7 +284,11 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
         roots: { default: "Local" },
       });
     if (path === "/api/selections") return Response.json([s]);
-    if (path === "/api/runs" || path === "/api/models")
+    if (
+      path === "/api/benchmark/models" ||
+      path === "/api/runs" ||
+      path === "/api/models"
+    )
       return Response.json([]);
     if (path === "/api/builder")
       return Response.json({

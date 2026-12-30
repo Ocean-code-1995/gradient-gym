@@ -12,7 +12,8 @@ import { InfoHint } from "../ui/InfoHint";
 import { useCatalog, type Offer } from "./jobsTransport";
 
 type Props = { token: string; open: (id: string) => void };
-function Machine({
+/** Choose a provider offer and timeout without reserving hardware. */
+export function Machine({
   title,
   offers,
   sku,
@@ -327,7 +328,7 @@ export function Compute({
         )}
       </div>
       {error && <p role="alert">{error}</p>}
-      {plan && (
+      {plan && "hourly" in plan && (
         <div className="quote">
           <h2>
             Review {plan.stage} only · {plan.account}

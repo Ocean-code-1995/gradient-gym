@@ -1,3 +1,4 @@
+import { design } from "./evaluation/workspace/ModelPicker";
 import { adapter } from "./training/strategies/lora/contract";
 import { effectiveProfile } from "../profiles";
 import { useQuery } from "@tanstack/react-query";
@@ -68,6 +69,7 @@ export const quote = z
     bucket: s,
     bytes: n,
     bundle_files: z.array(s),
+    design: design.optional(),
     approval: s.min(1),
     key: s,
     source: s.nullable(),
