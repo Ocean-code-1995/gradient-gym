@@ -16,7 +16,7 @@ export function TrainingWorkspace({
         <p>Configure training · no job starts until you confirm.</p>
         <div className="group">
           <button onClick={() => open("experiments")}>Load draft</button>
-          <button onClick={reset}>New run</button>
+          <button onClick={reset}>New Run</button>
         </div>
       </header>
       {children}

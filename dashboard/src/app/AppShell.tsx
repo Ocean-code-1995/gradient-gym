@@ -1,3 +1,4 @@
+import { NewRunDialog } from "../features/training/newRun/NewRunDialog";
 import { freshRecipe } from "../features/training/identity/runNaming";
 import type { Step } from "../features/training/hooks/useTrainingNavigation";
 import { TrainingWorkspace } from "../features/training/TrainingWorkspace";
@@ -19,12 +20,15 @@ import { useExperimentSubmission } from "../features/experiments/useExperimentSu
 import { Explorer } from "../features/Explorer";
 import { rootID } from "../api/client";
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity } from "lucide-react";
 import { api, session, jobs } from "../api/client";
 
 /** Route by URL hash and poll run summaries independently of the detail stream. */
 export function App() {
+  const client = useQueryClient();
+  const [saving, setSaving] = useState(false);
+  const [creating, create] = useState(false);
   const [theme, setTheme] = useState(localStorage.getItem("theme") ?? "dark");
   const [initialStep, resumeAt] = useState<Step>("Model");
   const [navigation, advance] = useState(0);
@@ -40,6 +44,7 @@ export function App() {
   const id = Object.hasOwn(destinations, page) ? "" : page;
   useEffect(() => {
     document.querySelector<HTMLElement>("main h1")?.focus();
+    create(false);
   }, [page]);
   const auth = useQuery({
     queryKey: ["session"],
@@ -67,7 +72,7 @@ export function App() {
     auth.data ? freshRecipe(auth.data.recipe) : undefined,
     auth.data?.token ?? "",
     submission.invalidate,
-    item,
+    item?.generation ? item : undefined,
   );
 
   function promote(s: Saved) {
@@ -108,7 +113,32 @@ export function App() {
   const run = current.data;
   return (
     <div className="layout">
-      <Navigation page={page} rows={history.data ?? []} open={open} />
+      {creating && (
+        <NewRunDialog
+          saving={saving}
+          key={page + ":" + draft.generation}
+          template={auth.data.recipe}
+          token={token}
+          history={history}
+          dirty={draft.dirty}
+          close={() => create(false)}
+          apply={({ recipe, profile, item }) => {
+            create(false);
+            save(item);
+            draft.load(recipe, profile);
+            open("training");
+            requestAnimationFrame(() =>
+              document.getElementById("training-step")?.focus(),
+            );
+          }}
+        />
+      )}
+      <Navigation
+        start={() => create(true)}
+        page={page}
+        rows={history.data ?? []}
+        open={open}
+      />
       <main>
         <PendingAttempt open={open} />
         <header>
@@ -303,28 +333,21 @@ export function App() {
         ) : id ? (
           <p>Reading run…</p>
         ) : (
-          <TrainingWorkspace
-            open={open}
-            reset={() => {
-              if (
-                draft.dirty &&
-                !confirm("Discard current edits and start a new run?")
-              )
-                return;
-              save(undefined);
-              resumeAt("Model");
-              draft.load(freshRecipe(auth.data.recipe), "smoke");
-              advance((n) => n + 1);
-            }}
-          >
+          <TrainingWorkspace open={open} reset={() => create(true)}>
             <ExperimentSetup
               loading={history.isPending}
               historyError={!!history.error}
               initialStep={initialStep}
               actions={
                 <DraftBar
+                  saving={setSaving}
                   item={item}
-                  save={save}
+                  save={(d) => {
+                    save(d);
+                    void client.invalidateQueries({
+                      queryKey: ["drafts", rootID],
+                    });
+                  }}
                   config={draft.config ?? auth.data.recipe}
                   profile={draft.profile}
                   token={token}
