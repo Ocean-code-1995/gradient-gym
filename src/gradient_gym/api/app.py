@@ -26,6 +26,7 @@ from gradient_gym.artifacts.layout import (
 from gradient_gym.artifacts.reader import ExperimentReader
 from gradient_gym.artifacts.storage import Row, events
 from gradient_gym.artifacts.writer import validate_identity
+from gradient_gym.config.models.lora import LoRA
 from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
 from gradient_gym.config.profiles import EffectiveProfile, resolve_profile
 from gradient_gym.execution.diagnostics import probe
@@ -244,6 +245,20 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
                 str(exc)
                 if isinstance(exc, ValueError)
                 else "Missing selection or scan",
+            ) from exc
+
+    @app.post("/api/lora/preview")
+    def adapter_preview(scan: Scan, policy: LoRA, root: str = "default") -> Row:
+        """Inspect local projection metadata without opening a training job."""
+        from gradient_gym.pipeline.lora_preview import preview as adapters
+
+        try:
+            return adapters(selected(root), scan, policy)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                400, "Download the pinned model before configuring LoRA"
             ) from exc
 
     @app.get("/api/scans")

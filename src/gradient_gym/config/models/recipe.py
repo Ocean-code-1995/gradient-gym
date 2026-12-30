@@ -1,6 +1,7 @@
 """Strict checkpoint-one recipe and effective run profiles."""
 
 import math
+import re
 from pathlib import Path
 from typing import Literal, Self
 
@@ -9,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from gradient_gym.config.methods import validate_training_method
 from gradient_gym.config.models.execution import Execution
+from gradient_gym.config.models.lora import LoRA
 from gradient_gym.losses.registry import validate_loss
 
 Profile = Literal["smoke", "quick", "development"]
@@ -132,7 +134,7 @@ class Training(Contract):
 
     optimizer: Literal["adamw_torch", "adafactor"] = "adamw_torch"
     method: str
-    selection: Selection | SavedSelection
+    selection: Selection | SavedSelection | LoRA
     loss: Loss
     max_length: int = Field(4096, ge=32, le=32768)
     epochs: int = Field(2, gt=0)
@@ -213,6 +215,11 @@ class Recipe(Contract):
             raise ValueError(
                 "Checkpoint continuation requires local full SFT; prior masks are not transferable"
             )
+        if isinstance(sel, LoRA) and (
+            not re.fullmatch("[a-f0-9]{40}", self.model.revision)
+            or self.training.method != "sft"
+        ):
+            raise ValueError("LoRA requires SFT and a pinned model revision")
         if isinstance(sel, SavedSelection):
             import hashlib
             import json

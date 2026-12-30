@@ -96,6 +96,7 @@ def main() -> None:
     select = commands.add_parser("select")
     select.add_argument("policy", type=Path)
     select.add_argument("--save", action="store_true")
+    commands.add_parser("lora-preview").add_argument("recipe", type=Path)
     scan = commands.add_parser("spectrum")
     scan.add_argument("--revision")
     scan.add_argument("--model", default="Qwen/Qwen3-1.7B")
@@ -155,6 +156,21 @@ def main() -> None:
         return locate(key, root)
 
     try:
+        if args.action == "lora-preview":
+            from gradient_gym.model_analysis.spectrum import Scan
+            from gradient_gym.pipeline.lora_preview import preview as adapters
+
+            cfg = load_recipe(args.recipe)
+            if cfg.training.selection.strategy != "lora":
+                raise ValueError("Set training.selection.strategy to lora")
+            Console().print_json(
+                data=adapters(
+                    root,
+                    Scan(model=cfg.model.name, revision=cfg.model.revision),
+                    cfg.training.selection,
+                )
+            )
+            return
         if args.action == "study":
             import yaml
 

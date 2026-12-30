@@ -205,6 +205,8 @@ def validate_operation(
     root: Path, recipe: Recipe, profile: Profile, action: str, source: str | None
 ) -> EffectiveProfile:
     """Reject invalid local requests before creating a record or starting a worker."""
+    if recipe.training.selection.strategy == "lora":
+        raise ValueError("LoRA preview only; execution unavailable")
     validate_shape(recipe, profile, action, source)
     effective = resolve_profile(recipe, profile)
     if source is not None:
