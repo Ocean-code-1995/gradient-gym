@@ -1,26 +1,16 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, rootID } from "../../api/client";
 import { InfoHint } from "../../ui/InfoHint";
-import { init, use } from "echarts/core";
-import { LineChart } from "echarts/charts";
-import {
-  GridComponent,
-  TooltipComponent,
-  LegendComponent,
-} from "echarts/components";
-import { SVGRenderer } from "echarts/renderers";
+import { ResourceChart } from "./ResourceChart";
 import {
   readings,
   values,
-  series,
   labels,
   gb,
   percent,
   type Samples,
 } from "./resources";
-use([GridComponent, TooltipComponent, LegendComponent, LineChart, SVGRenderer]);
-
 function History({
   rows,
   device,
@@ -30,71 +20,9 @@ function History({
   device: string;
   theme: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [hidden, toggle] = useState<string[]>([]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const chart = init(el, undefined, { renderer: "svg" });
-    const css = getComputedStyle(el);
-    const light = css.colorScheme === "light";
-    const data = series(rows, device);
-    chart.setOption({
-      animation: false,
-      textStyle: { color: css.getPropertyValue("--sub") },
-      grid: { left: 55, right: 22, top: 12, bottom: 35 },
-      tooltip: {
-        trigger: "axis",
-        renderMode: "richText",
-        valueFormatter: (v: number) => percent(v),
-      },
-      color: [
-        light ? "#175FAD" : "#70B7FF",
-        light ? "#915400" : "#F5B85B",
-        css.getPropertyValue("--mint"),
-        css.getPropertyValue("--val"),
-      ],
-      xAxis: { type: "time" },
-      yAxis: {
-        type: "value",
-        min: 0,
-        max: 100,
-        axisLabel: { formatter: "{value}%" },
-      },
-      series: labels.map((name, i) => ({
-        type: "line",
-        name,
-        showSymbol: rows.length < 15,
-        lineStyle: { type: i % 2 ? "dashed" : "solid" },
-        data: hidden.includes(name) ? [] : data.map((p) => [p[0], p[i + 1]]),
-      })),
-    });
-    const observer = new ResizeObserver(() => chart.resize());
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      chart.dispose();
-    };
-  }, [rows, device, theme, hidden]);
   return (
     <>
-      <div ref={ref} style={{ height: 210 }} aria-hidden="true" />
-      {labels.map((name) => (
-        <button
-          key={name}
-          aria-pressed={!hidden.includes(name)}
-          onClick={() =>
-            toggle(
-              hidden.includes(name)
-                ? hidden.filter((n) => n !== name)
-                : [...hidden, name],
-            )
-          }
-        >
-          {hidden.includes(name) ? "Show " : "Hide "}
-          {name}
-        </button>
-      ))}
+      <ResourceChart rows={rows} device={device} theme={theme} />
       <details>
         <summary>Measurements · newest first</summary>
         <div style={{ maxHeight: 300, overflow: "auto" }}>
@@ -153,7 +81,6 @@ export function HardwareResources({
     ...new Set(rows.flatMap((s) => s.gpus.map((g) => g.device))),
   ];
   const device = devices.includes(gpu) ? gpu : (devices[0] ?? "");
-  const chip = last?.gpus.find((g) => g.device === device);
   const summary = q.data?.summary?.hosts[replica],
     stats = summary?.devices[device];
   const status = q.isError
@@ -214,21 +141,7 @@ export function HardwareResources({
             Last sample · {new Date(last.at * 1000).toLocaleString()}{" "}
             {q.data?.truncated && " · latest 10,000 only"}
           </p>
-          <div className="metrics">
-            {values(last, device).map((n, i) => (
-              <div key={i}>
-                {labels[i]}
-                <strong>{percent(n)}</strong>
-                {n != null && (
-                  <meter aria-label={labels[i]} max={100} value={n} />
-                )}
-                <br />
-                {i === 1 && gb(last.ram.used) + " / " + gb(last.ram.total)}
-                {i === 3 && chip && gb(chip.used) + " / " + gb(chip.total)}
-              </div>
-            ))}
-          </div>
-          <History rows={rows} device={device} theme={theme} />
+          <History key={id} rows={rows} device={device} theme={theme} />
           {summary && (
             <p>
               Full run · {summary.count} samples ·{" "}

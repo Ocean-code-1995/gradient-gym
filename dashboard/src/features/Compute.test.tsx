@@ -579,6 +579,7 @@ it("keeps a delayed Jobs poll scoped to the previous run", async () => {
 });
 
 it("preserves fractional-cent rates while dropping extra zeros", () => {
+  expect(hourlyRate(0.79998)).toBe("$0.80/h");
   expect(hourlyRate(2.5)).toBe("$2.50/h");
   expect(hourlyRate(0.805)).toBe("$0.805/h");
 });

@@ -6,6 +6,21 @@ import { api, rootID, HttpError, type Recipe } from "../../api/client";
 import { quote } from "../jobsTransport";
 import { reserve, clear, usePending } from "./PendingAttempt";
 
+/** Extract the server's preflight explanation without changing submission errors. */
+export function reviewMessage(error: unknown): string {
+  if (!(error instanceof HttpError)) return String(error);
+  try {
+    const result = z
+      .object({ detail: z.string() })
+      .safeParse(JSON.parse(error.message));
+    return result.success
+      ? result.data.detail
+      : "Review failed (HTTP " + error.status + "). Check your settings.";
+  } catch {
+    return error.message;
+  }
+}
+
 type Stage = "evaluation" | "training" | "probe";
 type Request = {
   benchmark?: Pair | undefined;
@@ -109,7 +124,7 @@ export function useJobReview(
         throw Error("Quote does not match this request.");
       if (current === version.current) set({ request, plan });
     } catch (e) {
-      if (current === version.current) warn(String(e));
+      if (current === version.current) warn(reviewMessage(e));
     } finally {
       if (current === version.current) update(undefined);
     }

@@ -10,7 +10,11 @@ export function hourlyRate(rate: number): string {
     "$" +
     rate.toLocaleString("en-US", {
       minimumFractionDigits: 2,
-      maximumFractionDigits: 8,
+      // Suppress conversion noise within half a hundredth of a cent.
+      maximumFractionDigits:
+        rate >= 0.01 && Math.abs(rate - Math.round(rate * 100) / 100) < 0.00005
+          ? 2
+          : 8,
     }) +
     "/h"
   );

@@ -23,7 +23,7 @@ const hints = {
   progress:
     "Each model generates three solutions per task. The running mean measures the fraction of tests passed, not the percentage of fully solved tasks. Gain uses the reported paired difference.",
   resources:
-    "Sampled provider memory includes reservations. Gaps mean no readings, not zero use. Times on the chart are local; summaries exclude gaps.",
+    "Hover or focus a metric to highlight its line. Click or press Space to show or hide it. Solid lines show utilization, dashed lines show memory. Sampled provider memory includes reservations. Gaps mean no readings, not zero use. Times on the chart are local; summaries exclude gaps.",
   timeline:
     "Expand milestones for original events. Step rows combine matching training and validation measurements. A dash means not measured.",
   jobs: "Refreshing or reviewing is read-only. Each paid confirmation starts one job. Closing this tab does not cancel it. Reopen the run to catch up.",
