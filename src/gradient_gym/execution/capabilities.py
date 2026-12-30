@@ -49,6 +49,15 @@ def remote_issues(cfg: Recipe, profile: Profile) -> dict[str, list[Issue]]:
             )
         )
     training = common.copy()
+    if cfg.training.selection.strategy == "lora":
+        training.append(
+            Issue(
+                field="training.selection",
+                code="lora",
+                reason="LoRA preview only",
+                remedy="Save a draft",
+            )
+        )
     if profile == "smoke":
         training.append(
             Issue(
