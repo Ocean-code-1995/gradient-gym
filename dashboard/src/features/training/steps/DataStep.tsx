@@ -1,13 +1,20 @@
+import { DatasetSplitEditor } from "../../data/split/DatasetSplitEditor";
 import type { Recipe } from "../../../api/client";
 export function DataStep({
   config,
   change,
   open,
+  pending,
+  limits,
   profile,
 }: {
   config: Recipe;
   change: (edit: (c: Recipe) => void) => void;
   open: (key: string) => void;
+  pending: (busy: boolean) => void;
+  limits:
+    | { train_groups: number | null; validation_groups: number | null }
+    | undefined;
   profile: string;
 }) {
   const split = config.data.split;
@@ -22,38 +29,42 @@ export function DataStep({
             onChange={(e) => change((c) => (c.data.dataset = e.target.value))}
           />
         </label>
-        <label>
-          Validation % · grouped by task
-          <input
-            type="number"
-            min="0"
-            max="99"
-            value={Number((config.data.split.validation * 100).toFixed(6))}
-            onChange={(e) =>
-              change((c) => {
-                const v = +e.target.value / 100;
-                c.data.split.validation = v;
-                if (v === 0) c.training.eval_steps = null;
-                c.data.split.train = Number(
-                  (1 - v - Number(c.data.split.test ?? 0)).toFixed(8),
-                );
-              })
-            }
-          />
-        </label>
       </div>
+      <DatasetSplitEditor
+        key={JSON.stringify([
+          config.data.dataset,
+          profile,
+          config.execution.provider,
+        ])}
+        pending={pending}
+        internal={
+          config.execution.provider === "local" &&
+          config.data.dataset.endsWith(".jsonl")
+        }
+        quick={profile === "quick"}
+        value={{
+          train: Number(
+            split.train ?? 1 - split.validation - Number(split.test ?? 0),
+          ),
+          validation: split.validation,
+          test: Number(split.test ?? 0),
+        }}
+        onChange={(next) =>
+          change((c) => {
+            Object.assign(c.data.split, next);
+            if (!next.validation) c.training.eval_steps = null;
+          })
+        }
+      />
       <p>
         Grouped by {String(split.group_by ?? "task_id")} · split seed{" "}
-        {String(split.seed ?? "default")} · train{" "}
-        {Number(
-          (
-            Number(
-              split.train ?? 1 - split.validation - Number(split.test ?? 0),
-            ) * 100
-          ).toFixed(4),
-        )}
-        % · test {Number(split.test ?? 0) * 100}%
+        {String(split.seed ?? "default")}
       </p>
+      <details>
+        <summary>View split details</summary>Whole tasks are reserved for each
+        holdout, rounding up. The rest go to training. Counts are not verified
+        here.
+      </details>
       <p>
         Assistant tokens only · TRL negative log likelihood. Change advanced
         split settings in YAML.
@@ -61,8 +72,14 @@ export function DataStep({
       {!split.validation && <p>No validation split or validation loss.</p>}
       {profile === "quick" && (
         <p>
-          Quick limits groups after splitting. These ratios describe the source
-          split.
+          Quick limits groups after splitting.{" "}
+          {limits && limits.train_groups !== null && (
+            <>
+              Required: {limits.train_groups} training and{" "}
+              {limits.validation_groups} validation groups.{" "}
+            </>
+          )}{" "}
+          These ratios describe the source split.
         </p>
       )}
       <button onClick={() => open("datasets")}>Inspect datasets</button>

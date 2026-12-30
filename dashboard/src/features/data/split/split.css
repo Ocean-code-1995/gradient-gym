@@ -1,0 +1,95 @@
+.split-editor .train {
+  background: var(--mint);
+}
+.split-editor .validation {
+  background: var(--val);
+}
+.split-editor .test {
+  background: #458bdb;
+}
+.split-track {
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
+  margin: 1rem 1.5rem;
+  cursor: ew-resize;
+  height: 80px;
+  display: flex;
+  align-items: center;
+}
+.split-fill {
+  display: flex;
+  width: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  height: 16px;
+}
+.split-thumb {
+  position: absolute;
+  transform: translateX(-50%);
+  width: 42px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+.split-thumb:after {
+  content: "";
+  height: 24px;
+  width: 8px;
+  border-radius: 5px;
+  background: var(--text);
+  border: 2px solid var(--panel);
+  grid-area: 1/1;
+}
+.split-thumb span {
+  position: absolute;
+  top: -12px;
+  font: 12px monospace;
+  background: var(--panel);
+  padding: 1px;
+}
+.split-thumb.train {
+  top: 0;
+  background: transparent;
+}
+.split-thumb.test {
+  bottom: 0;
+  background: transparent;
+}
+.split-thumb.test span {
+  top: 30px;
+}
+.split-thumb:focus-visible {
+  outline: 2px solid var(--mint);
+}
+.split-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.split-values i {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  margin-right: 0.45rem;
+}
+.split-values input {
+  width: 6rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.split-values input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.split-values .group {
+  margin-top: 6px;
+  gap: 4px;
+}
+.split-editor small {
+  display: block;
+  margin-top: 12px;
+}

@@ -55,9 +55,11 @@ export function ExperimentSetup({
 
   const { go, step, heading } = useTrainingNavigation(initialStep);
   const [session, restart] = useState(0);
+  const [editingSplit, setEditingSplit] = useState(false);
   const reviewing = step === "Review";
   const onReview = useCallback(() => go("Review"), [go]);
   function navigate(next: Step) {
+    if (editingSplit) return;
     if (reviewing) restart((n) => n + 1);
     submission.invalidate();
     go(next);
@@ -72,7 +74,11 @@ export function ExperimentSetup({
       !choices.data?.some((x) => x.id === selected.id && !x.label?.archived));
   return (
     <>
-      <TrainingNavigation step={step} go={navigate} disabled={invalid} />
+      <TrainingNavigation
+        step={step}
+        go={navigate}
+        disabled={invalid || editingSplit}
+      />
       <h2 ref={heading} tabIndex={-1}>
         {step}
       </h2>
@@ -96,6 +102,8 @@ export function ExperimentSetup({
         </div>
         <div hidden={step !== "Data"}>
           <DataStep
+            pending={setEditingSplit}
+            limits={preview.data?.schedule}
             config={config}
             change={change}
             open={open}
@@ -132,6 +140,7 @@ export function ExperimentSetup({
         <details>
           <summary>Advanced settings & YAML</summary>
           <textarea
+            disabled={editingSplit}
             value={yaml}
             aria-label="Experiment YAML"
             onChange={(e) => draft.type(e.target.value)}
@@ -170,16 +179,19 @@ export function ExperimentSetup({
         </details>
       </section>
       <div hidden={reviewing} className="training-actions">
-        {actions}
+        <fieldset disabled={editingSplit}>{actions}</fieldset>
         {before && (
-          <button disabled={invalid} onClick={() => navigate(before)}>
+          <button
+            disabled={invalid || editingSplit}
+            onClick={() => navigate(before)}
+          >
             Back to {before}
           </button>
         )}
         {after && after !== "Review" ? (
           <button
             className="primary"
-            disabled={invalid}
+            disabled={invalid || editingSplit}
             onClick={() => navigate(after)}
           >
             Next: {after}

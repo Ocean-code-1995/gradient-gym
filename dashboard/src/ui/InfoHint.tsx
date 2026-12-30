@@ -1,6 +1,8 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  split:
+    "All traces of a task stay together. The split seed determines task assignment. Percentages refer to the source pool before profile limits.",
   spectrum:
     "Ranks are within each projection family. A high SNR is not evidence of task performance. The cutoff counts matrices, not parameters.",
   threshold:

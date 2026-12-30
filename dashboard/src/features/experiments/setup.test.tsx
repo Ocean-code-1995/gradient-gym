@@ -366,6 +366,7 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   expect(screen.getByText(/Grouped by task_id/)).toBeTruthy();
   const validation = screen.getByLabelText(/Validation %/);
   fireEvent.change(validation, { target: { value: "0" } });
+  fireEvent.blur(validation);
   expect(screen.getByText(/No validation split/)).toBeTruthy();
   expect(
     YAML.parse(
@@ -373,6 +374,7 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
     ).training.eval_steps,
   ).toBeNull();
   fireEvent.change(validation, { target: { value: "10" } });
+  fireEvent.blur(validation);
   fireEvent.click(screen.getByText("Next: Training"));
   fireEvent.change(input, { target: { value: "Small model" } });
   fireEvent.change(screen.getByLabelText("Optimizer"), {
