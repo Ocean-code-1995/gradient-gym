@@ -276,3 +276,17 @@ def test_event_dependencies_are_one_way() -> None:
             if isinstance(node, ast.Import):
                 for name in node.names:
                     assert not set(name.name.split(".")) & forbidden
+
+
+def test_identity_preflight_does_not_reserve_groups(tmp_path: Path) -> None:
+    from gradient_gym.artifacts.writer import validate_identity
+
+    validate_identity(tmp_path, "My group", "Seed 42")
+    assert not list(tmp_path.iterdir())
+    with ExperimentWriter("My group", "Seed 42", root_dir=tmp_path):
+        pass
+    validate_identity(tmp_path, "My group", "Seed 42")
+    with pytest.raises(ValueError, match="slug already"):
+        validate_identity(tmp_path, "my-group", "Trial")
+    with pytest.raises(ValueError, match="path"):
+        validate_identity(tmp_path, "My group", "../other")
