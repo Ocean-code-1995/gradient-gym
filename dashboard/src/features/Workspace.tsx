@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useLayoutEffect, useRef, useState } from "react";
+import { hashKey, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { api, recipe, type jobs, type Recipe } from "../api/client";
 const schema = z.object({
@@ -122,10 +122,25 @@ export function DraftBar({
   const [busy, wait] = useState(false);
   const [diff, show] = useState<Record<string, unknown[]>>();
   const payload = { ...item, recipe: config, profile };
+  const current = hashKey([config, profile]);
+  const clean =
+    item && current === hashKey([item.recipe, item.profile]) && !invalid;
+  const live = useRef(true);
+  const pending = useRef(false);
+  const [snapshot, capture] = useState("");
+  useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
   async function submit(compare: boolean) {
+    if (pending.current || invalid) return;
+    pending.current = true;
     wait(true);
     set("");
     show(undefined);
+    capture(current);
     try {
       if (compare)
         show(
@@ -138,17 +153,17 @@ export function DraftBar({
         );
       else {
         const result = await api("drafts", schema, payload, token);
-        save(result);
-        set("Saved version " + result.generation);
+        if (live.current) save(result);
       }
     } catch (e) {
-      set(String(e));
+      set(String(e) + " · Retry or load the latest draft from Experiments.");
     } finally {
+      pending.current = false;
       wait(false);
     }
   }
   return (
-    <section>
+    <div className="draft-actions">
       <button disabled={invalid || busy} onClick={() => void submit(false)}>
         Save draft
       </button>
@@ -157,8 +172,13 @@ export function DraftBar({
           Review changes
         </button>
       )}
-      <span role="status">{message}</span>
-      {diff && (
+      <span role="status">
+        {busy
+          ? "Saving or checking…"
+          : message ||
+            (clean ? "Saved version " + item.generation : "Unsaved changes")}
+      </span>
+      {diff && snapshot === current && !invalid && (
         <table>
           <caption>Input changes · not measured performance</caption>
           <thead>
@@ -179,6 +199,6 @@ export function DraftBar({
           </tbody>
         </table>
       )}
-    </section>
+    </div>
   );
 }

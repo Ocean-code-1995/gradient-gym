@@ -5,7 +5,7 @@ import {
 } from "../training/hooks/useTrainingNavigation";
 import { ModelStep } from "../training/steps/ModelStep";
 import { DataStep } from "../training/steps/DataStep";
-import { OutputLabel, withLabel } from "./OutputLabel";
+import { withLabel } from "./OutputLabel";
 import { BuilderSummary, useBuilder } from "./BuilderSummary";
 import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -14,13 +14,15 @@ import { named } from "../Selections";
 import { saved } from "../useEditor";
 import { z } from "zod";
 import { Compute } from "../Compute";
-import { Identity, Storage } from "../Storage";
-import { InfoHint } from "../../ui/InfoHint";
+import { Storage } from "../Storage";
+import { TrainingStep } from "../training/steps/TrainingStep";
+import type { ReactNode } from "react";
 import type { Recipe } from "../../api/client";
 import type { useExperimentDraft } from "./useExperimentDraft";
 import type { useExperimentSubmission } from "./useExperimentSubmission";
 
 export function ExperimentSetup({
+  actions,
   rows,
   continueRun,
   draft,
@@ -30,6 +32,7 @@ export function ExperimentSetup({
   open,
   token,
 }: {
+  actions: ReactNode;
   rows: z.infer<typeof jobs>;
   continueRun: (r: Recipe) => void;
   draft: ReturnType<typeof useExperimentDraft>;
@@ -39,19 +42,18 @@ export function ExperimentSetup({
   open: (id: string) => void;
   token: string;
 }) {
-  const { profile, cloud, choose, invalid, change, yaml } = draft;
+  const { profile, cloud, invalid, change, yaml } = draft;
   const config = draft.config ?? local;
   const preview = useBuilder(config, profile, token, !invalid);
   const issues = preview.data?.issues;
-  const differences = preview.data?.deviations ?? [];
-  const reference = !!config.evaluation && cloud;
+
   const choices = useQuery({
     queryKey: ["selections", rootID],
     queryFn: () => api("selections", z.array(named)),
     staleTime: 0,
   });
   const selected = saved.safeParse(config.training.selection).data;
-  const low = config.training.optimizer === "adafactor";
+
   const { warn, check, message, busy } = submission;
 
   const { go, step, heading } = useTrainingNavigation();
@@ -94,161 +96,12 @@ export function ExperimentSetup({
           />
         </div>
         <div hidden={step !== "Training"}>
-          <Identity config={config} change={change} />
-          <section>
-            <h2>
-              Schedule <InfoHint topic="profile" />
-            </h2>
-            <OutputLabel config={config} change={change} />
-            <details>
-              <summary>
-                {reference && preview.data && !differences.length
-                  ? "Course reference"
-                  : "Custom experiment"}{" "}
-                · Compare with course reference
-              </summary>
-              <p>
-                Qwen3-1.7B · Full SFT · AdamW · MBPP teacher traces · HF Jobs.
-                Reference settings do not establish certificate eligibility.
-              </p>
-              <p>
-                Different inputs:{" "}
-                {preview.data ? differences.join(", ") || "None" : "Checking…"}
-              </p>
-              <button
-                onClick={() => {
-                  if (
-                    !confirm(
-                      "Replace starting weights, selection, data, optimizer, schedule, seed and compute with the HF course reference? This resets the private destination and keeps your experiment and manual label.",
-                    )
-                  )
-                    return;
-                  const next = structuredClone(remote);
-                  next.experiment = {
-                    ...config.experiment,
-                    seed: remote.experiment.seed,
-                  };
-                  next.artifacts.checkpoint_name =
-                    config.artifacts.checkpoint_name;
-                  draft.load(next, "quick");
-                }}
-              >
-                Apply course reference
-              </button>
-            </details>
-
-            <div className="group">
-              {(cloud
-                ? ["quick", "development"]
-                : ["smoke", "quick", "development"]
-              ).map((v) => (
-                <button
-                  className={profile === v ? "selected" : ""}
-                  key={v}
-                  onClick={() => choose(v)}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-            <p>
-              {profile === "smoke"
-                ? "Synthetic replay · no compute"
-                : profile === "quick"
-                  ? "Limited training and validation groups · review the schedule before launch"
-                  : "All grouped tasks · validation follows the configured split"}
-              {cloud &&
-                config.evaluation &&
-                !issues?.evaluation.length &&
-                " · Course evaluation requires separate approval"}
-            </p>
-            <h3>Optimization</h3>
-            <div className="grid">
-              <label>
-                Optimizer
-                <select
-                  value={low ? "adafactor" : "adamw_torch"}
-                  onChange={(e) =>
-                    change((c) => {
-                      c.training.optimizer = e.target.value;
-                    })
-                  }
-                >
-                  <option value="adamw_torch">AdamW · reference</option>
-                  <option value="adafactor">Adafactor · lower memory</option>
-                </select>
-              </label>
-              <label>
-                Accumulation steps
-                <input
-                  type="number"
-                  min="1"
-                  value={config.training.batch.gradient_accumulation_steps}
-                  onChange={(e) =>
-                    change(
-                      (c) =>
-                        (c.training.batch.gradient_accumulation_steps = Number(
-                          e.target.value,
-                        )),
-                    )
-                  }
-                />
-              </label>
-
-              <label>
-                Learning rate
-                <input
-                  type="number"
-                  step="any"
-                  value={config.training.learning_rate}
-                  onChange={(e) =>
-                    change(
-                      (c) =>
-                        (c.training.learning_rate = Number(e.target.value)),
-                    )
-                  }
-                />
-              </label>
-              <label>
-                Microbatch
-                <input
-                  type="number"
-                  min="1"
-                  value={config.training.batch.per_device}
-                  onChange={(e) =>
-                    change(
-                      (c) =>
-                        (c.training.batch.per_device = Number(e.target.value)),
-                    )
-                  }
-                />
-              </label>
-            </div>
-            {!cloud && !config.model.parent && profile !== "smoke" && (
-              <button
-                onClick={() => {
-                  if (
-                    selected &&
-                    !confirm("Switch to Quick and clear this selection?")
-                  )
-                    return;
-                  change((c) => {
-                    c.training.selection = { strategy: "full" };
-                    c.model.name = "Qwen/Qwen3-0.6B";
-                    c.model.revision = "main";
-                    c.training.optimizer = "adafactor";
-                    c.training.batch = {
-                      per_device: 1,
-                      gradient_accumulation_steps: 1,
-                    };
-                  });
-                  choose("quick");
-                }}
-              >
-                Use local Quick · 0.6B · Adafactor, batch 1
-              </button>
-            )}
-          </section>
+          <TrainingStep
+            config={config}
+            draft={draft}
+            preview={preview}
+            remote={remote}
+          />
         </div>
       </fieldset>
       <div hidden={step !== "Compute"}>
@@ -409,6 +262,7 @@ export function ExperimentSetup({
         </details>
       </section>
       <div className="training-actions">
+        {actions}
         {before && (
           <button disabled={invalid} onClick={() => go(before)}>
             Back to {before}
