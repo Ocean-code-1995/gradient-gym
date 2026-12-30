@@ -1,3 +1,4 @@
+import { ComputeStep } from "../training/steps/ComputeStep";
 import { TrainingNavigation } from "../training/TrainingNavigation";
 import {
   stages,
@@ -5,16 +6,12 @@ import {
 } from "../training/hooks/useTrainingNavigation";
 import { ModelStep } from "../training/steps/ModelStep";
 import { DataStep } from "../training/steps/DataStep";
-import { withLabel } from "./OutputLabel";
 import { BuilderSummary, useBuilder } from "./BuilderSummary";
-import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api, rootID, type jobs } from "../../api/client";
 import { named } from "../Selections";
 import { saved } from "../useEditor";
 import { z } from "zod";
-import { Compute } from "../Compute";
-import { Storage } from "../Storage";
 import { TrainingStep } from "../training/steps/TrainingStep";
 import type { ReactNode } from "react";
 import type { Recipe } from "../../api/client";
@@ -45,7 +42,6 @@ export function ExperimentSetup({
   const { profile, cloud, invalid, change, yaml } = draft;
   const config = draft.config ?? local;
   const preview = useBuilder(config, profile, token, !invalid);
-  const issues = preview.data?.issues;
 
   const choices = useQuery({
     queryKey: ["selections", rootID],
@@ -53,8 +49,6 @@ export function ExperimentSetup({
     staleTime: 0,
   });
   const selected = saved.safeParse(config.training.selection).data;
-
-  const { warn, check, message, busy } = submission;
 
   const { go, step, heading } = useTrainingNavigation();
   const index = stages.indexOf(step);
@@ -104,121 +98,19 @@ export function ExperimentSetup({
           />
         </div>
       </fieldset>
-      <div hidden={step !== "Compute"}>
-        <fieldset disabled={invalid}>
-          <section>
-            {Boolean(config.model.parent) && (
-              <p>
-                Continuing from verified checkpoint · local full SFT only · new
-                optimizer
-              </p>
-            )}
-            <div className="group" aria-label="Compute provider">
-              {["Local", "Hugging Face Jobs"].map((label, i) => (
-                <button
-                  key={label}
-                  disabled={Boolean(i && config.model.parent)}
-                  aria-pressed={cloud === !!i}
-                  className={cloud === !!i ? "selected" : ""}
-                  onClick={() => {
-                    warn("");
-                    if (cloud !== !!i)
-                      change((c) => {
-                        const preset = i ? remote : local;
-                        c.execution = structuredClone(preset.execution);
-                        c.artifacts.model = i
-                          ? {
-                              repository: "YOUR_USERNAME/choose-new-output",
-                              visibility: "private",
-                            }
-                          : null;
-                        c.evaluation = null;
-                        c.artifacts.save = structuredClone(
-                          preset.artifacts.save,
-                        );
-                      });
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {cloud && profile === "quick" && (
-              <p>
-                Quick uses real remote compute only after paid confirmation.
-                Smoke is local only.
-              </p>
-            )}
-            {cloud && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!!config.evaluation}
-                  disabled={
-                    issues?.evaluation.some((i) => i.code !== "protocol") &&
-                    !config.evaluation
-                  }
-                  onChange={(e) =>
-                    change((c) => {
-                      c.evaluation = e.target.checked
-                        ? remote.evaluation
-                        : null;
-                    })
-                  }
-                />{" "}
-                Configure separate Fundamentals evaluation
-              </label>
-            )}
-          </section>
-        </fieldset>
-        {maskBlocked && (
-          <p role="alert">
-            Return to Model to verify your selection before reviewing training.
-          </p>
-        )}
-        {cloud ? (
-          invalid ? (
-            <p role="alert">Correct the YAML to continue.</p>
-          ) : (
-            <Compute
-              generation={draft.generation}
-              change={change}
-              config={withLabel(config)}
-              blocked={maskBlocked || !issues || issues.training.length > 0}
-              profile={profile}
-              token={token}
-              open={open}
-            />
-          )
-        ) : (
-          <>
-            {!invalid && <Storage config={config} change={change} />}
-            <section>
-              <header>
-                <div>
-                  {["doctor", "validate", "prepare", "baseline"].map((a) => (
-                    <button
-                      disabled={busy || invalid || profile === "smoke"}
-                      key={a}
-                      onClick={() => void check(a, withLabel(config), profile)}
-                    >
-                      {a}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  disabled={maskBlocked || busy || invalid}
-                  className="primary"
-                  onClick={() => void check("run", withLabel(config), profile)}
-                >
-                  Review {profile} <ArrowRight size={15} />
-                </button>
-              </header>
-              {message && <pre>{message}</pre>}
-            </section>
-          </>
-        )}
-      </div>
+      {step === "Compute" && (
+        <ComputeStep
+          draft={draft}
+          config={config}
+          submission={submission}
+          remote={remote}
+          local={local}
+          maskBlocked={maskBlocked}
+          preview={preview}
+          token={token}
+          open={open}
+        />
+      )}
       <section>
         {" "}
         <details>

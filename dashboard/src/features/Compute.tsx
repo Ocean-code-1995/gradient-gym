@@ -143,6 +143,7 @@ export function Compute({
     });
   }
   const offers = info.data?.offers ?? [];
+  const unavailable = !!info.error || info.data?.credits === 0;
   return (
     <section className="compute">
       <header>
@@ -169,6 +170,11 @@ export function Compute({
           " · Updated " +
             new Date(info.data.observed * 1000).toLocaleTimeString()}
       </p>
+      {info.data?.credits === 0 && (
+        <p role="alert">
+          No credits available. Refresh GPUs after updating billing.
+        </p>
+      )}
       {info.error && <p role="alert">{info.error.message}</p>}
       <fieldset disabled={busy}>
         <div className="grid">
@@ -265,7 +271,7 @@ export function Compute({
       </details>
       {!source && (
         <button
-          disabled={busy || !account || info.isFetching}
+          disabled={busy || unavailable || !account || info.isFetching}
           onClick={() => preview("probe")}
         >
           Review 5 min probe
@@ -277,6 +283,7 @@ export function Compute({
           busy ||
           !account ||
           info.isFetching ||
+          unavailable ||
           blocked ||
           (!source && (!output || output.endsWith("/choose-new-output")))
         }

@@ -366,6 +366,11 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
     target: { value: "adafactor" },
   });
   fireEvent.click(screen.getByText("Next: Compute"));
+  const provider = screen.getByRole("button", { name: "Hugging Face Jobs" });
+  vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+  fireEvent.click(provider);
+  expect(screen.getByLabelText("Local device")).toBeTruthy();
+  expect(screen.queryByText("Refresh GPUs")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Hugging Face Jobs" }));
   await screen.findByText("Refresh GPUs");
   expect(screen.getAllByText("Save draft")).toHaveLength(1);
