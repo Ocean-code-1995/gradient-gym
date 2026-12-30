@@ -1,3 +1,5 @@
+import { ReviewedWeights, hourlyRate } from "./compute/ReviewedWeights";
+import { Destination } from "./compute/Destination";
 import { profileSummary } from "../profiles";
 import { useJobReview } from "./compute/useJobReview";
 import { useState } from "react";
@@ -40,10 +42,8 @@ function Machine({
               }
             >
               {x.sku} · {x.gpu} · {x.vram ?? "?"} GB ·{" "}
-              {x.hourly === null
-                ? "unpriced"
-                : "$" + x.hourly.toFixed(3) + "/h"}{" "}
-              · {x.stock}
+              {x.hourly === null ? "unpriced" : hourlyRate(x.hourly)} ·{" "}
+              {x.stock}
             </option>
           ))}
         </select>
@@ -77,6 +77,7 @@ function minutes(timeout: string | undefined) {
 }
 /** Select remote hardware and present the backend quote before confirmation. */
 export function Compute({
+  blocked = false,
   generation = 0,
   change,
   token,
@@ -87,6 +88,7 @@ export function Compute({
 }: {
   config: Recipe;
   profile: string;
+  blocked?: boolean;
   generation?: number;
   change?: (fn: (r: Recipe) => void) => void;
   source?: string;
@@ -180,32 +182,34 @@ export function Compute({
               timeout={(v) => machine("training", training, v)}
             />
           )}
-          <Machine
-            title="Evaluation"
-            offers={offers}
-            sku={evaluation}
-            select={(v) => machine("evaluation", v, evalTime)}
-            minutes={evalTime}
-            timeout={(v) => machine("evaluation", evaluation, v)}
-          />
+          {(source || cfg.evaluation) && (
+            <Machine
+              title="Evaluation"
+              offers={offers}
+              sku={evaluation}
+              select={(v) => machine("evaluation", v, evalTime)}
+              minutes={evalTime}
+              timeout={(v) => machine("evaluation", evaluation, v)}
+            />
+          )}
         </div>
         <div className="grid">
           {!source && (
-            <label>
-              Empty private model repository
-              <input
-                placeholder="username/model"
-                value={output}
-                onChange={(e) =>
-                  edit((r) => {
-                    r.artifacts.model = {
-                      repository: e.target.value,
-                      visibility: "private",
-                    };
-                  })
-                }
-              />
-            </label>
+            <Destination
+              key={account ?? ""}
+              label={String(cfg.artifacts.checkpoint_name ?? "")}
+              generation={generation ?? 0}
+              output={output.endsWith("/choose-new-output") ? "" : output}
+              account={account ?? ""}
+              token={token}
+              edit={(v) =>
+                edit((r) => {
+                  r.artifacts.model = v
+                    ? { repository: v, visibility: "private" }
+                    : null;
+                })
+              }
+            />
           )}
           <label>
             Maximum timeout estimate per job (USD)
@@ -230,6 +234,12 @@ export function Compute({
           ? "Fresh base, then saved model · 257 tasks × 3 samples each. No retraining."
           : "One training job only. Evaluation is separate. Private weights retained; prepared traces stay on the worker. Set GG_HF_MODEL_TOKEN on the backend for upload."}
       </p>
+      {!source && (!output || output.endsWith("/choose-new-output")) && (
+        <p>
+          Choose an empty private destination before cost review. You can save
+          the draft now.
+        </p>
+      )}
       <details>
         <summary>Remote YAML and CLI</summary>
         <pre>{yaml}</pre>
@@ -263,7 +273,13 @@ export function Compute({
       )}
       <button
         className="primary"
-        disabled={busy || !account || info.isFetching}
+        disabled={
+          busy ||
+          !account ||
+          info.isFetching ||
+          blocked ||
+          (!source && (!output || output.endsWith("/choose-new-output")))
+        }
         onClick={() => preview(source ? "evaluation" : "training")}
       >
         Review {source ? "evaluation" : "training"} cost
@@ -281,6 +297,18 @@ export function Compute({
               Seed {cfg.experiment.seed} · {cfg.experiment.tags.join(", ")}
             </small>
           </h2>
+          <p>
+            {cfg.model.name} ·{" "}
+            {String(cfg.model.revision ?? "main").slice(0, 12)} · Output:{" "}
+            {String(
+              cfg.artifacts.checkpoint_name ??
+                cfg.experiment.run_name ??
+                plan.stage,
+            )}
+          </p>
+          {plan.stage === "training" && plan.recipe.training?.selection && (
+            <ReviewedWeights selection={plan.recipe.training.selection} />
+          )}
           {plan.effective && (
             <p>{profileSummary(plan.effective, plan.stage)}</p>
           )}
@@ -289,7 +317,7 @@ export function Compute({
               GPU<strong>{plan.sku}</strong>
             </div>
             <div>
-              Rate<strong>${plan.hourly.toFixed(3)}/h</strong>
+              Rate<strong>{hourlyRate(plan.hourly)}</strong>
             </div>
             <div>
               Course estimate

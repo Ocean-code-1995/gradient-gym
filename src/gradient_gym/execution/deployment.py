@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 from gradient_gym.artifacts.storage import Row
+from gradient_gym.config import child_environment
 
 IMAGE = "ghcr.io/astral-sh/uv@sha256:85d4cb1afa769a7338e095b927bee941cf5ec92266c7424b3f6c0f2748567248"
 COURSE_REV = "65b2aa74e5b3e6bb1abaea2228ee7cdb3220a4c1"
@@ -35,6 +36,7 @@ def bundle(payload: Row) -> tuple[bytes, list[str]]:
     """
     names = subprocess.check_output(
         ["git", "ls-files", "--", "src/gradient_gym/*.py", "uv.lock", "pyproject.toml"],
+        env=child_environment(),
         cwd=ROOT,
         text=True,
     ).splitlines()

@@ -200,6 +200,15 @@ def validate_receipt(plan: dict[str, Any], data: dict[str, Any]) -> None:
             raise ReceiptError("Worker profile differs from approval")
         if trained.effective.profile == "smoke":
             raise ReceiptError("Synthetic profiles cannot produce remote receipts")
+        selection = plan.get("recipe", {}).get("training", {}).get("selection", {})
+        if selection.get("strategy") == "saved":
+            evidence = trained.metadata.get("training/parameters.json", {})
+            if (
+                evidence.get("selection_id") != selection["id"]
+                or evidence.get("trainable_count") != selection["trainable"]
+                or sorted(evidence.get("trainable", [])) != sorted(selection["names"])
+            ):
+                raise ReceiptError("Worker selection differs from approval")
         trained.check_metrics()
         selection = plan.get("recipe", {}).get("training", {}).get("selection", {})
         if selection.get("strategy") == "saved":

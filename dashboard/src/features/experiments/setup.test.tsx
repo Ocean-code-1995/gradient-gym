@@ -164,7 +164,11 @@ it("imports HF execution choices, blocks stale starts and warns on root change",
       return Response.json([]);
     if (path === "/api/builder")
       return Response.json({
-        version: 1,
+        version: 2,
+        models: ["Qwen/Qwen3-1.7B"],
+        pending: [],
+        deviations: [],
+        issues: null,
         choices: ["sft"],
         schedule: {
           version: 1,
@@ -240,4 +244,158 @@ it("imports HF execution choices, blocks stale starts and warns on root change",
   expect(confirm).toHaveBeenCalledOnce();
   expect(screen.getByDisplayValue("invalid: [")).toBeTruthy();
   expect(start).not.toHaveBeenCalled();
+});
+it("promotes the small Spectrum mask, switches to Quick and restores one unsubmitted draft", async () => {
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const s = {
+    id: "a".repeat(64),
+    model: "Qwen/Qwen3-0.6B",
+    revision: "b".repeat(40),
+    policy: { strategy: "spectrum", top_percent: 25 },
+    trainable: 1,
+    total: 2,
+    names: ["weight"],
+    mask: "abc",
+    shapes: { weight: [1] },
+    label: { name: "Small Spectrum", description: "", archived: false },
+  };
+  const records: unknown[] = [];
+  const unexpected = vi.fn();
+  vi.stubGlobal("fetch", async (url: string, opts: RequestInit) => {
+    const path = new URL(url).pathname;
+    if (path === "/api/session")
+      return Response.json({
+        recipe: config,
+        remote_preset: normalized(hf),
+        token: "token",
+        roots: { default: "Local" },
+      });
+    if (path === "/api/selections") return Response.json([s]);
+    if (path === "/api/runs" || path === "/api/models")
+      return Response.json([]);
+    if (path === "/api/builder")
+      return Response.json({
+        version: 2,
+        models: [s.model, "Qwen/Qwen3-1.7B"],
+        choices: ["sft"],
+        batch: 16,
+        issues: {
+          training: [],
+          evaluation: [
+            {
+              field: "model.name",
+              code: "baseline",
+              reason: "Different baseline",
+              remedy: "Train only",
+            },
+          ],
+          probe: [],
+        },
+        pending: ["hardware"],
+        deviations: ["model.name"],
+        schedule: {
+          version: 1,
+          profile: "quick",
+          train_groups: 16,
+          validation_groups: 8,
+          max_steps: 10,
+          eval_steps: 2,
+          attempts: 1,
+        },
+      });
+    if (path === "/api/jobs/catalog")
+      return Response.json({
+        huggingface: {
+          account: "tester",
+          observed: 1,
+          credits: 10,
+          offers: [],
+        },
+      });
+    if (path === "/api/jobs/destinations") {
+      const repo = JSON.parse(String(opts.body)).repo;
+      return Response.json(
+        repo
+          ? { account: "tester", repo, revision: "123" }
+          : {
+              account: "tester",
+              items: [
+                { repo: "tester/empty", status: "empty" },
+                { repo: "tester/occupied", status: "occupied" },
+              ],
+            },
+      );
+    }
+    if (path === "/api/drafts") {
+      if (!opts?.body) return Response.json(records);
+      const data = {
+        ...JSON.parse(String(opts.body)),
+        generation: 1,
+        id: "d".repeat(32),
+      };
+      records.push(data);
+      return Response.json(data);
+    }
+    unexpected(path);
+    throw Error(path);
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <App />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Selections" }));
+  fireEvent.click(await screen.findByText(/Promote to training/));
+  await screen.findByLabelText("Checkpoint name");
+  expect(location.hash).toBe("#training");
+  fireEvent.click(screen.getByRole("button", { name: "Evaluation" }));
+  await screen.findByText("No completed training runs in this output root.");
+  fireEvent.click(screen.getByRole("button", { name: "Training" }));
+  const input = await screen.findByLabelText("Checkpoint name");
+  expect(input.getAttribute("placeholder")).toBe(
+    "qwen3-0.6b-mbpp-sft-spectrum25",
+  );
+  fireEvent.change(input, { target: { value: "Small model" } });
+  fireEvent.change(screen.getByLabelText("Optimizer"), {
+    target: { value: "adafactor" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Hugging Face Jobs" }));
+  await screen.findByText("Refresh GPUs");
+  expect(screen.getAllByText("Save draft")).toHaveLength(1);
+  expect(screen.getByDisplayValue("Small model")).toBeTruthy();
+  await screen.findByText(/Course evaluation unavailable/);
+  expect(
+    screen.getByText("Review training cost").hasAttribute("disabled"),
+  ).toBe(true);
+  vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+  fireEvent.click(screen.getByText("Qwen/Qwen3-1.7B · main"));
+  expect(screen.getByText(/Inspect selection/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Use existing"));
+  fireEvent.click(screen.getByText("Refresh repositories"));
+  expect(
+    (await screen.findByText("tester/occupied")).hasAttribute("disabled"),
+  ).toBe(true);
+  fireEvent.click(screen.getByText("tester/empty"));
+  fireEvent.click(screen.getByText("Check access"));
+  await screen.findByText(/Private, empty and writable/);
+  expect(
+    screen.getByText("Review training cost").hasAttribute("disabled"),
+  ).toBe(false);
+  fireEvent.click(screen.getByText("Save draft"));
+  await screen.findByText("Saved version 1");
+  expect(records[0]).toMatchObject({
+    profile: "quick",
+    recipe: {
+      model: { name: s.model, revision: s.revision },
+      training: { optimizer: "adafactor", selection: { id: s.id } },
+      evaluation: null,
+      execution: { provider: "huggingface" },
+    },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Experiments" }));
+  fireEvent.click(await screen.findByText("Restore"));
+  expect(await screen.findByDisplayValue("Small model")).toBeTruthy();
+  expect(screen.getAllByText("Save draft")).toHaveLength(1);
+  expect(unexpected).not.toHaveBeenCalled();
 });

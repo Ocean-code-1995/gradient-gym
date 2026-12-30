@@ -33,6 +33,22 @@ def verify_optimizer(model: Any, optimizer: Any) -> None:
         raise ValueError("Optimizer differs from reviewed mask")
 
 
+_MAX_SAMPLES = 512
+
+
+def sample_indices(size: int) -> list[int]:
+    """Space at most 512 indices across a flattened tensor, including both ends.
+
+    Python integer arithmetic avoids CUDA linspace rounding the last index
+    up to the tensor size when the endpoint exceeds float32 precision.
+    """
+    if size < 0:
+        raise ValueError("Tensor size cannot be negative")
+    if size <= _MAX_SAMPLES:
+        return list(range(size))
+    return [i * (size - 1) // (_MAX_SAMPLES - 1) for i in range(_MAX_SAMPLES)]
+
+
 def probes(model: Any) -> dict[str, Any]:
     """Capture bounded samples during the preflight backward pass."""
     import torch
@@ -43,8 +59,8 @@ def probes(model: Any) -> dict[str, Any]:
             raise ValueError("Frozen tensor has a gradient")
         if p.requires_grad and p.grad is None:
             raise ValueError("Disconnected selected parameter: " + n)
-        indices = torch.linspace(
-            0, p.numel() - 1, min(512, p.numel()), device=p.device, dtype=torch.long
+        indices = torch.tensor(
+            sample_indices(p.numel()), device=p.device, dtype=torch.long
         )
         snapshots[n] = (indices, p.detach().flatten()[indices])
     if not any(

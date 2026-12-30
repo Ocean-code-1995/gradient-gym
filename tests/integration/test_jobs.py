@@ -34,7 +34,7 @@ def test_quote_and_dispatch(tmp_path: Path, request_job: Request) -> None:
         job = json.loads(archive.read("job.json"))
     assert job["training_groups"] == plan["training_groups"] == 385
     assert job["recipe"]["data"]["revision"] == "a" * 40
-    assert b"dummy-output" not in data
+    assert b"hf_dummyoutput" not in data
     assert all(
         n in ("uv.lock", "pyproject.toml", "job.json", "launch.py")
         or n.startswith("src/gradient_gym/")
@@ -301,9 +301,29 @@ def test_live_gap_recovery_after_restart(
     assert live["stage"].to_pylist() == ["training", "validation"]
     assert live["loss"].to_pylist() == [0.25, 0.0]
     assert live["grad_norm"].to_pylist() == [None, 0.0]
+    for index, kind in enumerate(
+        ["weight_sampling_failed", "gradient_preflight_failed"], start=3
+    ):
+        api.logs.append(
+            "GG_EVENT "
+            + json.dumps(
+                {
+                    **point,
+                    "step": None,
+                    "id": index,
+                    "kind": kind,
+                    "severity": "error",
+                    "detail": "do not surface",
+                }
+            )
+        )
     api.jobs[0].status.stage = "ERROR"
     sync(api.services, locate(key, tmp_path))
     assert load_manifest(locate(key, tmp_path)).status == "failed"
+    assert (
+        events(locate(key, tmp_path))[-1]["error"]
+        == "HF job ERROR during weight sampling; inspect provider logs"
+    )
     assert live.equals(reader.read_metrics(key), check_metadata=True)
     assert len(api.jobs) == 1
 
@@ -340,7 +360,9 @@ def test_cli_review_and_decline(
     jobs.main()
     output = capsys.readouterr().out
     assert (
-        "a100-large" in output and "exposure" in output and "dummy-output" not in output
+        "a100-large" in output
+        and "exposure" in output
+        and "hf_dummyoutput" not in output
     )
     sys.argv[1] = "start"
     monkeypatch.setattr("builtins.input", lambda _: "decline")
@@ -353,7 +375,7 @@ def test_no_implicit_write_access(
     tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     api = Fake()
-    monkeypatch.setenv("GG_HF_MODEL_TOKEN", "dummy-control")
+    monkeypatch.setenv("GG_HF_MODEL_TOKEN", "hf_dummycontrol")
     with pytest.raises(ValueError, match="distinct"):
         review(api.services, tmp_path, request_job)
     request_job.recipe.experiment.description = "hf_" + "z" * 30
@@ -518,3 +540,70 @@ def test_no_quick_read_for_probe_or_full_data(
         request_job.recipe.data.split.validation = 0.0
     plan, _ = review(Fake().services, tmp_path, request_job)
     assert "training_groups" not in plan
+
+
+@pytest.mark.parametrize("model", ["Qwen/Qwen3-0.6B", "Qwen/Qwen3-1.7B"])
+@pytest.mark.parametrize("optim", ["adafactor", "adamw_torch"])
+@pytest.mark.parametrize("profile", ["quick", "development"])
+def test_custom_jobs(
+    tmp_path: Path, request_job: Request, model: str, optim: str, profile: str
+) -> None:
+    from gradient_gym.pipeline.builder import preview
+
+    api = Fake()
+    cfg = request_job.recipe.model_dump()
+    cfg["model"]["name"] = model
+    cfg["training"]["optimizer"] = optim
+    req = Request.model_validate(
+        {**request_job.model_dump(), "recipe": cfg, "profile": profile}
+    )
+    assert not preview(req.recipe, req.profile)["issues"]["training"]
+    plan, _ = review(api.services, tmp_path, req)
+    assert plan["recipe"]["training"]["optimizer"] == optim
+    if model.endswith("0.6B"):
+        req.stage = "evaluation"
+        with pytest.raises(ValueError, match="baseline"):
+            review(api.services, tmp_path, req)
+    assert not api.jobs and not api.writes
+
+
+def test_personal_destinations(
+    monkeypatch: pytest.MonkeyPatch, request_job: Request
+) -> None:
+    from gradient_gym.execution.providers.huggingface.hub import Hub
+
+    api = Fake()
+    monkeypatch.setattr(
+        api,
+        "list_models",
+        lambda **kw: [
+            Obj(id=name, private=True, siblings=files)
+            for name, files in [
+                ("tester/new", []),
+                ("tester/old", [Obj(rfilename="weights")]),
+                ("other/secret", []),
+            ]
+        ],
+        raising=False,
+    )
+    hub = Hub(api)
+    assert hub.destinations()["items"] == [
+        {"repo": "tester/new", "status": "empty"},
+        {"repo": "tester/old", "status": "occupied"},
+    ]
+    with pytest.raises(ValueError, match="personal"):
+        hub.destinations("other/secret")
+    assert hub.destinations("tester/new")["revision"]
+    assert not api.writes
+
+
+def test_remote_local_files_blocked_before_discovery(
+    tmp_path: Path, request_job: Request
+) -> None:
+    from gradient_gym.pipeline.builder import preview
+
+    request_job.recipe.data.dataset = "private.jsonl"
+    issues = preview(request_job.recipe, "quick")["issues"]["training"]
+    assert issues[0]["code"] == "dataset"
+    with pytest.raises(ValueError, match="cannot read local JSONL"):
+        review(Fake().services, tmp_path, request_job)

@@ -4,6 +4,8 @@ Use this directory for guides converted from **verified, user-accepted plans**. 
 
 ## How-to guides
 
+- [Set up Hugging Face Jobs credentials and private repository permissions](huggingface-credentials.md) — token checkboxes, local configuration and access recovery.
+
 - [Inspect MBPP traces, train a model and compare it with the base](mbpp-sft.md) — local Quick workflow using the dashboard or CLI.
 
 ## Publishing a guide

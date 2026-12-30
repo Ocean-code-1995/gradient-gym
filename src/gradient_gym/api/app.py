@@ -187,7 +187,9 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
         from gradient_gym.pipeline.builder import preview
 
         try:
-            return preview(recipe, profile)
+            return preview(
+                recipe, profile, load_recipe(Path("configs/experiments/mbpp-hf.yaml"))
+            )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
 

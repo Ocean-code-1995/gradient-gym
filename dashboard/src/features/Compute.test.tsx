@@ -1,3 +1,4 @@
+import { hourlyRate } from "./compute/ReviewedWeights";
 import { useMonitor } from "./compute/useMonitor";
 import { lossSeries } from "../charts/lossSeries";
 import { historySnapshot, reconcile } from "./runs/events";
@@ -216,7 +217,7 @@ it.each([true, false])(
           account: "test",
           credits: 10,
           sku: "a100-large",
-          hourly: 2,
+          hourly: 2.5,
           minutes: 30,
           estimate: null,
           exposure: 1,
@@ -240,7 +241,21 @@ it.each([true, false])(
           expires: now + (expired ? -1 : 300),
           stage: "training",
           repo: null,
-          recipe: config,
+          recipe: {
+            ...config,
+            training: {
+              ...config.training,
+              selection: expired
+                ? { strategy: "full" }
+                : {
+                    strategy: "saved",
+                    id: "98df4ca1" + "0".repeat(56),
+                    policy: { strategy: "spectrum", top_percent: 25 },
+                    trainable: 265682944,
+                    total: 596049920,
+                  },
+            },
+          },
           image: "img",
         });
       start();
@@ -249,7 +264,18 @@ it.each([true, false])(
       });
     });
     render(
-      <Compute config={config} profile="quick" token="x" open={vi.fn()} />,
+      <Compute
+        config={{
+          ...config,
+          artifacts: {
+            ...config.artifacts,
+            model: { repository: "test/empty", visibility: "private" },
+          },
+        }}
+        profile="quick"
+        token="x"
+        open={vi.fn()}
+      />,
       { wrapper: wrapper() },
     );
     const review = screen.getByText("Review training cost");
@@ -257,6 +283,15 @@ it.each([true, false])(
     fireEvent.click(review);
     const confirm = await screen.findByText("Submit training job · paid");
     expect(screen.getByText(/validation every 3 updates/)).toBeTruthy();
+    expect(screen.getByText("$2.50/h")).toBeTruthy();
+    if (expired) expect(screen.getByText(/Full weights/)).toBeTruthy();
+    else {
+      expect(screen.getByText(/Spectrum · top 25%/)).toBeTruthy();
+      expect(screen.getByText("98df4ca1")).toBeTruthy();
+      expect(
+        screen.getByText(/265,682,944 of 596,049,920 trainable · 44.6%/),
+      ).toBeTruthy();
+    }
     fireEvent.click(confirm);
     await screen.findByRole("alert");
     expect(!confirm.isConnected || confirm.hasAttribute("disabled")).toBe(true);
@@ -415,4 +450,27 @@ it("keeps a delayed Jobs poll scoped to the previous run", async () => {
   });
   expect(hook.result.current.data?.state).toBe("RUNNING");
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("preserves fractional-cent rates while dropping extra zeros", () => {
+  expect(hourlyRate(2.5)).toBe("$2.50/h");
+  expect(hourlyRate(0.805)).toBe("$0.805/h");
+});
+
+it("shows the remote verification failure in the run alert", () => {
+  const run = record("failed-run");
+  run.status = "failed";
+  run.error = "HF job ERROR during weight sampling; inspect provider logs";
+  render(
+    <Results
+      run={run}
+      active={false}
+      theme="dark"
+      token="x"
+      resume={vi.fn()}
+      retest={vi.fn()}
+    />,
+    { wrapper: wrapper() },
+  );
+  expect(screen.getByRole("alert").textContent).toBe(run.error);
 });

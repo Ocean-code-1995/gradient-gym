@@ -333,3 +333,7 @@ header {
 .compute summary {
   overflow-wrap: anywhere;
 }
+.destination { overflow-wrap: anywhere; }
+.destination label { margin-block: 12px; }
+.destination button { margin-block: 4px; }
+.destination button[aria-pressed="true"] { color: var(--mint); border-color: var(--mint); }

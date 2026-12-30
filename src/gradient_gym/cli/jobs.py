@@ -11,7 +11,9 @@ from gradient_gym.artifacts.layout import ROOT, locate
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import events, read
 from gradient_gym.config.models.recipe import Recipe, load_recipe
-from gradient_gym.execution.providers.huggingface import client
+from gradient_gym.execution.providers.huggingface import client, readiness
+from gradient_gym.execution.providers.huggingface.hub import Hub
+from gradient_gym.pipeline.provisioning import Provisioning
 from gradient_gym.pipeline.quotes import Request, review
 from gradient_gym.pipeline.remote import submit_remote, sync
 from gradient_gym.pipeline.remote_results import download
@@ -27,7 +29,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="gradient-gym jobs")
     parser.add_argument(
         "operation",
-        choices=["catalog", "review", "start", "sync", "watch", "download", "cancel"],
+        choices=[
+            "credentials",
+            "create-repo",
+            "catalog",
+            "review",
+            "start",
+            "sync",
+            "watch",
+            "download",
+            "cancel",
+        ],
     )
     parser.add_argument(
         "target",
@@ -44,8 +56,32 @@ def main() -> None:
     args = parser.parse_args()
     root = args.output_dir.expanduser().resolve()
     out = Console(markup=False)
-    api = client()
     try:
+        if args.operation == "credentials":
+            out.print(readiness(True))
+            return
+        api = client()
+        if args.operation == "create-repo":
+            if not args.target or not isinstance(api.repository, Hub):
+                parser.error("Provide a personal model name without owner")
+            approvals = Provisioning()
+            proposal = approvals.review(api.repository, str(root), args.target)
+            repo = proposal["repo"]
+            out.print(
+                "Private Hub model only; no job. Future training workers receive this writer including any creation rights."
+            )
+            phrase = "CREATE " + repo
+            if input(f"Type {phrase} to confirm: ") != phrase:
+                parser.error("Cancelled")
+            outcome = approvals.confirm(
+                api.repository, str(root), repo, proposal["ticket"]
+            )
+            out.print(outcome)
+            if outcome["state"] != "ready":
+                parser.error(
+                    "Check the exact repository and access before proceeding. Do not retry blindly."
+                )
+            return
         if args.operation == "catalog":
             out.print(api.discovery.catalog().model_dump())
             return
@@ -63,6 +99,10 @@ def main() -> None:
             if args.hardware or args.timeout:
                 raw = cfg.model_dump()
                 stage = raw["execution"]["evaluation" if source else "training"]
+                if not stage:
+                    raise ValueError(
+                        "Configure hardware for this stage before overriding it"
+                    )
                 if args.hardware:
                     stage["hardware"] = args.hardware
                 if args.timeout:

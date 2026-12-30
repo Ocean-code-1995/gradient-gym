@@ -56,7 +56,7 @@ def upload(folder: Path, job: Row, secret: str, path: Path) -> Row:
 
 
 def main() -> None:
-    """Reuse preparation and full SFT without calling the Docker scorer."""
+    """Reuse preparation and selected SFT without calling the Docker scorer."""
     import torch
     import trl
 
@@ -65,6 +65,10 @@ def main() -> None:
     cfg = Recipe.model_validate(job["recipe"])
     if cfg.execution.provider != "huggingface":
         raise ValueError("Expected a reviewed Hugging Face Jobs recipe")
+    from gradient_gym.execution.capabilities import remote_issues
+
+    if issues := remote_issues(cfg, job["profile"])[job["stage"]]:
+        raise ValueError(issues[0]["reason"])
     placement = Execution(device="cuda")
     if job["stage"] == "training" and not secret:
         raise ValueError("Missing output credential")

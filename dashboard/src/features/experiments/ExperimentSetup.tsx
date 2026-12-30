@@ -1,7 +1,9 @@
-import { BuilderSummary } from "./BuilderSummary";
+import { StartingWeights } from "./StartingWeights";
+import { OutputLabel, withLabel } from "./OutputLabel";
+import { BuilderSummary, useBuilder } from "./BuilderSummary";
 import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { api, rootID } from "../../api/client";
+import { api, rootID, type jobs } from "../../api/client";
 import { named } from "../Selections";
 import { saved } from "../useEditor";
 import { z } from "zod";
@@ -13,6 +15,8 @@ import type { useExperimentDraft } from "./useExperimentDraft";
 import type { useExperimentSubmission } from "./useExperimentSubmission";
 
 export function ExperimentSetup({
+  rows,
+  continueRun,
   draft,
   submission,
   local,
@@ -20,6 +24,8 @@ export function ExperimentSetup({
   open,
   token,
 }: {
+  rows: z.infer<typeof jobs>;
+  continueRun: (r: Recipe) => void;
   draft: ReturnType<typeof useExperimentDraft>;
   submission: ReturnType<typeof useExperimentSubmission>;
   local: Recipe;
@@ -29,6 +35,10 @@ export function ExperimentSetup({
 }) {
   const { profile, cloud, choose, invalid, change, yaml } = draft;
   const config = draft.config ?? local;
+  const preview = useBuilder(config, profile, token, !invalid);
+  const issues = preview.data?.issues;
+  const differences = preview.data?.deviations ?? [];
+  const reference = !!config.evaluation && cloud;
   const choices = useQuery({
     queryKey: ["selections", rootID],
     queryFn: () => api("selections", z.array(named)),
@@ -42,9 +52,7 @@ export function ExperimentSetup({
       <fieldset disabled={invalid}>
         <Identity config={config} change={change} />
       </fieldset>
-      {!invalid && (
-        <BuilderSummary config={config} profile={profile} token={token} />
-      )}
+      {!invalid && <BuilderSummary config={config} preview={preview} />}
       <section>
         <header>
           <h2>
@@ -53,18 +61,52 @@ export function ExperimentSetup({
           <b>01 / Configure</b>
         </header>
         <fieldset className="setup-fields" disabled={invalid}>
-          <label>
-            Checkpoint name
-            <input
-              value={String(config.artifacts.checkpoint_name ?? "")}
-              placeholder="Defaults to run label"
-              onChange={(e) =>
-                change(
-                  (c) => (c.artifacts.checkpoint_name = e.target.value || null),
+          <OutputLabel config={config} change={change} />
+          <StartingWeights
+            config={config}
+            change={change}
+            load={continueRun}
+            rows={rows}
+            token={token}
+            open={open}
+            models={preview.data?.models ?? [config.model.name]}
+          />
+          <details>
+            <summary>
+              {reference && preview.data && !differences.length
+                ? "Course reference"
+                : "Custom experiment"}{" "}
+              · Compare with course reference
+            </summary>
+            <p>
+              Qwen3-1.7B · Full SFT · AdamW · MBPP teacher traces · HF Jobs.
+              Reference settings do not establish certificate eligibility.
+            </p>
+            <p>
+              Different inputs:{" "}
+              {preview.data ? differences.join(", ") || "None" : "Checking…"}
+            </p>
+            <button
+              onClick={() => {
+                if (
+                  !confirm(
+                    "Replace starting weights, selection, data, optimizer, schedule, seed and compute with the HF course reference? This resets the private destination and keeps your experiment and manual label.",
+                  )
                 )
-              }
-            />
-          </label>
+                  return;
+                const next = structuredClone(remote);
+                next.experiment = {
+                  ...config.experiment,
+                  seed: remote.experiment.seed,
+                };
+                next.artifacts.checkpoint_name =
+                  config.artifacts.checkpoint_name;
+                draft.load(next, "quick");
+              }}
+            >
+              Apply course reference
+            </button>
+          </details>
           {Boolean(config.model.parent) && (
             <p>
               Continuing from verified checkpoint · local full SFT only · new
@@ -79,19 +121,18 @@ export function ExperimentSetup({
                 aria-pressed={cloud === !!i}
                 className={cloud === !!i ? "selected" : ""}
                 onClick={() => {
-                  if (i && (low || config.model.name !== "Qwen/Qwen3-1.7B")) {
-                    warn(
-                      "Select Qwen3-1.7B and AdamW before switching to HF Jobs.",
-                    );
-                    return;
-                  }
                   warn("");
                   if (cloud !== !!i)
                     change((c) => {
                       const preset = i ? remote : local;
                       c.execution = structuredClone(preset.execution);
-                      c.artifacts.model = preset.artifacts.model;
-                      c.evaluation = preset.evaluation;
+                      c.artifacts.model = i
+                        ? {
+                            repository: "YOUR_USERNAME/choose-new-output",
+                            visibility: "private",
+                          }
+                        : null;
+                      c.evaluation = null;
                       c.artifacts.save = structuredClone(preset.artifacts.save);
                     });
                 }}
@@ -100,6 +141,30 @@ export function ExperimentSetup({
               </button>
             ))}
           </div>
+          {cloud && profile === "quick" && (
+            <p>
+              Quick uses real remote compute only after paid confirmation. Smoke
+              is local only.
+            </p>
+          )}
+          {cloud && (
+            <label>
+              <input
+                type="checkbox"
+                checked={!!config.evaluation}
+                disabled={
+                  issues?.evaluation.some((i) => i.code !== "protocol") &&
+                  !config.evaluation
+                }
+                onChange={(e) =>
+                  change((c) => {
+                    c.evaluation = e.target.checked ? remote.evaluation : null;
+                  })
+                }
+              />{" "}
+              Configure separate Fundamentals evaluation
+            </label>
+          )}
           <div className="group">
             {(cloud
               ? ["quick", "development"]
@@ -120,14 +185,16 @@ export function ExperimentSetup({
               : profile === "quick"
                 ? "Limited training and validation groups · review the schedule before launch"
                 : "All grouped tasks · validation follows the configured split"}
-            {cloud && " · Course evaluation requires separate approval"}
+            {cloud &&
+              config.evaluation &&
+              !issues?.evaluation.length &&
+              " · Course evaluation requires separate approval"}
           </p>
           <h3>Model, training data and optimization</h3>
           <div className="grid">
             <label>
               Optimizer
               <select
-                disabled={cloud}
                 value={low ? "adafactor" : "adamw_torch"}
                 onChange={(e) =>
                   change((c) => {
@@ -155,31 +222,7 @@ export function ExperimentSetup({
                 }
               />
             </label>
-            <label>
-              Base model
-              <select
-                disabled={cloud || Boolean(config.model.parent)}
-                value={config.model.name}
-                onChange={(e) =>
-                  change((c) => {
-                    if (
-                      selected &&
-                      !confirm(
-                        "Changing the model clears this selection. Continue?",
-                      )
-                    )
-                      return;
-                    c.training.selection = { strategy: "full" };
-                    c.model.name = e.target.value;
-                    c.model.revision = "main";
-                  })
-                }
-              >
-                {["Qwen/Qwen3-1.7B", "Qwen/Qwen3-0.6B"].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
+
             <label>
               Dataset · MBPP course or JSONL under data/
               <input
@@ -268,6 +311,14 @@ export function ExperimentSetup({
                 onChange={(e) => {
                   const s = choices.data?.find((x) => x.id === e.target.value);
                   change((c) => {
+                    if (
+                      selected &&
+                      s?.id !== selected.id &&
+                      !confirm(
+                        "Replace the current selection and its starting weights?",
+                      )
+                    )
+                      return;
                     c.training.selection = s
                       ? { strategy: "saved", ...saved.parse(s) }
                       : { strategy: "full" };
@@ -342,7 +393,8 @@ export function ExperimentSetup({
           <Compute
             generation={draft.generation}
             change={change}
-            config={config}
+            config={withLabel(config)}
+            blocked={!issues || issues.training.length > 0}
             profile={profile}
             token={token}
             open={open}
@@ -358,7 +410,7 @@ export function ExperimentSetup({
                   <button
                     disabled={busy || invalid || profile === "smoke"}
                     key={a}
-                    onClick={() => void check(a, config, profile)}
+                    onClick={() => void check(a, withLabel(config), profile)}
                   >
                     {a}
                   </button>
@@ -367,7 +419,7 @@ export function ExperimentSetup({
               <button
                 disabled={busy || invalid}
                 className="primary"
-                onClick={() => void check("run", config, profile)}
+                onClick={() => void check("run", withLabel(config), profile)}
               >
                 Review {profile} <ArrowRight size={15} />
               </button>

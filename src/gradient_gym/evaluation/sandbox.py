@@ -8,6 +8,8 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from gradient_gym.config import child_environment
+
 IMAGE = "python:3.11-slim"
 # All model code runs inside the container. No mounts or environment forwarding.
 WORKER = r"""
@@ -32,6 +34,7 @@ def image_id() -> str:
         raise RuntimeError("Install Docker for isolated evaluation")
     p = subprocess.run(
         ["docker", "image", "inspect", "--format", "{{.Id}}", IMAGE],
+        env=child_environment(),
         check=False,
         capture_output=True,
         text=True,
@@ -118,7 +121,9 @@ def isolated(image: str) -> Iterator[Session]:
         "-c",
         WORKER,
     ]
-    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+    with subprocess.Popen(
+        args, env=child_environment(), stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    ) as proc:
         try:
             s = Session(proc)
             if not s.execute("pass")[0]:
@@ -132,6 +137,7 @@ def isolated(image: str) -> Iterator[Session]:
             except subprocess.TimeoutExpired:
                 subprocess.run(
                     ["docker", "rm", "-f", name],
+                    env=child_environment(),
                     timeout=10,
                     check=False,
                     capture_output=True,

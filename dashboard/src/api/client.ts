@@ -153,6 +153,7 @@ const remote = z.object({
 });
 /** Parse run detail and action restrictions. History ordering is checked separately. */
 export const run = job.extend({
+  course_blocker: str.optional(),
   actions: z.object({
     resume: str.nullable(),
     evaluate: str.nullable(),

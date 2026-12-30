@@ -238,9 +238,11 @@ class SupervisedFineTuning(TrainingMethod):
                 )
         with phase(path, "trainer_initialization", "setup"):
             trainer = self._initialize_sft_trainer(context, model, tok, data)
-        before = _probe_batch(context, model, trainer, data["partitions"]["train"])
-        trainer.create_optimizer()
-        verify_optimizer(model, trainer.optimizer)
+        with phase(path, "gradient_preflight"):
+            before = _probe_batch(context, model, trainer, data["partitions"]["train"])
+        with phase(path, "optimizer_verification"):
+            trainer.create_optimizer()
+            verify_optimizer(model, trainer.optimizer)
         start = time.monotonic()
         with phase(path, "optimization", "training"):
             output = trainer.train()
@@ -251,7 +253,8 @@ class SupervisedFineTuning(TrainingMethod):
             trainer.evaluate()
         if not output.global_step:
             raise ValueError("No steps")
-        evidence = verify_updates(model, before)
+        with phase(path, "update_verification", "training"):
+            evidence = verify_updates(model, before)
         _record_parameters(
             path, model, {**evidence, "selection_id": selection.get("id")}
         )
@@ -288,7 +291,8 @@ def _probe_batch(
         raise ValueError("Nonfinite preflight loss or gradient")
     from gradient_gym.selection.verification import probes
 
-    before = probes(model)
+    with phase(context.path, "weight_sampling"):
+        before = probes(model)
     model.zero_grad(set_to_none=True)
     del loss, batch
     if model.device.type == "mps":

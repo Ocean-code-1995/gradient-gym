@@ -28,6 +28,8 @@ from gradient_gym.pipeline import worker as local_worker
     ("provider", "failure"),
     [
         ("huggingface", None),
+        ("huggingface", "spectrum"),
+        ("huggingface", "random"),
         ("huggingface", "upload"),
         ("huggingface", "revision"),
         ("huggingface", "count"),
@@ -55,6 +57,28 @@ def test_training_worker(
     local = load_recipe(Path("configs/experiments/mbpp-sft.yaml"))
     local.training = recipe.training
     recipe.model.revision = "a" * 40
+    if failure in ("spectrum", "random"):
+        from gradient_gym.artifacts.storage import digest
+        from gradient_gym.config.models.recipe import SavedSelection
+
+        recipe.model.name = "Qwen/Qwen3-0.6B"
+        recipe.evaluation = None
+        recipe.training.optimizer = (
+            "adafactor" if failure == "random" else "adamw_torch"
+        )
+        mask = {
+            "model": recipe.model.name,
+            "revision": recipe.model.revision,
+            "names": ["weight"],
+            "shapes": {"weight": [1, 1]},
+            "trainable": 1,
+            "total": 2,
+            "policy": {"strategy": failure},
+            "mask": "f" * 64,
+        }
+        recipe.training.selection = SavedSelection.model_validate(
+            {**mask, "id": digest(mask), "strategy": "saved"}
+        )
     recipe.data.revision = "d" * 40
     local.model.revision = recipe.model.revision
     assert recipe.artifacts.model is not None
@@ -189,6 +213,7 @@ def test_training_worker(
         eval_dataset: Iterable[object],
         **kwargs: object,
     ) -> Obj:
+        assert args.optim == recipe.training.optimizer
         assert args.max_steps == 10 and args.eval_steps == 2
 
         def dataset(name: str) -> list[dict[str, list[int]]]:
@@ -224,7 +249,11 @@ def test_training_worker(
             },
             compute_loss=lambda *_: model(torch.ones(1, 1)).sum(),
             create_optimizer=lambda: None,
-            optimizer=Obj(param_groups=[{"params": list(model.parameters())}]),
+            optimizer=Obj(
+                param_groups=[
+                    {"params": [p for p in model.parameters() if p.requires_grad]}
+                ]
+            ),
             train=run,
         )
 
@@ -304,6 +333,15 @@ def test_training_worker(
     from gradient_gym.execution.contracts import validate_receipt
 
     validate_receipt(job, receipts[0])
+    if failure in ("spectrum", "random"):
+        import copy
+
+        from gradient_gym.execution.contracts import ReceiptError
+
+        wrong = copy.deepcopy(receipts[0])
+        wrong["metadata"]["training/parameters.json"]["trainable_count"] = 2
+        with pytest.raises(ReceiptError, match="selection"):
+            validate_receipt(job, wrong)
     assert receipts[0]["metadata"]["training/performance.json"]["weight_update"]
     kinds = [e.get("kind") for e in receipts[0]["events"]]
     assert "optimization_completed" in kinds
