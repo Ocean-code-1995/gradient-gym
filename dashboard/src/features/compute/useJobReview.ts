@@ -1,3 +1,4 @@
+import { design, type Pair } from "../evaluation/workspace/ModelPicker";
 import { trainingSnapshot } from "../training/identity/runNaming";
 import { useLayoutEffect, useState, useRef } from "react";
 import { z } from "zod";
@@ -7,6 +8,7 @@ import { reserve, clear, usePending } from "./PendingAttempt";
 
 type Stage = "evaluation" | "training" | "probe";
 type Request = {
+  benchmark?: Pair | undefined;
   stage: Stage;
   recipe: Recipe;
   profile: string;
@@ -14,7 +16,16 @@ type Request = {
   key: string;
   issued: number;
 };
-type Reviewed = { request: Request; plan: z.infer<typeof quote> };
+const localQuote = z.object({
+  key: z.string(),
+  approval: z.string(),
+  expires: z.number(),
+  design,
+});
+type Reviewed = {
+  request: Request;
+  plan: z.infer<typeof quote> | z.infer<typeof localQuote>;
+};
 
 /**
  * Keep preview separate from paid confirmation. Draft changes invalidate the
@@ -29,7 +40,9 @@ export function useJobReview(
   generation: number,
   token: string,
   open: (key: string) => void,
+  benchmark?: Pair,
 ) {
+  const local = !!benchmark && config.execution.provider === "local";
   const pending = usePending();
   const [review, set] = useState<Reviewed>();
   const [error, warn] = useState("");
@@ -41,6 +54,7 @@ export function useJobReview(
     profile,
     source,
     generation,
+    benchmark,
     config,
   ]);
   function reset() {
@@ -73,6 +87,7 @@ export function useJobReview(
     update("review");
     const request: Request = {
       stage,
+      benchmark,
       recipe: stage === "training" ? trainingSnapshot(config) : config,
       profile,
       source: source ?? null,
@@ -80,12 +95,16 @@ export function useJobReview(
       issued: Math.floor(Date.now() / 1000),
     };
     try {
-      const plan = await api("jobs/review", quote, request, token);
+      const plan = local
+        ? await api("benchmark/local-review", localQuote, request, token)
+        : await api("jobs/review", quote, request, token);
       if (
         plan.key !== request.key ||
-        plan.stage !== stage ||
-        plan.source !== request.source ||
-        plan.profile !== profile
+        !!benchmark !== !!plan.design ||
+        ("stage" in plan &&
+          (plan.stage !== stage ||
+            plan.source !== request.source ||
+            plan.profile !== profile))
       )
         throw Error("Quote does not match this request.");
       if (current === version.current) set({ request, plan });
@@ -108,7 +127,7 @@ export function useJobReview(
     try {
       reserve(request.key);
       await api(
-        "jobs/start",
+        local ? "benchmark/local-start" : "jobs/start",
         z.object({ id: z.literal(request.key) }),
         { request, approval: plan.approval },
         token,
