@@ -6,6 +6,9 @@ export const labels = {
   peak: "Peak GiB ↓",
   throughput: "Samples/s ↑",
   parameters: "Trainable parameters",
+  adapter_mb: "Adapter files (MB)",
+  merged_mb: "Merged weights (MB)",
+  export_seconds: "Adapter export + verification (s)",
   estimate: "HF estimated USD ↓",
 };
 export type Axis = keyof typeof labels;
@@ -16,6 +19,7 @@ export const report = z.object({
   rows: z.array(
     z.object({
       id: z.string(),
+      strategy: z.string().optional(),
       run_id: z.string().optional(),
       reason: z.string().nullable(),
       status: z.string(),

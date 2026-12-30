@@ -155,11 +155,49 @@ def test_fail_closed(
     assert not api.writes and not api.jobs
 
 
-@pytest.mark.parametrize("known", [True, False])
+@pytest.mark.parametrize(
+    ("known", "lora"), [(True, False), (False, False), (True, True)]
+)
 def test_backfill_and_evaluate(
-    tmp_path: Path, request_job: Request, known: bool, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    request_job: Request,
+    known: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    lora: bool,
 ) -> None:
     api = Fake()
+    if lora:
+        from gradient_gym.config.models.lora import LoRA, Targets
+        from gradient_gym.selection.lora import resolve
+
+        cfg = request_job.recipe
+        cfg.model.revision = "a" * 40
+        target = "model.layers.0.self_attn.q_proj"
+        policy = LoRA(
+            strategy="lora",
+            rank=4,
+            alpha=8,
+            dropout=0.0,
+            targets=Targets(paths=[target]),
+        )
+        report = resolve(
+            cfg.model.name,
+            cfg.model.revision,
+            [
+                {
+                    "name": target + ".weight",
+                    "shape": [16, 16],
+                    "family": "q_proj",
+                    "count": 256,
+                }
+            ],
+            policy,
+        )
+        policy.fingerprint = report["fingerprint"]
+        cfg.training.selection = policy
+        monkeypatch.setattr(
+            "gradient_gym.pipeline.lora_preview.preview", lambda *_: report
+        )
     from gradient_gym.config import profiles
 
     original = profiles.QUICK
@@ -225,6 +263,36 @@ def test_backfill_and_evaluate(
         "seconds": 60,
         "parameters": 1700000000,
     }
+    if lora:
+        api.files["tokenizer.json"] = b"{}"
+        api.outputs["files"]["tokenizer.json"] = hashlib.sha256(b"{}").hexdigest()
+        files = {
+            "adapter_model.safetensors": b"factor",
+            "adapter_config.json": json.dumps(
+                {
+                    "base_model_name_or_path": cfg.model.name,
+                    "revision": cfg.model.revision,
+                    "r": 4,
+                    "lora_alpha": 8,
+                    "target_modules": [target],
+                }
+            ).encode(),
+        }
+        api.files.update({"adapter/" + k: v for k, v in files.items()})
+        report.update(
+            adapter_bytes=sum(map(len, files.values())),
+            files={k: hashlib.sha256(v).hexdigest() for k, v in files.items()},
+        )
+        api.outputs["metadata"]["training/adapter.json"] = report
+        api.outputs["metadata"]["training/parameters.json"] = {
+            "trainable_count": 128,
+            "trainable": [
+                f"base_model.model.{target}.lora_{factor}.default.weight"
+                for factor in "AB"
+            ],
+            "changed_samples": 1,
+            "frozen_checked": 1,
+        }
     info = sync(api.services, path)
     assert load_manifest(path).status == "succeeded"
     checkpoint = read(path / "checkpoints/manifest.json")
@@ -240,6 +308,10 @@ def test_backfill_and_evaluate(
         "gradient_gym.pipeline.quotes.course_group_count",
         lambda _: pytest.fail("Evaluation read training IDs"),
     )
+    if lora:
+        assert (
+            download(api.services, path, adapter=True) / "adapter_model.safetensors"
+        ).read_bytes() == b"factor"
     evaluation = Request(recipe=info["recipe"], stage="evaluation", source=key)
     quote, _ = review(api.services, tmp_path, evaluation)
     with pytest.raises(ValueError, match="Review again"):

@@ -1,6 +1,6 @@
 # 1.2.13 · PR 06 — Evaluation, comparison and workflow acceptance
 
-**Draft** · [Roadmap](../README.md#checkpoint-1213--lora-and-interactive-adapter-configuration) · [Architecture](../../architecture.md#lora-adaptation) · Requires [PR 05](05-checkpoints-and-jobs.plan.md)
+**Implemented · [#67](https://github.com/Ocean-code-1995/gradient-gym/pull/67) · manual acceptance pending** · [Roadmap](../README.md#checkpoint-1213--lora-and-interactive-adapter-configuration) · [Architecture](../../architecture.md#lora-adaptation) · Requires [PR 05](05-checkpoints-and-jobs.plan.md)
 
 ## Problem and outcome
 
@@ -88,7 +88,7 @@ tests/integration/                        synthetic comparison and fake Jobs
 
 ## Verification and handoff
 
-- [ ] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid jobs, Hub writes or downloads for acceptance.
+- [x] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid jobs, Hub writes or downloads for acceptance.
 - [ ] Complete the manual scenario above and request explicit user acceptance. Only then add “Evaluation, comparison and workflow acceptance” to the LoRA guide in the [handbook](../../handbook/README.md).
 
-Evidence: not run. Human acceptance: pending. Open questions: none blocking the proposed scope.
+Offline evidence: mock Jobs training, download and course evaluation; comparison and missing metric tests. Human acceptance pending. No live GPU run or Hub publication verified. Remaining checklist items are review criteria, not claims of manual verification.

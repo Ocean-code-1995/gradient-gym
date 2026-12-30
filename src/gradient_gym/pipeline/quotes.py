@@ -96,7 +96,21 @@ def resolve_inputs(api: Services, root: Path, req: Request, account: str) -> Row
             ):
                 raise ValueError("Evaluation must use the saved training configuration")
             extra.update(revision=pinned(saved["revision"]), files=saved["files"])
-            api.repository.files(repo, extra["revision"])
+            if cfg.training.selection.strategy == "lora":
+                from .adapter_files import check_adapter, verify_private
+                from .eligibility import _sealed_json
+                from .remote_results import validate_files
+
+                manifest = load_manifest(path)
+                metadata = {
+                    n: _sealed_json(path, path / n, manifest)
+                    for n in ("training/adapter.json", "training/parameters.json")
+                }
+                report = check_adapter(saved, metadata)
+                validate_files(api, saved)
+                verify_private(api, saved, report)
+            else:
+                api.repository.files(repo, extra["revision"])
         else:
             extra["initial"] = api.repository.output_revision(repo)
         cfg.model.revision = pinned(

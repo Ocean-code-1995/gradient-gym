@@ -214,7 +214,7 @@ The overview explains the current state; the existing timeline remains the durab
 
 ## LoRA adaptation
 
-**Planned · [Checkpoint 1.2.13](todos/README.md#checkpoint-1213--lora-and-interactive-adapter-configuration).** SFT defines the learning objective; LoRA defines how weights change. Full and saved-mask strategies train original parameters. LoRA freezes the base and adds trainable factors. Do not represent adapter parameters as an unfreeze mask or register another trainer.
+**Implemented · [Checkpoint 1.2.13](todos/README.md#checkpoint-1213--lora-and-interactive-adapter-configuration).** SFT defines the learning objective; LoRA defines how weights change. Full and saved-mask strategies train original parameters. LoRA freezes the base and adds trainable factors. Do not represent adapter parameters as an unfreeze mask or register another trainer.
 
 ```mermaid
 flowchart LR
@@ -231,7 +231,7 @@ flowchart LR
 - [Contract](todos/lora/01-configuration-and-budget.plan.md): config validates intent; selection resolves exact modules and unique counts. Pipeline binds the reviewed model revision, shapes, settings and digest. Workers recheck the loaded base. Metadata preview requires no Spectrum analysis.
 - [Training](todos/lora/02-peft-training.plan.md): lazy PEFT injection precedes trainer construction. Verify trainable identities, gradients, optimizer membership and changes. Keep the existing data, loss, device and lifecycle contracts.
 - [Explorer](todos/lora/03-matrix-explorer.plan.md) and [placement](todos/lora/04-placement-and-budget.plan.md): one draft drives both views. For frozen W₀ of shape m × n, B is m × r and A is r × n. The dashed ΔW = (α/r)BA has shape m × n. Only r changes both inner dimensions. Count r(m+n) added parameters per target. React owns gestures and inspection; backend validation governs review.
-- [Persistence and Jobs](todos/lora/05-checkpoints-and-jobs.plan.md): store the adapter with immutable base provenance and export a separately verified standalone candidate. Receipts identify both; existing checkpoint consumers receive only the merged model. No automatic training, upload or evaluation on preview.
+- [Persistence and Jobs](todos/lora/05-checkpoints-and-jobs.plan.md): store the adapter with immutable base provenance and export a separately verified standalone candidate. Receipts identify both; existing checkpoint consumers receive only the merged model. No automatic training, upload or evaluation on preview. Private exports keep standalone weights and tokenizer at the repository root, with PEFT files under `adapter/`. Local downloads separate `<run-id>` and `<run-id>-adapter`. `training/adapter.json` records the binding and measured sizes.
 - [Comparison](todos/lora/06-evaluation-and-comparison.plan.md): preserve model, task and protocol compatibility checks. Report measured efficiency separately from theoretical adapter size. Reuse generic run comparisons and require separate evaluation approval.
 
 ## Optional training dashboard

@@ -22,7 +22,7 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Next Run Detail step:** [1.2.12 · Live run monitoring and execution transparency](#checkpoint-1212--live-run-monitoring-and-execution-transparency) · Three PRs awaiting manual acceptance.
 
-**Next training strategy:** [1.2.13 · LoRA and interactive adapter configuration](#checkpoint-1213--lora-and-interactive-adapter-configuration) · Six draft PRs.
+**Training strategy:** [1.2.13 · LoRA and interactive adapter configuration](#checkpoint-1213--lora-and-interactive-adapter-configuration) · Six PRs · offline checks passed, manual acceptance pending.
 
 **Training UX:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six sequential PRs. Earlier manual acceptance remains independent.
 
@@ -191,7 +191,7 @@ Use offline replay for acceptance walkthroughs. No new paid job required. Keep h
 
 ## Checkpoint 1.2.13 — LoRA and interactive adapter configuration
 
-**Draft** · [Architecture](../architecture.md#lora-adaptation). Add LoRA alongside full fine-tuning and saved masks under SFT. Follow the sequence below; each plan owns its wireframes, proposed file tree and acceptance checklist.
+**Implemented · awaiting manual acceptance** · [Architecture](../architecture.md#lora-adaptation). Use LoRA alongside full fine-tuning and saved masks under SFT. Follow the sequence below; each plan owns its wireframes, proposed file tree and acceptance checklist.
 
 | PR | Plan | Outcome |
 | --- | --- | --- |
@@ -202,7 +202,7 @@ Use offline replay for acceptance walkthroughs. No new paid job required. Keep h
 | 05 | [Adapter checkpoints, merged export and Hugging Face Jobs](lora/05-checkpoints-and-jobs.plan.md) | Verify both artifacts before enabling supported local and remote training. |
 | 06 | [Evaluation, comparison and workflow acceptance](lora/06-evaluation-and-comparison.plan.md) | Compare compatible candidates against the same base using existing statistics. |
 
-PRs 01–04 are preview, fixture and draft work only. PR 05 enables verified training and artifact publication paths; PR 06 completes evaluation. Implementation, live Hub actions and paid runs require separate authorization. LoRA does not block the final certificate or depend on Runpod.
+PRs 01–04 are preview, fixture and draft work only. PR 05 enables verified training and artifact publication paths; PR 06 completes evaluation. Live Hub actions and paid runs require separate authorization. LoRA does not block the final certificate or depend on Runpod.
 
 Defer QLoRA, DoRA, rank-stabilized LoRA, per-layer ranks, automatic rank optimization, Spectrum-guided placement and new objectives.
 
@@ -273,7 +273,7 @@ Defer QLoRA, DoRA, rank-stabilized LoRA, per-layer ranks, automatic rank optimiz
 
 - [ ] Compare Spectrum against several seeded random selections matched by module family and trainable parameter count. Keep loss and data fixed. Report selection overhead and training time separately.
 
-- [ ] Implement [Checkpoint 1.2.13](#checkpoint-1213--lora-and-interactive-adapter-configuration), then compare Spectrum against full SFT and LoRA with the [same quality and efficiency measures](../certificate-1.md#experiment-record).
+- [ ] Manually validate [Checkpoint 1.2.13](#checkpoint-1213--lora-and-interactive-adapter-configuration), then compare Spectrum against full SFT and LoRA with the [same quality and efficiency measures](../certificate-1.md#experiment-record).
 
 - [ ] Use [pilot disagreement and power analysis](../statistical-evaluation.md#d-statistical-power-analysis) to plan task counts and cost. Freeze comparison families and non-inferiority margins.
 - [ ] Test Spectrum non-inferiority against the declared reference. Verify Holm and Benjamini–Hochberg adjustments on known examples and report the raw results alongside them.

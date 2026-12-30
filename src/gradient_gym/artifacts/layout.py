@@ -104,6 +104,7 @@ def file(path: Path, name: str) -> Path:
         "prepared.json": "data/prepared.json",
         "dataset-report.json": "data/quality.json",
         "split-manifest.json": "data/split.json",
+        "adapter.json": "training/adapter.json",
         "training.json": "training/performance.json",
         "candidate": "checkpoints/final",
         "resolved.json": "config/resolved.json",

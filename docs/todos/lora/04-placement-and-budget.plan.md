@@ -1,6 +1,6 @@
 # 1.2.13 · PR 04 — Adapter placement and model-wide budget
 
-**Draft** · [Roadmap](../README.md#checkpoint-1213--lora-and-interactive-adapter-configuration) · [Architecture](../../architecture.md#lora-adaptation) · Requires [PR 03](03-matrix-explorer.plan.md) · Next [PR 05](05-checkpoints-and-jobs.plan.md)
+**Implemented · [#65](https://github.com/Ocean-code-1995/gradient-gym/pull/65) · manual acceptance pending** · [Roadmap](../README.md#checkpoint-1213--lora-and-interactive-adapter-configuration) · [Architecture](../../architecture.md#lora-adaptation) · Requires [PR 03](03-matrix-explorer.plan.md) · Next [PR 05](05-checkpoints-and-jobs.plan.md)
 
 ## Problem and outcome
 
@@ -83,7 +83,7 @@ src/gradient_gym/pipeline/drafts.py     persistence and identity
 
 ## Verification and handoff
 
-- [ ] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid jobs, Hub writes or downloads for acceptance.
+- [x] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid jobs, Hub writes or downloads for acceptance.
 - [ ] Complete the manual scenario above and request explicit user acceptance. Only then add “Adapter placement and model-wide budget” to the LoRA guide in the [handbook](../../handbook/README.md).
 
-Evidence: not run. Human acceptance: pending. Open questions: none blocking the proposed scope.
+Offline evidence: target selection and budget fixtures. Human acceptance pending. No live GPU run or Hub publication verified. Remaining checklist items are review criteria, not claims of manual verification.

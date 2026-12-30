@@ -161,6 +161,8 @@ def details(path: Path) -> Row:
             row["training"] = Performance.model_validate(training).model_dump(
                 exclude_unset=True
             )
+    if adapter := _optional_record(path, "adapter.json"):
+        row["adapter"] = adapter
     if resolved := _optional_record(path, "resolved.json"):
         with suppress(ValueError):
             row["resolved"] = Recipe.model_validate(resolved).model_dump()
