@@ -27,6 +27,19 @@ const contract = z.object({
   batch: z.number(),
 });
 
+/** Validate a proposed editor state without acquiring resources. */
+export function validateBuilder(
+  config: Recipe,
+  profile: string,
+  token: string,
+) {
+  return api(
+    "builder?profile=" + encodeURIComponent(profile),
+    contract,
+    config,
+    token,
+  );
+}
 export function useBuilder(
   config: Recipe,
   profile: string,
@@ -36,7 +49,7 @@ export function useBuilder(
   return useQuery({
     enabled,
     queryKey: ["builder", rootID, profile, config],
-    queryFn: () => api("builder?profile=" + profile, contract, config, token),
+    queryFn: () => validateBuilder(config, profile, token),
     retry: false,
   });
 }
