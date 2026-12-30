@@ -1,3 +1,5 @@
+import { MatrixExplorer } from "../strategies/lora/MatrixExplorer";
+import { adapter } from "../strategies/lora/contract";
 import { StrategySelector } from "../strategies/StrategySelector";
 import { StartingWeights } from "../../experiments/StartingWeights";
 import type { ComponentProps } from "react";
@@ -11,6 +13,7 @@ type Props = ComponentProps<typeof StartingWeights> & {
 /** Keep source and trainable mask tied to the same revision. */
 export function ModelStep(props: Props) {
   const { config, items, loading, error } = props;
+  const lora = adapter.safeParse(config.training.selection).data;
   const mask = saved.safeParse(config.training.selection).data;
   const stored = items.find((s) => s.id === mask?.id);
   return (
@@ -18,6 +21,7 @@ export function ModelStep(props: Props) {
       <StrategySelector {...props} />
       <section>
         <StartingWeights {...props} />
+        {lora && <MatrixExplorer {...props} value={lora} />}
         {mask && (
           <>
             <p>

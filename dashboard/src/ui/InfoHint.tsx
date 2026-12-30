@@ -1,6 +1,7 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  lora: "The base stays frozen. Drag B horizontally or A vertically to change their shared rank. Dashed ΔW is an implicit update, not another trained matrix.",
   experiment:
     "Groups related runs in this output root. Choose a previous group or type a new name.",
   runName:

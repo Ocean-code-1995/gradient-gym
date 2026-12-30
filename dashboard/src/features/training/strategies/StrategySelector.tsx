@@ -1,3 +1,4 @@
+import { adapter, balanced } from "./lora/contract";
 import { useRef, useState } from "react";
 import type { Recipe } from "../../../api/client";
 import { saved } from "../../useEditor";
@@ -40,6 +41,8 @@ export function StrategySelector({
   loading: boolean;
   error: boolean;
 }) {
+  const lora = adapter.safeParse(config.training.selection).data;
+  const pinned = /^[a-f0-9]{40}$/.test(String(config.model.revision));
   const current = saved.safeParse(config.training.selection).data;
   const active = current ? group(current) : "full";
   const [filter, setFilter] = useState<Strategy>("spectrum");
@@ -48,12 +51,13 @@ export function StrategySelector({
     (s) => !s.label?.archived && group(s) === filter,
   );
   function apply(s?: Named) {
-    if (current?.id === s?.id) {
+    if (!lora && current?.id === s?.id) {
       dialog.current?.close();
       return;
     }
     if (
-      (current ||
+      (lora ||
+        current ||
         (s &&
           (config.model.name !== s.model ||
             config.model.revision !== s.revision))) &&
@@ -91,7 +95,7 @@ export function StrategySelector({
           <button
             key={id}
             type="button"
-            aria-pressed={active === id}
+            aria-pressed={!lora && active === id}
             disabled={Boolean(config.model.parent) && id !== "full"}
             onClick={() => {
               if (id === "full") {
@@ -109,11 +113,30 @@ export function StrategySelector({
             <span>{description}</span>
           </button>
         ))}
+        <button
+          type="button"
+          disabled={!pinned || !!config.model.parent}
+          aria-pressed={!!lora}
+          onClick={() => {
+            if (
+              !lora &&
+              (!current || confirm("Replace the saved mask with LoRA?"))
+            )
+              change((c) => {
+                c.training.selection = balanced;
+              });
+          }}
+        >
+          <strong>LoRA adapters</strong>
+          <span>Train low-rank factors on a frozen base.</span>
+        </button>
       </div>
       <p>
         {config.model.parent
           ? "Continuing a checkpoint supports local full SFT only."
-          : "LoRA adapters · planned"}
+          : !pinned
+            ? "For LoRA, select a downloaded revision under Starting weights."
+            : "LoRA · preview only"}
       </p>
       <dialog ref={dialog} aria-labelledby="strategy-title">
         <h2 id="strategy-title">

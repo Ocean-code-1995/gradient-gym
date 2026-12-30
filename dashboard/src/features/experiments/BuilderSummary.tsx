@@ -2,6 +2,7 @@ import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Recipe, rootID } from "../../api/client";
 import { effectiveProfile, profileSummary } from "../../profiles";
+import { adapter } from "../training/strategies/lora/contract";
 import { saved } from "../useEditor";
 const issue = z.object({
   field: z.string(),
@@ -66,7 +67,9 @@ export function BuilderSummary({
             " trainable · " +
             ((100 * selected.trainable) / selected.total).toFixed(1) +
             "%"
-          : "Full weights"}
+          : adapter.safeParse(config.training.selection).success
+            ? "LoRA adapters"
+            : "Full weights"}
       </p>
       <details
         open={
