@@ -37,6 +37,8 @@ Runs stay under `runs/` (ignored by Git). Use `gradient-gym evaluate --run ID --
 
 ## Remote training
 
+Start with [Hugging Face token permissions and private repository setup](docs/handbook/huggingface-credentials.md).
+
 Run `uv run --no-sync gradient-gym doctor --remote` to validate settings only, or `uv run --no-sync gradient-gym jobs --help` to explore the CLI. Neither submits work. [Hugging Face Jobs](docs/todos/huggingface-jobs.plan.md) requires separate approval for each paid stage. Runpod, DPO, distillation and Spectrum selection are [future work](docs/todos/README.md).
 
 ## Documentation
