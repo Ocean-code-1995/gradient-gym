@@ -1,3 +1,4 @@
+import { RunOverview } from "./compute/monitoring/RunOverview";
 import { hourlyRate } from "./compute/ReviewedWeights";
 import { useMonitor } from "./compute/useMonitor";
 import { lossSeries } from "../charts/lossSeries";
@@ -105,6 +106,91 @@ function record(id: string): Run {
     ],
   };
 }
+it("separates queue, stale sync, validation and publication from completion", () => {
+  const run = record("progress");
+  const r = run.remote;
+  if (!r) throw Error("missing remote");
+  run.events = [];
+  Object.assign(r, {
+    state: "SCHEDULING",
+    reason: "hardware_pending",
+    submitted_at: 1000,
+    observed: 1203,
+  });
+  const view = () => (
+    <RunOverview
+      run={run}
+      active={run.status === "running"}
+      interrupted={false}
+    />
+  );
+  const ui = render(view());
+  screen.getByText(/Waiting for requested hardware/);
+  screen.getByText("Queue 03:23");
+  screen.getByText(/Stale/);
+  Object.assign(r, {
+    state: "RUNNING",
+    started_at: 1203,
+    observed: Date.now() / 1000,
+    effective: { max_steps: 10, eval_steps: 2 },
+  });
+  ui.rerender(view());
+  screen.getByText("Waiting for first worker report");
+  const emit = (kind: string) =>
+    run.events.push({
+      run_id: run.id,
+      version: 1,
+      stage: "training",
+      id: run.events.length + 1,
+      kind,
+    });
+  emit("weight_loading_started");
+  ui.rerender(view());
+  expect(screen.getByRole("status").textContent).toContain(
+    "Loading model weights",
+  );
+  emit("optimization_started");
+  run.events.push(
+    {
+      run_id: run.id,
+      version: 1,
+      id: 3,
+      stage: "training",
+      step: 4,
+      eval_loss: 0,
+    },
+    {
+      run_id: run.id,
+      version: 1,
+      id: 4,
+      stage: "training",
+      step: 6,
+      loss: 0.2,
+    },
+  );
+  ui.rerender(view());
+  screen.getByText("Next validation: step 8");
+  screen.getByText("Validation 0.0000 @ 4");
+  expect(screen.getByRole("progressbar").getAttribute("value")).toBe("6");
+  emit("validation_first_batch");
+  ui.rerender(view());
+  expect(screen.getByRole("status").textContent).toBe("Validating");
+  emit("validation_completed");
+  emit("optimization_completed");
+  emit("checkpoint_upload_started");
+  ui.rerender(view());
+  expect(screen.getByRole("status").textContent).toContain("Uploading");
+  r.cancel_pending = true;
+  ui.rerender(view());
+  screen.getByText("Cancellation requested");
+  r.state = "COMPLETED";
+  ui.rerender(view());
+  screen.getByText("Finalizing experiment");
+  run.status = "failed";
+  emit("checkpoint_upload_failed");
+  ui.rerender(view());
+  screen.getByText(/Failed: Uploading/);
+});
 class Stream {
   static all: Stream[] = [];
   close = vi.fn();
