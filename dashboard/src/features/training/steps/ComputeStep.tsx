@@ -1,3 +1,4 @@
+import type { EditStep } from "./ReviewStep";
 import type { Recipe } from "../../../api/client";
 import { ArrowRight } from "lucide-react";
 import { Compute } from "../../Compute";
@@ -7,6 +8,9 @@ import type { useBuilder } from "../../experiments/BuilderSummary";
 import type { useExperimentSubmission } from "../../experiments/useExperimentSubmission";
 import type { useExperimentDraft } from "../../experiments/useExperimentDraft";
 type Props = {
+  reviewing: boolean;
+  onReview: () => void;
+  onEdit: EditStep;
   draft: ReturnType<typeof useExperimentDraft>;
   submission: ReturnType<typeof useExperimentSubmission>;
   preview: ReturnType<typeof useBuilder>;
@@ -27,6 +31,9 @@ export function ComputeStep({
   remote,
   maskBlocked,
   token,
+  reviewing,
+  onReview,
+  onEdit,
   open,
 }: Props) {
   const { cloud, profile, invalid, change } = draft;
@@ -34,7 +41,7 @@ export function ComputeStep({
   const issues = preview.data?.issues;
   return (
     <>
-      <fieldset disabled={invalid}>
+      <fieldset hidden={reviewing} disabled={invalid}>
         <section>
           {Boolean(config.model.parent) && (
             <p>
@@ -158,6 +165,9 @@ export function ComputeStep({
           <p role="alert">Correct the YAML to continue.</p>
         ) : (
           <Compute
+            reviewing={reviewing}
+            onEdit={onEdit}
+            onReview={onReview}
             generation={draft.generation}
             change={change}
             config={withLabel(config)}

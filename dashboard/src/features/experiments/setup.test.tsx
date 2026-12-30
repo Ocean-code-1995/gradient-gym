@@ -1,3 +1,5 @@
+import { selection } from "../jobsTransport";
+import { ReviewStep } from "../training/steps/ReviewStep";
 import { DraftBar } from "../Workspace";
 // @vitest-environment jsdom
 import {
@@ -232,11 +234,13 @@ it("imports HF execution choices, blocks stale starts and warns on root change",
   expect(screen.getByDisplayValue("7")).toBeTruthy();
   fireEvent.click(probe);
   await screen.findByText("Confirm paid probe");
+  expect(screen.getByRole("heading", { name: "Review" })).toBeTruthy();
+  fireEvent.click(screen.getByText("Back"));
   const budget = screen.getByLabelText(/Maximum timeout/);
   fireEvent.change(budget, { target: { value: "8" } });
   fireEvent.change(budget, { target: { value: "7" } });
   expect(screen.queryByText("Confirm paid probe")).toBeNull();
-  fireEvent.click(probe);
+  fireEvent.click(screen.getByText("Review 5 min probe"));
   await screen.findByText("Confirm paid probe");
   fireEvent.change(editor, { target: { value: "invalid: [" } });
   expect(screen.queryByText("Confirm paid probe")).toBeNull();
@@ -360,6 +364,15 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   );
   fireEvent.click(screen.getByText("Next: Data"));
   expect(screen.getByText(/Grouped by task_id/)).toBeTruthy();
+  const validation = screen.getByLabelText(/Validation %/);
+  fireEvent.change(validation, { target: { value: "0" } });
+  expect(screen.getByText(/No validation split/)).toBeTruthy();
+  expect(
+    YAML.parse(
+      (screen.getByLabelText("Experiment YAML") as HTMLTextAreaElement).value,
+    ).training.eval_steps,
+  ).toBeNull();
+  fireEvent.change(validation, { target: { value: "10" } });
   fireEvent.click(screen.getByText("Next: Training"));
   fireEvent.change(input, { target: { value: "Small model" } });
   fireEvent.change(screen.getByLabelText("Optimizer"), {
@@ -445,4 +458,65 @@ it("keeps newer edits unsaved during a slow save and rejects duplicate clicks", 
   expect(screen.getByText("Unsaved changes")).toBeTruthy();
   view.rerender(<DraftBar {...props} item={result} />);
   expect(screen.getByText("Saved version 3")).toBeTruthy();
+});
+it("renders pinned review values, returns to the requested field group and rejects malformed selection counts", () => {
+  const edit = vi.fn();
+  const resolved = {
+    ...config,
+    model: { name: "reviewed", revision: "d".repeat(40) },
+    training: { ...config.training, selection: { strategy: "full" } },
+  };
+  render(<ReviewStep config={resolved} edit={edit} />);
+  expect(screen.getByText("reviewed · " + "d".repeat(40))).toBeTruthy();
+  fireEvent.click(screen.getByText("Edit Data"));
+  expect(edit).toHaveBeenCalledWith("Data");
+  expect(
+    selection.safeParse({
+      strategy: "saved",
+      policy: { strategy: "random" },
+      id: "a".repeat(64),
+      trainable: 10,
+      total: 2,
+    }).success,
+  ).toBe(false);
+});
+it("dispatches the approved local snapshot once on immediate repeated confirmation", async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(config))
+    .mockResolvedValueOnce(
+      Response.json({
+        path: "local",
+        free: 1,
+        warning: "",
+        effective: {
+          version: 1,
+          profile: "quick",
+          train_groups: 16,
+          validation_groups: 8,
+          max_steps: 10,
+          eval_steps: 2,
+          attempts: 1,
+        },
+      }),
+    );
+  vi.stubGlobal("fetch", send);
+  const open = vi.fn();
+  const hook = renderHook(() => useExperimentSubmission("test", open));
+  await act(() => hook.result.current.check("run", config, "quick"));
+  const key = hook.result.current.review?.key;
+  expect(key).toBeTruthy();
+  send.mockResolvedValueOnce(Response.json({ id: key }));
+  await act(async () => {
+    await Promise.all([
+      hook.result.current.start(),
+      hook.result.current.start(),
+    ]);
+  });
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(open).toHaveBeenCalledWith(key);
+  expect(JSON.parse(send.mock.calls[2]![1].body)).toMatchObject({
+    key,
+    recipe: config,
+  });
 });

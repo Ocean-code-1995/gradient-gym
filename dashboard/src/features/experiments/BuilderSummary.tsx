@@ -41,15 +41,17 @@ export function useBuilder(
 }
 /** Show effective settings without a cost quote or dispatch. */
 export function BuilderSummary({
+  go,
   config,
   preview,
 }: {
+  go: (step: "Data" | "Model" | "Training" | "Compute") => void;
   config: Recipe;
   preview: ReturnType<typeof useBuilder>;
 }) {
   const selected = saved.safeParse(config.training.selection).data;
   return (
-    <section>
+    <section className="draft-summary">
       <header>
         <h2>Training draft</h2>
         <small>No job submitted</small>
@@ -66,38 +68,64 @@ export function BuilderSummary({
             "%"
           : "Full weights"}
       </p>
-      {preview.data && (
-        <>
-          <p>
-            {preview.data.choices.join(", ")} · Effective batch{" "}
-            {preview.data.batch}
-          </p>
-          {preview.data.issues && (
-            <>
-              {preview.data.issues.training.length === 0 && (
-                <p role="status">
-                  Worker supports training · pending checks:{" "}
-                  {preview.data.pending.join(", ")}
-                </p>
-              )}
-              {preview.data.issues.training.map((i) => (
-                <p role="alert" key={i.code}>
-                  {i.field}: {i.reason} {i.remedy}
-                </p>
-              ))}
-              {preview.data.issues.evaluation.length > 0 && (
-                <p>
-                  Course evaluation unavailable ·{" "}
-                  {preview.data.issues.evaluation
-                    .map((i) => i.reason)
-                    .join(" ")}
-                </p>
-              )}
-            </>
-          )}
-          <p>{profileSummary(preview.data.schedule, "training")}</p>
-        </>
-      )}
+      <details
+        open={
+          !!preview.data?.issues?.training.length ||
+          typeof window.matchMedia !== "function" ||
+          !window.matchMedia("(max-width:740px)").matches
+        }
+        className="summary-more"
+      >
+        <summary>Schedule and compatibility</summary>{" "}
+        {preview.data && (
+          <>
+            <p>
+              {preview.data.choices.join(", ")} · Effective batch{" "}
+              {preview.data.batch}
+            </p>
+            {preview.data.issues && (
+              <>
+                {preview.data.issues.training.length === 0 && (
+                  <p role="status">
+                    Worker supports training · pending checks:{" "}
+                    {preview.data.pending.join(", ")}
+                  </p>
+                )}
+                {preview.data.issues.training.map((i) => (
+                  <p role="alert" key={i.code}>
+                    {i.field}: {i.reason} {i.remedy}{" "}
+                    <button
+                      onClick={() =>
+                        go(
+                          i.field.startsWith("data")
+                            ? "Data"
+                            : i.field.startsWith("model") ||
+                                i.field.includes("selection")
+                              ? "Model"
+                              : i.field.startsWith("training")
+                                ? "Training"
+                                : "Compute",
+                        )
+                      }
+                    >
+                      Edit {i.field}
+                    </button>
+                  </p>
+                ))}
+                {preview.data.issues.evaluation.length > 0 && (
+                  <p>
+                    Course evaluation unavailable ·{" "}
+                    {preview.data.issues.evaluation
+                      .map((i) => i.reason)
+                      .join(" ")}
+                  </p>
+                )}
+              </>
+            )}
+            <p>{profileSummary(preview.data.schedule, "training")}</p>
+          </>
+        )}
+      </details>
       {preview.error && (
         <p role="alert">Check configuration: {preview.error.message}</p>
       )}

@@ -2,6 +2,7 @@ import { ComputeStep } from "../training/steps/ComputeStep";
 import { TrainingNavigation } from "../training/TrainingNavigation";
 import {
   stages,
+  type Step,
   useTrainingNavigation,
 } from "../training/hooks/useTrainingNavigation";
 import { ModelStep } from "../training/steps/ModelStep";
@@ -13,12 +14,13 @@ import { named } from "../Selections";
 import { saved } from "../useEditor";
 import { z } from "zod";
 import { TrainingStep } from "../training/steps/TrainingStep";
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { Recipe } from "../../api/client";
 import type { useExperimentDraft } from "./useExperimentDraft";
 import type { useExperimentSubmission } from "./useExperimentSubmission";
 
 export function ExperimentSetup({
+  initialStep,
   actions,
   rows,
   continueRun,
@@ -29,6 +31,7 @@ export function ExperimentSetup({
   open,
   token,
 }: {
+  initialStep: Step;
   actions: ReactNode;
   rows: z.infer<typeof jobs>;
   continueRun: (r: Recipe) => void;
@@ -50,7 +53,15 @@ export function ExperimentSetup({
   });
   const selected = saved.safeParse(config.training.selection).data;
 
-  const { go, step, heading } = useTrainingNavigation();
+  const { go, step, heading } = useTrainingNavigation(initialStep);
+  const [session, restart] = useState(0);
+  const reviewing = step === "Review";
+  const onReview = useCallback(() => go("Review"), [go]);
+  function navigate(next: Step) {
+    if (reviewing) restart((n) => n + 1);
+    submission.invalidate();
+    go(next);
+  }
   const index = stages.indexOf(step);
   const before = stages[index - 1],
     after = stages[index + 1];
@@ -61,11 +72,13 @@ export function ExperimentSetup({
       !choices.data?.some((x) => x.id === selected.id && !x.label?.archived));
   return (
     <>
-      <TrainingNavigation step={step} go={go} disabled={invalid} />
+      <TrainingNavigation step={step} go={navigate} disabled={invalid} />
       <h2 ref={heading} tabIndex={-1}>
         {step}
       </h2>
-      {!invalid && <BuilderSummary config={config} preview={preview} />}
+      {!reviewing && !invalid && (
+        <BuilderSummary go={navigate} config={config} preview={preview} />
+      )}
       <fieldset disabled={invalid}>
         <div hidden={step !== "Model"}>
           <ModelStep
@@ -98,8 +111,12 @@ export function ExperimentSetup({
           />
         </div>
       </fieldset>
-      {step === "Compute" && (
+      {(step === "Compute" || reviewing) && (
         <ComputeStep
+          key={session}
+          reviewing={reviewing}
+          onReview={onReview}
+          onEdit={go}
           draft={draft}
           config={config}
           submission={submission}
@@ -111,8 +128,7 @@ export function ExperimentSetup({
           open={open}
         />
       )}
-      <section>
-        {" "}
+      <section hidden={reviewing && !invalid}>
         <details>
           <summary>Advanced settings & YAML</summary>
           <textarea
@@ -153,10 +169,10 @@ export function ExperimentSetup({
           )}
         </details>
       </section>
-      <div className="training-actions">
+      <div hidden={reviewing} className="training-actions">
         {actions}
         {before && (
-          <button disabled={invalid} onClick={() => go(before)}>
+          <button disabled={invalid} onClick={() => navigate(before)}>
             Back to {before}
           </button>
         )}
@@ -164,7 +180,7 @@ export function ExperimentSetup({
           <button
             className="primary"
             disabled={invalid}
-            onClick={() => go(after)}
+            onClick={() => navigate(after)}
           >
             Next: {after}
           </button>

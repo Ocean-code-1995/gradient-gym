@@ -1,4 +1,6 @@
-import { ReviewedWeights, hourlyRate } from "./compute/ReviewedWeights";
+import { ReviewStep, type EditStep } from "./training/steps/ReviewStep";
+import { useLayoutEffect } from "react";
+import { hourlyRate } from "./compute/ReviewedWeights";
 import { Destination } from "./compute/Destination";
 import { profileSummary } from "../profiles";
 import { useJobReview } from "./compute/useJobReview";
@@ -77,6 +79,9 @@ function minutes(timeout: string | undefined) {
 }
 /** Select remote hardware and present the backend quote before confirmation. */
 export function Compute({
+  reviewing,
+  onReview,
+  onEdit,
   blocked = false,
   generation = 0,
   change,
@@ -88,6 +93,9 @@ export function Compute({
 }: {
   config: Recipe;
   profile: string;
+  reviewing?: boolean;
+  onReview?: () => void;
+  onEdit?: EditStep;
   blocked?: boolean;
   generation?: number;
   change?: (fn: (r: Recipe) => void) => void;
@@ -120,6 +128,10 @@ export function Compute({
   const yaml = YAML.stringify(cfg);
   const { preview, confirm, reset, plan, busy, expired, phase, error } =
     useJobReview(cfg, profile, source, generation, token, open);
+  useLayoutEffect(() => {
+    if (plan) onReview?.();
+    else if (reviewing) onEdit?.("Compute");
+  }, [plan, onReview, reviewing, onEdit]);
   function edit(fn: (r: Recipe) => void) {
     reset();
     if (change) change(fn);
@@ -146,175 +158,174 @@ export function Compute({
   const unavailable = !!info.error || info.data?.credits === 0;
   return (
     <section className="compute">
-      <header>
-        <h2>
-          {source ? "Fundamentals evaluation" : "Hugging Face Jobs"}{" "}
-          <InfoHint topic="jobs" />
-        </h2>
-        <button
-          disabled={busy || info.isFetching}
-          onClick={() => {
-            reset();
-            void info.refetch();
-          }}
-        >
-          {info.isFetching ? "Fetching…" : "Refresh GPUs"}
-        </button>
-      </header>
-      <p>
-        {account ?? "Not connected · run hf auth login"} · Credits{" "}
-        {info.data?.credits == null
-          ? "unknown"
-          : "$" + info.data.credits.toFixed(2)}{" "}
-        {info.data &&
-          " · Updated " +
-            new Date(info.data.observed * 1000).toLocaleTimeString()}
-      </p>
-      {info.data?.credits === 0 && (
-        <p role="alert">
-          No credits available. Refresh GPUs after updating billing.
-        </p>
-      )}
-      {info.error && <p role="alert">{info.error.message}</p>}
-      <fieldset disabled={busy}>
-        <div className="grid">
-          {!source && (
-            <Machine
-              title="Training"
-              offers={offers}
-              sku={training}
-              select={(v) => machine("training", v, duration)}
-              minutes={duration}
-              timeout={(v) => machine("training", training, v)}
-            />
-          )}
-          {(source || cfg.evaluation) && (
-            <Machine
-              title="Evaluation"
-              offers={offers}
-              sku={evaluation}
-              select={(v) => machine("evaluation", v, evalTime)}
-              minutes={evalTime}
-              timeout={(v) => machine("evaluation", evaluation, v)}
-            />
-          )}
-        </div>
-        <div className="grid">
-          {!source && (
-            <Destination
-              key={account ?? ""}
-              label={String(cfg.artifacts.checkpoint_name ?? "")}
-              generation={generation ?? 0}
-              output={output.endsWith("/choose-new-output") ? "" : output}
-              account={account ?? ""}
-              token={token}
-              edit={(v) =>
-                edit((r) => {
-                  r.artifacts.model = v
-                    ? { repository: v, visibility: "private" }
-                    : null;
-                })
-              }
-            />
-          )}
-          <label>
-            Maximum timeout estimate per job (USD)
-            <input
-              type="number"
-              min={0.01}
-              step="0.01"
-              value={budget}
-              onChange={(e) =>
-                edit((r) => {
-                  r.execution.budget = {
-                    max_estimated_cost_usd: Number(e.target.value),
-                  };
-                })
-              }
-            />
-          </label>
-        </div>
-      </fieldset>
-      <p>
-        {source
-          ? "Fresh base, then saved model · 257 tasks × 3 samples each. No retraining."
-          : "One training job only. Evaluation is separate. Private weights retained; prepared traces stay on the worker. Set GG_HF_MODEL_TOKEN on the backend for upload."}
-      </p>
-      {!source && (!output || output.endsWith("/choose-new-output")) && (
+      <div hidden={!!onEdit && !!plan}>
+        <header>
+          <h2>
+            {source ? "Fundamentals evaluation" : "Hugging Face Jobs"}{" "}
+            <InfoHint topic="jobs" />
+          </h2>
+          <button
+            disabled={busy || info.isFetching}
+            onClick={() => {
+              reset();
+              void info.refetch();
+            }}
+          >
+            {info.isFetching ? "Fetching…" : "Refresh GPUs"}
+          </button>
+        </header>
         <p>
-          Choose an empty private destination before cost review. You can save
-          the draft now.
+          {account ?? "Not connected · run hf auth login"} · Credits{" "}
+          {info.data?.credits == null
+            ? "unknown"
+            : "$" + info.data.credits.toFixed(2)}{" "}
+          {info.data &&
+            " · Updated " +
+              new Date(info.data.observed * 1000).toLocaleTimeString()}
         </p>
-      )}
-      <details>
-        <summary>Remote YAML and CLI</summary>
-        <pre>{yaml}</pre>
-        <a
-          download="remote.yaml"
-          href={"data:text/yaml;charset=utf-8," + encodeURIComponent(yaml)}
-        >
-          Export remote YAML
-        </a>
+        {info.data?.credits === 0 && (
+          <p role="alert">
+            No credits available. Refresh GPUs after updating billing.
+          </p>
+        )}
+        {info.error && <p role="alert">{info.error.message}</p>}
+        <fieldset disabled={busy}>
+          <div className="grid">
+            {!source && (
+              <Machine
+                title="Training"
+                offers={offers}
+                sku={training}
+                select={(v) => machine("training", v, duration)}
+                minutes={duration}
+                timeout={(v) => machine("training", training, v)}
+              />
+            )}
+            {(source || cfg.evaluation) && (
+              <Machine
+                title="Evaluation"
+                offers={offers}
+                sku={evaluation}
+                select={(v) => machine("evaluation", v, evalTime)}
+                minutes={evalTime}
+                timeout={(v) => machine("evaluation", evaluation, v)}
+              />
+            )}
+          </div>
+          <div className="grid">
+            {!source && (
+              <Destination
+                key={account ?? ""}
+                label={String(cfg.artifacts.checkpoint_name ?? "")}
+                generation={generation ?? 0}
+                output={output.endsWith("/choose-new-output") ? "" : output}
+                account={account ?? ""}
+                token={token}
+                edit={(v) =>
+                  edit((r) => {
+                    r.artifacts.model = v
+                      ? { repository: v, visibility: "private" }
+                      : null;
+                  })
+                }
+              />
+            )}
+            <label>
+              Maximum timeout estimate per job (USD)
+              <input
+                type="number"
+                min={0.01}
+                step="0.01"
+                value={budget}
+                onChange={(e) =>
+                  edit((r) => {
+                    r.execution.budget = {
+                      max_estimated_cost_usd: Number(e.target.value),
+                    };
+                  })
+                }
+              />
+            </label>
+          </div>
+        </fieldset>
         <p>
-          <code>
-            gradient-gym jobs review{" "}
-            {source
-              ? source +
-                " --stage evaluation --hardware " +
-                evaluation +
-                " --timeout " +
-                evalTime +
-                "m"
-              : "remote.yaml --profile " + profile}
-          </code>
+          {source
+            ? "Fresh base, then saved model · 257 tasks × 3 samples each. No retraining."
+            : "One training job only. Evaluation is separate. Private weights retained; prepared traces stay on the worker. Set GG_HF_MODEL_TOKEN on the backend for upload."}
         </p>
-      </details>
-      {!source && (
+        {!source && (!output || output.endsWith("/choose-new-output")) && (
+          <p>
+            Choose an empty private destination before cost review. You can save
+            the draft now.
+          </p>
+        )}
+        <details>
+          <summary>Remote YAML and CLI</summary>
+          <pre>{yaml}</pre>
+          <a
+            download="remote.yaml"
+            href={"data:text/yaml;charset=utf-8," + encodeURIComponent(yaml)}
+          >
+            Export remote YAML
+          </a>
+          <p>
+            <code>
+              gradient-gym jobs review{" "}
+              {source
+                ? source +
+                  " --stage evaluation --hardware " +
+                  evaluation +
+                  " --timeout " +
+                  evalTime +
+                  "m"
+                : "remote.yaml --profile " + profile}
+            </code>
+          </p>
+        </details>
+        {!source && (
+          <button
+            disabled={busy || unavailable || !account || info.isFetching}
+            onClick={() => preview("probe")}
+          >
+            Review 5 min probe
+          </button>
+        )}
         <button
-          disabled={busy || unavailable || !account || info.isFetching}
-          onClick={() => preview("probe")}
+          className="primary"
+          disabled={
+            busy ||
+            !account ||
+            info.isFetching ||
+            unavailable ||
+            blocked ||
+            (!source && (!output || output.endsWith("/choose-new-output")))
+          }
+          onClick={() => preview(source ? "evaluation" : "training")}
         >
-          Review 5 min probe
+          Review {source ? "evaluation" : "training"} cost
         </button>
-      )}
-      <button
-        className="primary"
-        disabled={
-          busy ||
-          !account ||
-          info.isFetching ||
-          unavailable ||
-          blocked ||
-          (!source && (!output || output.endsWith("/choose-new-output")))
-        }
-        onClick={() => preview(source ? "evaluation" : "training")}
-      >
-        Review {source ? "evaluation" : "training"} cost
-      </button>
-      {phase === "review" && (
-        <p role="status">Checking access and pinned revisions…</p>
-      )}
+        {phase === "review" && (
+          <p role="status">Checking access and pinned revisions…</p>
+        )}
+      </div>
       {error && <p role="alert">{error}</p>}
       {plan && (
         <div className="quote">
           <h2>
             Review {plan.stage} only · {plan.account}
-            <small>
-              {cfg.experiment.name} / {cfg.experiment.run_name || plan.stage} ·
-              Seed {cfg.experiment.seed} · {cfg.experiment.tags.join(", ")}
-            </small>
           </h2>
-          <p>
-            {cfg.model.name} ·{" "}
-            {String(cfg.model.revision ?? "main").slice(0, 12)} · Output:{" "}
-            {String(
-              cfg.artifacts.checkpoint_name ??
-                cfg.experiment.run_name ??
-                plan.stage,
-            )}
-          </p>
-          {plan.stage === "training" && plan.recipe.training?.selection && (
-            <ReviewedWeights selection={plan.recipe.training.selection} />
+          {plan.stage === "training" && (
+            <ReviewStep
+              config={plan.recipe}
+              edit={
+                onEdit && !busy
+                  ? (step) => {
+                      reset();
+                      onEdit(step);
+                    }
+                  : undefined
+              }
+            />
           )}
           {plan.effective && (
             <p>{profileSummary(plan.effective, plan.stage)}</p>
@@ -363,12 +374,18 @@ export function Compute({
             </pre>
           </details>
           {expired && <p role="alert">Quote expired. Review again.</p>}
-          <button disabled={busy} onClick={() => reset()}>
+          <button
+            disabled={busy}
+            onClick={() => {
+              reset();
+              onEdit?.("Compute");
+            }}
+          >
             Back
           </button>
           <button
             className="primary"
-            disabled={busy || expired}
+            disabled={busy || expired || (blocked && plan.stage === "training")}
             onClick={() => void confirm()}
           >
             {phase === "start"

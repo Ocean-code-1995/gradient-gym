@@ -88,8 +88,10 @@ export function useExperimentSubmission(
       if (version === epoch.current) wait(false);
     }
   }
+  const submitting = useRef(false);
   async function start() {
-    if (!review || busy) return;
+    if (!review || busy || submitting.current) return;
+    submitting.current = true;
     const version = epoch.current;
     wait(true);
     try {
@@ -104,6 +106,7 @@ export function useExperimentSubmission(
     } catch (e) {
       if (version === epoch.current) warn(String(e));
     } finally {
+      submitting.current = false;
       if (version === epoch.current) wait(false);
     }
   }

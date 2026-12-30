@@ -23,6 +23,9 @@ export function TrainingNavigation({
           </li>
         ))}
       </ol>
+      {step !== "Review" && (
+        <small>Review opens from Compute after checks pass.</small>
+      )}
     </nav>
   );
 }

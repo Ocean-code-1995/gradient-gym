@@ -1,3 +1,4 @@
+import type { Step } from "../features/training/hooks/useTrainingNavigation";
 import { TrainingWorkspace } from "../features/training/TrainingWorkspace";
 import { Workspace, DraftBar, type Draft } from "../features/Workspace";
 import { Datasets, Overview } from "../features/Overview";
@@ -24,6 +25,7 @@ import { api, session, jobs } from "../api/client";
 /** Route by URL hash and poll run summaries independently of the detail stream. */
 export function App() {
   const [theme, setTheme] = useState(localStorage.getItem("theme") ?? "dark");
+  const [initialStep, resumeAt] = useState<Step>("Model");
   const [navigation, advance] = useState(0);
   const [page, select] = useState(location.hash.slice(1) || "training");
   const [item, save] = useState<Draft>();
@@ -50,6 +52,7 @@ export function App() {
   });
   const current = useRun(id);
   function open(key: string) {
+    resumeAt("Model");
     key ||= "training";
     if (key !== "analysis") reopen(undefined);
     advance((n) => n + 1);
@@ -278,7 +281,13 @@ export function App() {
         ) : exploring ? (
           <Explorer token={token} open={open} rows={history.data ?? []} />
         ) : review ? (
-          <LocalReview submission={submission} />
+          <LocalReview
+            submission={submission}
+            edit={(step) => {
+              resumeAt(step);
+              submission.invalidate();
+            }}
+          />
         ) : run ? (
           <RunDetail
             key={id + navigation}
@@ -302,11 +311,13 @@ export function App() {
               )
                 return;
               save(undefined);
+              resumeAt("Model");
               draft.load(auth.data.recipe, "smoke");
               advance((n) => n + 1);
             }}
           >
             <ExperimentSetup
+              initialStep={initialStep}
               actions={
                 <DraftBar
                   item={item}
