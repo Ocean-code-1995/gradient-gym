@@ -347,6 +347,11 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   );
   fireEvent.click(await screen.findByRole("button", { name: "Selections" }));
   fireEvent.click(await screen.findByText(/Promote to training/));
+  await screen.findByLabelText("Checkpoint name");
+  expect(location.hash).toBe("#training");
+  fireEvent.click(screen.getByRole("button", { name: "Evaluation" }));
+  await screen.findByText("No completed training runs in this output root.");
+  fireEvent.click(screen.getByRole("button", { name: "Training" }));
   const input = await screen.findByLabelText("Checkpoint name");
   expect(input.getAttribute("placeholder")).toBe(
     "qwen3-0.6b-mbpp-sft-spectrum25",

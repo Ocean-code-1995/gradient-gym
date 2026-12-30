@@ -1,3 +1,4 @@
+import { TrainingWorkspace } from "../features/training/TrainingWorkspace";
 import { Workspace, DraftBar, type Draft } from "../features/Workspace";
 import { Datasets, Overview } from "../features/Overview";
 import { Navigation, destinations } from "./Navigation";
@@ -24,7 +25,7 @@ import { api, session, jobs } from "../api/client";
 export function App() {
   const [theme, setTheme] = useState(localStorage.getItem("theme") ?? "dark");
   const [navigation, advance] = useState(0);
-  const [page, select] = useState(location.hash.slice(1));
+  const [page, select] = useState(location.hash.slice(1) || "training");
   const [item, save] = useState<Draft>();
   const workspace = page === "experiments";
   const exploring = page === "explorer" || page === "compare";
@@ -49,6 +50,7 @@ export function App() {
   });
   const current = useRun(id);
   function open(key: string) {
+    key ||= "training";
     if (key !== "analysis") reopen(undefined);
     advance((n) => n + 1);
     location.hash = key;
@@ -81,7 +83,7 @@ export function App() {
       c.model.revision = s.revision;
       c.training.selection = { strategy: "saved", ...saved.parse(s) };
     });
-    open("");
+    open("training");
   }
   useEffect(() => {
     localStorage.setItem("theme", theme);
@@ -89,7 +91,7 @@ export function App() {
   }, [theme]);
   useEffect(() => {
     const navigate = () => {
-      select(location.hash.slice(1));
+      select(location.hash.slice(1) || "training");
       submission.invalidate();
     };
     window.addEventListener("hashchange", navigate);
@@ -177,7 +179,7 @@ export function App() {
                 c.data.dataset = name;
                 c.data.revision = "main";
               });
-              open("");
+              open("training");
             }}
           />
         ) : workspace ? (
@@ -189,9 +191,36 @@ export function App() {
               if (draft.dirty && !confirm("Replace current settings?")) return;
               save(d);
               draft.load(d.recipe, d.profile);
-              open("");
+              open("training");
             }}
           />
+        ) : page === "evaluation" ? (
+          <section>
+            <h2>Evaluate a checkpoint</h2>
+            <p>
+              Open a completed training run to check eligibility and review
+              evaluation separately.
+            </p>
+            {history.data?.some(
+              (r) =>
+                r.status === "succeeded" &&
+                (r.candidate || r.action === "training"),
+            ) ? (
+              history.data
+                .filter(
+                  (r) =>
+                    r.status === "succeeded" &&
+                    (r.candidate || r.action === "training"),
+                )
+                .map((r) => (
+                  <button key={r.id} onClick={() => open(r.id)}>
+                    {r.checkpoint_name || r.label} · {r.id.slice(0, 8)}
+                  </button>
+                ))
+            ) : (
+              <p>No completed training runs in this output root.</p>
+            )}
+          </section>
         ) : page === "checkpoints" ? (
           <Checkpoints
             rows={history.data ?? []}
@@ -204,7 +233,7 @@ export function App() {
               ) {
                 save(undefined);
                 draft.load(r, "quick");
-                open("");
+                open("training");
               }
             }}
           />
@@ -240,7 +269,7 @@ export function App() {
                 c.model = { ...c.model, name: m.name, revision: m.revision };
                 c.training.selection = { strategy: "full" };
               });
-              open("");
+              open("training");
             }}
           />
         ) : analyzing ? (
@@ -263,7 +292,19 @@ export function App() {
         ) : id ? (
           <p>Reading run…</p>
         ) : (
-          <>
+          <TrainingWorkspace
+            open={open}
+            reset={() => {
+              if (
+                draft.dirty &&
+                !confirm("Discard current edits and start a new run?")
+              )
+                return;
+              save(undefined);
+              draft.load(auth.data.recipe, "smoke");
+              advance((n) => n + 1);
+            }}
+          >
             <DraftBar
               key={"draft-" + draft.generation}
               item={item}
@@ -287,7 +328,7 @@ export function App() {
               token={token}
               open={open}
             />
-          </>
+          </TrainingWorkspace>
         )}
       </main>
     </div>

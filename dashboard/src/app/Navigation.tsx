@@ -1,4 +1,4 @@
-import { Orbit, Plus } from "lucide-react";
+import { Orbit } from "lucide-react";
 import type { jobs } from "../api/client";
 import type { z } from "zod";
 import { useRef } from "react";
@@ -6,11 +6,13 @@ export const destinations: Record<string, string> = {
   overview: "Overview",
   models: "Models",
   datasets: "Datasets",
+  checkpoints: "Checkpoints",
   analysis: "Model Analysis",
   selections: "Selections",
-  checkpoints: "Checkpoints",
-  experiments: "Experiments",
+  training: "Training",
+  evaluation: "Evaluation",
   live: "Live runs",
+  experiments: "Experiments",
   compare: "Compare",
   explorer: "Experiment Explorer",
 };
@@ -33,11 +35,11 @@ export function Navigation({
       <h2>
         <Orbit /> Gradient Gym
       </h2>
-      <button className="primary" onClick={() => go("")}>
-        <Plus size={16} /> Run builder
-      </button>
+
       {Object.entries(destinations).map(([key, title]) => (
         <div key={key}>
+          {key === "analysis" && <small>PREPARATION</small>}
+          {key === "training" && <small>WORKSPACE</small>}
           {key === "models" && <small>LIBRARY</small>}
           {key === "experiments" && <small>EXPERIMENTS</small>}
           <button
