@@ -22,6 +22,8 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Next Run Detail step:** [1.2.12 · Live run monitoring and execution transparency](#checkpoint-1212--live-run-monitoring-and-execution-transparency) · Three PRs awaiting manual acceptance.
 
+**Dashboard:** [1.2.14 · Global New Run](new-run.plan.md) · Awaiting manual acceptance for starting or resuming training from the sidebar.
+
 **Training strategy:** [1.2.13 · LoRA and interactive adapter configuration](#checkpoint-1213--lora-and-interactive-adapter-configuration) · Six PRs · offline checks passed, manual acceptance pending.
 
 **Training UX:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six sequential PRs. Earlier manual acceptance remains independent.
@@ -206,6 +208,10 @@ PRs 01–04 are preview, fixture and draft work only. PR 05 enables verified tra
 
 Defer QLoRA, DoRA, rank-stabilized LoRA, per-layer ranks, automatic rank optimization, Spectrum-guided placement and new objectives.
 
+## Checkpoint 1.2.14 — Global New Run
+
+**Awaiting manual acceptance** · [Wireframes, folder structure and acceptance checklist](new-run.plan.md) · [Architecture](../architecture.md#global-new-run). Use **+ New Run** below the logo on desktop and mobile. Choose an experiment and start from scratch, load a saved draft or duplicate training settings. Protect unsaved work and return to the existing Training editor without submitting a job. Training resumes current work; Experiments manages drafts and history.
+
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
 [Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.
@@ -273,6 +279,7 @@ Defer QLoRA, DoRA, rank-stabilized LoRA, per-layer ranks, automatic rank optimiz
 
 - [ ] Compare Spectrum against several seeded random selections matched by module family and trainable parameter count. Keep loss and data fixed. Report selection overhead and training time separately.
 
+- [ ] Manually validate [Checkpoint 1.2.14](new-run.plan.md) with offline draft and run fixtures.
 - [ ] Manually validate [Checkpoint 1.2.13](#checkpoint-1213--lora-and-interactive-adapter-configuration), then compare Spectrum against full SFT and LoRA with the [same quality and efficiency measures](../certificate-1.md#experiment-record).
 
 - [ ] Use [pilot disagreement and power analysis](../statistical-evaluation.md#d-statistical-power-analysis) to plan task counts and cost. Freeze comparison families and non-inferiority margins.

@@ -234,6 +234,12 @@ flowchart LR
 - [Persistence and Jobs](todos/lora/05-checkpoints-and-jobs.plan.md): store the adapter with immutable base provenance and export a separately verified standalone candidate. Receipts identify both; existing checkpoint consumers receive only the merged model. No automatic training, upload or evaluation on preview. Private exports keep standalone weights and tokenizer at the repository root, with PEFT files under `adapter/`. Local downloads separate `<run-id>` and `<run-id>-adapter`. `training/adapter.json` records the binding and measured sizes.
 - [Comparison](todos/lora/06-evaluation-and-comparison.plan.md): preserve model, task and protocol compatibility checks. Report measured efficiency separately from theoretical adapter size. Reuse generic run comparisons and require separate evaluation approval.
 
+## Global New Run
+
+**Implemented · [Checkpoint 1.2.14](todos/new-run.plan.md).** Navigation and the Training header open one dialog hosted by AppShell. Training itself returns to the current editor. The dialog stages a fresh recipe, a saved draft with its generation, or a copy of a training run with reset destinations. Experiment names group runs; they never select starting weights.
+
+Reuse the existing draft and duplicate endpoints for the active output root. Resolve inputs before replacing unsaved work, invalidate old reviews only on successful handoff and open the existing Model step. Cancellation and stale responses leave the editor untouched. Saving, provisioning and execution remain separate explicit actions.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.
