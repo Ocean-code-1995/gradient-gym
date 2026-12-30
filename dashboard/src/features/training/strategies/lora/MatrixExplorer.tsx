@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { PlacementMap } from "./PlacementMap";
+import { ParameterBudget } from "./ParameterBudget";
 import { useQuery } from "@tanstack/react-query";
 import { api, rootID, type Recipe } from "../../../../api/client";
 import { InfoHint } from "../../../../ui/InfoHint";
@@ -27,6 +29,10 @@ export function MatrixExplorer({
     queryKey: ["adapter", rootID, scan, value],
     queryFn: () => api("lora/preview", budget, { scan, policy: value }, token),
     retry: false,
+    placeholderData: (previous, query) =>
+      JSON.stringify(query?.queryKey[2]) === JSON.stringify(scan)
+        ? previous
+        : undefined,
   });
   const data = query.data;
   const modules = data?.modules ?? [];
@@ -105,6 +111,37 @@ export function MatrixExplorer({
         link={link}
         error={warn}
       />
+      <PlacementMap
+        rows={modules}
+        value={value}
+        selected={row.name}
+        inspect={inspect}
+        edit={edit}
+      />
+      <ParameterBudget
+        rows={modules}
+        total={data.total}
+        value={{ ...value, rank: r }}
+      />
+      <button
+        type="button"
+        disabled={
+          query.isFetching ||
+          query.isPlaceholderData ||
+          !!query.error ||
+          value.fingerprint === data.fingerprint ||
+          rank != null
+        }
+        onClick={() =>
+          change((c) => {
+            c.training.selection = { ...value, fingerprint: data.fingerprint };
+          })
+        }
+      >
+        {value.fingerprint === data.fingerprint
+          ? "Applied to draft"
+          : "Apply to draft"}
+      </button>
       {error && <p role="alert">{error}</p>}
     </div>
   );

@@ -14,6 +14,7 @@ import { BuilderSummary, useBuilder } from "./BuilderSummary";
 import { useQuery } from "@tanstack/react-query";
 import { api, rootID, type jobs } from "../../api/client";
 import { named } from "../Selections";
+import { adapter } from "../training/strategies/lora/contract";
 import { saved } from "../useEditor";
 import { z } from "zod";
 import { TrainingStep } from "../training/steps/TrainingStep";
@@ -82,11 +83,15 @@ export function ExperimentSetup({
   const index = stages.indexOf(step);
   const before = stages[index - 1],
     after = stages[index + 1];
+  const lora = adapter.safeParse(config.training.selection).data;
   const maskBlocked =
-    !!selected &&
-    (selected.model !== config.model.name ||
-      selected.revision !== config.model.revision ||
-      !choices.data?.some((x) => x.id === selected.id && !x.label?.archived));
+    (!!lora && !lora.fingerprint) ||
+    (!!selected &&
+      (selected.model !== config.model.name ||
+        selected.revision !== config.model.revision ||
+        !choices.data?.some(
+          (x) => x.id === selected.id && !x.label?.archived,
+        )));
   return (
     <>
       {!reviewing && (

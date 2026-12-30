@@ -1,3 +1,4 @@
+import { adapter } from "./training/strategies/lora/contract";
 import { effectiveProfile } from "../profiles";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -38,6 +39,7 @@ const savedWeights = z
 export const selection = z.union([
   z.object({ strategy: z.literal("full") }),
   savedWeights,
+  adapter,
 ]);
 const catalog = z.object({
   huggingface: z.union([

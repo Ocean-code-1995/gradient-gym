@@ -24,6 +24,24 @@ export function ReviewedWeights({ selection }: { selection: Selection }) {
         <strong>Full weights · 100% trainable</strong>
       </p>
     );
+  if (selection.strategy === "lora")
+    return (
+      <div>
+        <strong>
+          LoRA · rank {selection.rank} · α {selection.alpha} · dropout{" "}
+          {selection.dropout}
+        </strong>
+        <p>
+          {selection.fingerprint
+            ? "Reviewed " + selection.fingerprint.slice(0, 10)
+            : "Apply placement in Model before review"}
+        </p>
+        <details>
+          <summary>Inspect targets</summary>
+          <pre>{JSON.stringify(selection.targets, null, 2)}</pre>
+        </details>
+      </div>
+    );
   const { policy, id, total, trainable } = selection;
   const label =
     policy.strategy === "spectrum"

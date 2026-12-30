@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { api, rootID, recipe, type Recipe, type jobs } from "../../api/client";
 import { InfoHint } from "../../ui/InfoHint";
+import { adapter } from "../training/strategies/lora/contract";
 import { saved } from "../useEditor";
 const refs = z.array(
   z.object({ name: z.string(), revision: z.string(), hidden: z.boolean() }),
@@ -91,6 +92,7 @@ export function StartingWeights({
                     return;
                   if (
                     (config.model.parent ||
+                      adapter.safeParse(config.training.selection).success ||
                       saved.safeParse(config.training.selection).success) &&
                     !confirm(
                       "Change weights and switch to full SFT? Your saved selection stays available. Cancel to keep this draft.",
