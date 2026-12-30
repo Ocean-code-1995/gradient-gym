@@ -273,6 +273,9 @@ _WORKER_OPERATIONS = frozenset(
         "optimization",
         "update_verification",
         "serialization",
+        "adapter_save",
+        "adapter_reload",
+        "adapter_merge",
         "checkpoint_upload",
         "checkpoint_reload",
     }

@@ -12,7 +12,7 @@ _OPERATIONS = frozenset(
 dataset_loading dataset_split tokenization tokenizer_loading weight_loading
 selection_application trainer_initialization gradient_preflight weight_sampling
 optimizer_verification optimization validation update_verification serialization
-checkpoint_upload checkpoint_reload
+adapter_save adapter_reload adapter_merge checkpoint_upload checkpoint_reload
 """.split()
 )
 

@@ -1,6 +1,8 @@
 """Single-stage CUDA worker; never delegates to another job."""
 
 import os
+import shutil
+import tempfile
 from pathlib import Path
 
 from huggingface_hub import HfApi
@@ -39,11 +41,24 @@ def upload(folder: Path, job: Row, secret: str, path: Path) -> Row:
         raise ValueError("Destination changed")
     from gradient_gym.artifacts.events.lifecycle import phase
 
-    with phase(path, "checkpoint_upload", "artifacts"):
+    with (
+        phase(path, "checkpoint_upload", "artifacts"),
+        tempfile.TemporaryDirectory(dir=path) as staging,
+    ):
+        patterns = list(files)
+        if job["recipe"]["training"]["selection"]["strategy"] == "lora":
+            staged = Path(staging)
+            for name in files:
+                os.link(folder / name, staged / name)
+            shutil.copytree(path / "adapter", staged / "adapter")
+            patterns.extend(
+                ["adapter/adapter_config.json", "adapter/adapter_model.safetensors"]
+            )
+            folder = staged
         revision = api.upload_folder(
             repo_id=repo,
             folder_path=folder,
-            allow_patterns=list(files),
+            allow_patterns=patterns,
             parent_commit=info.sha,
         ).oid
     with phase(path, "checkpoint_reload", "artifacts"):
@@ -122,6 +137,10 @@ def main() -> None:
                 "data/dataset.json",
             )
         }
+        if cfg.training.selection.strategy == "lora":
+            result["metadata"]["training/adapter.json"] = read(
+                path / "training/adapter.json"
+            )
     result["events"] = events(path)
     publish(result)
 

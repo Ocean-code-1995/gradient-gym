@@ -43,6 +43,12 @@ def prepare_manifest(
     if not keep.get("prepared_dataset", True) and req.get("action") != "prepare":
         file(path, "prepared.json").unlink(missing_ok=True)
     candidate = file(path, "candidate")
+    for name in ("adapter.partial", "candidate.partial"):
+        partial = component(path, name)
+        if partial.is_dir():
+            shutil.rmtree(partial)
+    if not keep.get("checkpoints", True) and component(path, "adapter").is_dir():
+        shutil.rmtree(component(path, "adapter"))
     if not keep.get("checkpoints", True) and candidate.is_dir():
         shutil.rmtree(candidate)
     checkpoint = component(path, "checkpoints/manifest.json")

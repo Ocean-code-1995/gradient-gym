@@ -107,6 +107,11 @@ def resolve_inputs(api: Services, root: Path, req: Request, account: str) -> Row
             and cfg.model.revision != cfg.training.selection.revision
         ):
             raise ValueError("Model revision changed; analyze the pinned weights again")
+        if (
+            cfg.training.selection.strategy == "lora"
+            and cfg.model.revision != req.recipe.model.revision
+        ):
+            raise ValueError("LoRA model revision changed")
         cfg.data.revision = pinned(
             api.repository.revision(COURSE, cfg.data.revision, dataset=True)
         )
@@ -154,6 +159,10 @@ def review(api: Services, root: Path, req: Request) -> tuple[Row, bytes]:
         Submission repeats review to detect changes.
     """
     validate(req)
+    if req.stage == "training":
+        from .lora_preview import require_review
+
+        require_review(root, req.recipe)
     exp = req.recipe.experiment
     validate_identity(root, exp.name, exp.run_name or req.stage)
     check_destination(root)
