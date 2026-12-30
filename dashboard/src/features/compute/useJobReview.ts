@@ -1,3 +1,4 @@
+import { trainingSnapshot } from "../training/identity/runNaming";
 import { useLayoutEffect, useState, useRef } from "react";
 import { z } from "zod";
 import { api, rootID, HttpError, type Recipe } from "../../api/client";
@@ -72,7 +73,7 @@ export function useJobReview(
     update("review");
     const request: Request = {
       stage,
-      recipe: config,
+      recipe: stage === "training" ? trainingSnapshot(config) : config,
       profile,
       source: source ?? null,
       key: crypto.randomUUID().replaceAll("-", ""),

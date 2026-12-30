@@ -1,3 +1,6 @@
+import YAML from "yaml";
+import { ExperimentIdentityHeader } from "../training/identity/ExperimentIdentityHeader";
+import { trainingSnapshot, runLabel } from "../training/identity/runNaming";
 import { ComputeStep } from "../training/steps/ComputeStep";
 import { TrainingNavigation } from "../training/TrainingNavigation";
 import {
@@ -20,6 +23,8 @@ import type { useExperimentDraft } from "./useExperimentDraft";
 import type { useExperimentSubmission } from "./useExperimentSubmission";
 
 export function ExperimentSetup({
+  loading,
+  historyError,
   initialStep,
   actions,
   rows,
@@ -31,6 +36,8 @@ export function ExperimentSetup({
   open,
   token,
 }: {
+  loading: boolean;
+  historyError: boolean;
   initialStep: Step;
   actions: ReactNode;
   rows: z.infer<typeof jobs>;
@@ -46,6 +53,14 @@ export function ExperimentSetup({
   const config = draft.config ?? local;
   const preview = useBuilder(config, profile, token, !invalid);
 
+  const unnamed = !config.experiment.name.trim() || !runLabel(config)?.trim();
+  const identityIssue = preview.error?.message.match(
+    /experiment slug|experiment or run name/i,
+  )
+    ? preview.error.message
+    : "";
+  const identityBlocked = unnamed || !!identityIssue;
+  const executable = YAML.stringify(trainingSnapshot(config));
   const choices = useQuery({
     queryKey: ["selections", rootID],
     queryFn: () => api("selections", z.array(named)),
@@ -74,6 +89,18 @@ export function ExperimentSetup({
       !choices.data?.some((x) => x.id === selected.id && !x.label?.archived));
   return (
     <>
+      {!reviewing && (
+        <fieldset disabled={invalid}>
+          <ExperimentIdentityHeader
+            issue={identityIssue}
+            config={config}
+            change={change}
+            groups={rows.map((r) => r.name)}
+            loading={loading}
+            error={historyError}
+          />
+        </fieldset>
+      )}
       <TrainingNavigation
         step={step}
         go={navigate}
@@ -121,6 +148,7 @@ export function ExperimentSetup({
       </fieldset>
       {(step === "Compute" || reviewing) && (
         <ComputeStep
+          identityBlocked={identityBlocked}
           key={session}
           reviewing={reviewing}
           onReview={onReview}
@@ -139,6 +167,10 @@ export function ExperimentSetup({
       <section hidden={reviewing && !invalid}>
         <details>
           <summary>Advanced settings & YAML</summary>
+          <p>
+            Draft YAML: a null run name uses automatic naming here. Training
+            exports include the resolved name.
+          </p>
           <textarea
             disabled={editingSplit}
             value={yaml}
@@ -157,15 +189,17 @@ export function ExperimentSetup({
             </>
           )}
           {draft.issue && <p role="alert">{draft.issue}</p>}
-          {!cloud && !invalid && (
+          {!identityBlocked && !cloud && !invalid && (
             <a
               download="recipe.yaml"
-              href={"data:text/yaml;charset=utf-8," + encodeURIComponent(yaml)}
+              href={
+                "data:text/yaml;charset=utf-8," + encodeURIComponent(executable)
+              }
             >
               Export YAML
             </a>
           )}
-          {!cloud && !invalid && (
+          {!identityBlocked && !cloud && !invalid && (
             <button
               onClick={() =>
                 void navigator.clipboard.writeText(
@@ -179,7 +213,9 @@ export function ExperimentSetup({
         </details>
       </section>
       <div hidden={reviewing} className="training-actions">
-        <fieldset disabled={editingSplit}>{actions}</fieldset>
+        <fieldset disabled={editingSplit || identityBlocked}>
+          {actions}
+        </fieldset>
         {before && (
           <button
             disabled={invalid || editingSplit}

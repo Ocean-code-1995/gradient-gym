@@ -42,6 +42,20 @@ class EvaluationPayload(TypedDict):
     attempts: list[Row]
 
 
+def validate_identity(root: Path, experiment: str, run_name: str) -> None:
+    """Check group collisions and label syntax without reserving a run."""
+    try:
+        base = component(root, slug(experiment))
+        slug(run_name)
+    except ValueError as exc:
+        raise ValueError(f"Experiment or run name: {exc}") from exc
+    path = component(base, "experiment.json")
+    if path.exists() and read(path)["name"] != redact(experiment):
+        raise ValueError(
+            "Experiment slug already in use. Select the existing group or rename it."
+        )
+
+
 class ExperimentWriter:
     """Own one local run from reservation through terminal publication.
 
@@ -79,8 +93,8 @@ class ExperimentWriter:
             raise ValueError("Expected aware time")
         stamp = stamp.astimezone(UTC)
         base = component(self.root, slug(experiment))
-        slug(run_name)
         with exclusive(self.root):
+            validate_identity(self.root, experiment, run_name)
             try:
                 locate(self.run_id, self.root)
             except FileNotFoundError:
@@ -103,8 +117,6 @@ class ExperimentWriter:
                     f"# {redact(experiment)}\n\nRuns and comparisons are grouped by UTC creation date.\n",
                 )
             group = read(info)
-            if group["name"] != redact(experiment):
-                raise ValueError("Experiment slug already in use")
             self.path = reserve(component(base, "runs"), stamp, run_name, self.run_id)
             record = Manifest(
                 run_id=self.run_id,

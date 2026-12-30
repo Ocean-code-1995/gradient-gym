@@ -25,6 +25,7 @@ from gradient_gym.artifacts.layout import (
 )
 from gradient_gym.artifacts.reader import ExperimentReader
 from gradient_gym.artifacts.storage import Row, events
+from gradient_gym.artifacts.writer import validate_identity
 from gradient_gym.config.models.recipe import Profile, Recipe, load_recipe
 from gradient_gym.config.profiles import EffectiveProfile, resolve_profile
 from gradient_gym.execution.diagnostics import probe
@@ -182,11 +183,17 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
             raise HTTPException(422, "Original recipe unavailable") from exc
 
     @app.post("/api/builder")
-    def builder(recipe: Recipe, profile: Profile) -> Row:
+    def builder(recipe: Recipe, profile: Profile, root: str = "default") -> Row:
         """Validate a draft without acquiring provider resources."""
         from gradient_gym.pipeline.builder import preview
 
         try:
+            if recipe.experiment.name.strip():
+                validate_identity(
+                    selected(root),
+                    recipe.experiment.name,
+                    recipe.experiment.run_name or "training",
+                )
             return preview(
                 recipe, profile, load_recipe(Path("configs/experiments/mbpp-hf.yaml"))
             )
@@ -322,6 +329,7 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
         try:
             dest = selected(root)
             exp = job.recipe.experiment
+            validate_identity(dest, exp.name, exp.run_name or job.action)
             relative = f"{slug(exp.name)}/runs/{stamp(datetime.now(UTC), exp.run_name or job.action, job.key)}"
             component(dest, relative)
             free, warning = check_destination(dest)

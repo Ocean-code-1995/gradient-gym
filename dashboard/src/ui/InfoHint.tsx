@@ -1,6 +1,10 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  experiment:
+    "Groups related runs in this output root. Choose a previous group or type a new name.",
+  runName:
+    "Labels one execution, not the output model. Clear a manual label to resume automatic naming.",
   split:
     "All traces of a task stay together. The split seed determines task assignment. Percentages refer to the source pool before profile limits.",
   spectrum:

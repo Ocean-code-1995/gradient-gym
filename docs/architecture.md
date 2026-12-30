@@ -196,6 +196,12 @@ Keep repository creation, paid probe, training and evaluation separately confirm
 
 The course view keeps the external benchmark outside the bar. Compatible local datasets can reserve an internal test partition. Python owns whole-task allocation, feasibility and effective profile limits. Display requested ratios, Quick requirements and verified counts separately. Never turn a provider switch into an implicit holdout change.
 
+### Training identity header
+
+**Implemented · [Checkpoint 1.2.11](todos/experiment-identity-naming.plan.md).** The Training workspace owns one experiment and run name header above the configuration steps. New dashboard runs start without a selected group. Step 3 retains tags, training seed and independent checkpoint naming. Group and run labels do not select weights, change repository destinations or replace stable IDs.
+
+An editable draft stores a nullable run name. React derives a suggestion from method, selection policy and training seed when the field is null; explicit text stays manual. Resolve a concrete name on a copy for dashboard training review and executable export. Dispatch the reviewed snapshot unchanged. Editing identity invalidates approval. Keep the CLI action fallback, historical manifests and Python group validation intact.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.

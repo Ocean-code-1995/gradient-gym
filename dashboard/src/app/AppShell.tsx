@@ -1,3 +1,4 @@
+import { freshRecipe } from "../features/training/identity/runNaming";
 import type { Step } from "../features/training/hooks/useTrainingNavigation";
 import { TrainingWorkspace } from "../features/training/TrainingWorkspace";
 import { Workspace, DraftBar, type Draft } from "../features/Workspace";
@@ -63,7 +64,7 @@ export function App() {
   const submission = useExperimentSubmission(auth.data?.token ?? "", open);
   const { review, error } = submission;
   const draft = useExperimentDraft(
-    auth.data?.recipe,
+    auth.data ? freshRecipe(auth.data.recipe) : undefined,
     auth.data?.token ?? "",
     submission.invalidate,
     item,
@@ -312,11 +313,13 @@ export function App() {
                 return;
               save(undefined);
               resumeAt("Model");
-              draft.load(auth.data.recipe, "smoke");
+              draft.load(freshRecipe(auth.data.recipe), "smoke");
               advance((n) => n + 1);
             }}
           >
             <ExperimentSetup
+              loading={history.isPending}
+              historyError={!!history.error}
               initialStep={initialStep}
               actions={
                 <DraftBar

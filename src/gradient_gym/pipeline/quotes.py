@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from gradient_gym.artifacts.layout import check_destination, locate, slug
 from gradient_gym.artifacts.manifest import load_manifest
 from gradient_gym.artifacts.storage import Row, digest, read, redact
+from gradient_gym.artifacts.writer import validate_identity
 from gradient_gym.config.methods import validate_training_method
 from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.config.profiles import resolve_profile
@@ -153,6 +154,8 @@ def review(api: Services, root: Path, req: Request) -> tuple[Row, bytes]:
         Submission repeats review to detect changes.
     """
     validate(req)
+    exp = req.recipe.experiment
+    validate_identity(root, exp.name, exp.run_name or req.stage)
     check_destination(root)
     execution = req.recipe.execution
     spec = execution.evaluation if req.stage == "evaluation" else execution.training

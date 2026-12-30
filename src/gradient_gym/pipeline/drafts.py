@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from gradient_gym.artifacts.layout import component, exclusive, file, locate
 from gradient_gym.artifacts.storage import Row, read, redact, save
+from gradient_gym.artifacts.writer import validate_identity
 from gradient_gym.config.models.recipe import Profile, Recipe
 from gradient_gym.pipeline.builder import preview
 from gradient_gym.selection.policies import Policy
@@ -53,6 +54,8 @@ def persist(root: Path, draft: Draft, discard: bool = False) -> Row:
         if discard:
             path.unlink()
             return data
+        exp = draft.recipe.experiment
+        validate_identity(root, exp.name, exp.run_name or "training")
         preview(draft.recipe, draft.profile)
         data["generation"] += 1
         save(path, data)
