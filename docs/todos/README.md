@@ -212,6 +212,16 @@ Defer QLoRA, DoRA, rank-stabilized LoRA, per-layer ranks, automatic rank optimiz
 
 **Awaiting manual acceptance** · [Wireframes, folder structure and acceptance checklist](new-run.plan.md) · [Architecture](../architecture.md#global-new-run). Use **+ New Run** below the logo on desktop and mobile. Choose an experiment and start from scratch, load a saved draft or duplicate training settings. Protect unsaved work and return to the existing Training editor without submitting a job. Training resumes current work; Experiments manages drafts and history.
 
+## Checkpoint 1.2.15 — Unified evaluation
+
+**In progress** · [Architecture](../architecture.md#unified-evaluation). One evaluation workspace; independent model selection, standard MBPP and restricted course protocols. Implement in order:
+
+- [PR 01 · Model contracts and independent reference and candidate selection](unified-evaluation/01-evaluation-identities.plan.md)
+- [PR 02 · Local and Jobs generation, isolated scoring and exact baseline reuse](unified-evaluation/02-paired-inference.plan.md)
+- [PR 03 · Guided evaluation workspace](unified-evaluation/03-evaluation-workspace.plan.md)
+- [PR 04 · Training handoff and progress](unified-evaluation/04-evaluation-handoff.plan.md)
+- [PR 05 · Model-aware analysis, replay and links](unified-evaluation/05-evaluation-results.plan.md)
+
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
 [Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.
