@@ -20,7 +20,7 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Training identity:** [1.2.11 · Experiment identity and intelligent naming](#checkpoint-1211--experiment-identity-and-intelligent-naming) · Awaiting manual acceptance.
 
-**Next Run Detail step:** [1.2.12 · Live run monitoring and execution transparency](#checkpoint-1212--live-run-monitoring-and-execution-transparency) · Three draft PRs.
+**Next Run Detail step:** [1.2.12 · Live run monitoring and execution transparency](#checkpoint-1212--live-run-monitoring-and-execution-transparency) · Three PRs awaiting manual acceptance.
 
 **Training UX:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six sequential PRs. Earlier manual acceptance remains independent.
 
@@ -177,7 +177,7 @@ This checkpoint precedes new training algorithms. DPO and GRPO forms illustrate 
 
 ## Checkpoint 1.2.12 — Live run monitoring and execution transparency
 
-**Draft** · [Architecture](../architecture.md#live-run-monitoring). Extend the existing run timeline and resource charts so users can tell what a submitted job is doing without reading logs. Implement in order:
+**Awaiting manual acceptance** · [Architecture](../architecture.md#live-run-monitoring). Extend the existing run timeline and resource charts so users can tell what a submitted job is doing without reading logs. Implement in order:
 
 | PR | Plan and acceptance checklist | Visible outcome |
 | --- | --- | --- |

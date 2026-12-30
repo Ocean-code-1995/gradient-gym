@@ -204,7 +204,7 @@ An editable draft stores a nullable run name. React derives a suggestion from me
 
 ## Live run monitoring
 
-**Planned · [Checkpoint 1.2.12](todos/README.md#checkpoint-1212--live-run-monitoring-and-execution-transparency).** Extend Run Detail for submitted training jobs. Keep three independent signals: what the provider reports, what the worker has confirmed and how fresh the observations are.
+**Implemented in the PR series · [Checkpoint 1.2.12](todos/README.md#checkpoint-1212--live-run-monitoring-and-execution-transparency).** Extend Run Detail for submitted training jobs. Keep three independent signals: what the provider reports, what the worker has confirmed and how fresh the observations are.
 
 1. [Status and lifecycle](todos/live-run-monitoring/01-status-and-lifecycle.plan.md): the Jobs adapter normalizes scheduling reasons and timestamps. The coordinator persists provider observations separately from ordered worker events. Queue time is not runtime. Provider completion does not replace result verification.
 2. [Run overview](todos/live-run-monitoring/02-live-run-overview.plan.md): the existing active-view monitor feeds a pure React view model above loss and resource charts. Show measured phases, optimizer progress, next action and stale or interrupted sync. Reconnect observes the same attempt.
