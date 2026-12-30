@@ -2,6 +2,7 @@
 
 import fcntl
 import json
+import re
 import time
 from pathlib import Path
 
@@ -227,6 +228,30 @@ def _sync_events(
             if diagnostics is not None:
                 diagnostics.observe(line, ref.key)
             if plan["stage"] == "evaluation":
+                if plan.get("design"):
+                    match = re.fullmatch(
+                        r"GG_BENCH (base|sft) ([0-9]{1,4}) ([0-9]{1,4})", line.strip()
+                    )
+                    if match:
+                        arm = match[1]
+                        step, total = int(match[2]), int(match[3])
+                        d = plan["design"]
+                        p = d["protocol"]
+                        observed = plan.setdefault("generated", {})
+                        if (
+                            total == len(p["ids"]) * p["attempts"]
+                            and observed.get(arm, -1) < step <= total
+                            and not (arm == "base" and d["reuse"])
+                        ):
+                            emit(
+                                path,
+                                arm,
+                                step=step,
+                                total=total,
+                                event_id=f"generation-{arm}-{step}",
+                            )
+                            observed[arm] = step
+                    continue
                 if point := parse_progress(line):
                     progress.append(point)
                 continue

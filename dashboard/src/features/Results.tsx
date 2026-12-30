@@ -45,14 +45,21 @@ export function Results({
           </h2>
           {active ? (
             <button
-              disabled={run.remote?.cancel_pending || run.remote?.released}
+              disabled={
+                run.remote?.cancel_pending ||
+                (run.remote?.released && !run.remote.scoring)
+              }
               onClick={() =>
                 api("runs/" + run.id + "/cancel", z.null(), {}, token)
                   .then(() => setNotice("Cancellation requested"))
                   .catch((e) => setNotice(String(e)))
               }
             >
-              {run.remote ? "Cancel job" : "Cancel"}
+              {run.remote?.scoring
+                ? "Cancel scoring"
+                : run.remote
+                  ? "Cancel job"
+                  : "Cancel"}
             </button>
           ) : (
             <b>{run.status}</b>
@@ -90,7 +97,7 @@ export function Results({
             {run.counts?.train} training traces
           </p>
         )}
-        {last?.total && (
+        {!run.design && last?.total && (
           <>
             <progress value={last.done ?? last.step ?? 0} max={last.total} />
             {last.done ?? last.step} / {last.total}
@@ -121,7 +128,7 @@ export function Results({
         {run.actions.fresh === null && (
           <button onClick={() => retest(true)}>Refresh both models</button>
         )}
-        {!active && !run.remote && run.actions.evaluate && (
+        {!run.design && !active && !run.remote && run.actions.evaluate && (
           <p>Saved evaluation unavailable: {run.actions.evaluate}</p>
         )}
         {inspect && (
