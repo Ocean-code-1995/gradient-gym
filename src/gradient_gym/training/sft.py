@@ -224,7 +224,18 @@ class SupervisedFineTuning(TrainingMethod):
 
         selection = recipe.training.selection.model_dump()
         with phase(path, "selection_application"):
-            freeze(model, selection)
+            adapter = None
+            if recipe.training.selection.strategy == "lora":
+                from .lora import inject
+
+                model, adapter = inject(
+                    model,
+                    recipe.training.selection,
+                    recipe.model.name,
+                    recipe.model.revision,
+                )
+            else:
+                freeze(model, selection)
         if model.device.type == "mps" and recipe.training.optimizer == "adamw_torch":
             # Adam allocates two additional dense moment tensors after backward.
             footprint = sum(p.numel() * p.element_size() for p in model.parameters())
@@ -256,6 +267,8 @@ class SupervisedFineTuning(TrainingMethod):
             raise ValueError("No steps")
         with phase(path, "update_verification", "training"):
             evidence = verify_updates(model, before)
+        if adapter:
+            evidence["adapter"] = adapter
         _record_parameters(
             path, model, {**evidence, "selection_id": selection.get("id")}
         )
