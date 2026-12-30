@@ -18,7 +18,7 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Next Data step:** [1.2.10 · Interactive dataset split editor](#checkpoint-1210--interactive-dataset-split-editor) · Awaiting manual acceptance.
 
-**Training identity:** [1.2.11 · Experiment identity and intelligent naming](#checkpoint-1211--experiment-identity-and-intelligent-naming) · Draft.
+**Training identity:** [1.2.11 · Experiment identity and intelligent naming](#checkpoint-1211--experiment-identity-and-intelligent-naming) · Awaiting manual acceptance.
 
 **Training UX:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six sequential PRs. Earlier manual acceptance remains independent.
 
@@ -171,7 +171,7 @@ This checkpoint precedes new training algorithms. DPO and GRPO forms illustrate 
 
 ## Checkpoint 1.2.11 — Experiment identity and intelligent naming
 
-**Draft.** [Wireframes, folder structure and acceptance checklist](experiment-identity-naming.plan.md) · [Architecture](../architecture.md#training-identity-header). Choose or create an experiment group above the training steps. Suggest a run name from the method, strategy and seed until manually overridden. Preserve the name through drafts and review, independently of checkpoint naming. Can proceed independently of 1.2.10.
+**Awaiting manual acceptance.** [Wireframes, folder structure and acceptance checklist](experiment-identity-naming.plan.md) · [Architecture](../architecture.md#training-identity-header). Choose or create an experiment group above the training steps. Suggest a run name from the method, strategy and seed until manually overridden. Preserve the name through drafts and review, independently of checkpoint naming. Can proceed independently of 1.2.10.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 

@@ -1,6 +1,6 @@
 # Checkpoint 1.2.11 — Experiment identity and intelligent naming
 
-**In progress · implementation authorized.** [Roadmap](README.md#checkpoint-1211--experiment-identity-and-intelligent-naming) · [Architecture](../architecture.md#training-identity-header) · [Original identity contract](unified-workflows/01-experiment-identity.plan.md) · [Guided workspace](guided-training/04-settings-and-drafts.plan.md) · [Design system](dashboard-ui.plan.md#design-system)
+**Awaiting manual acceptance.** [Roadmap](README.md#checkpoint-1211--experiment-identity-and-intelligent-naming) · [Architecture](../architecture.md#training-identity-header) · [Original identity contract](unified-workflows/01-experiment-identity.plan.md) · [Guided workspace](guided-training/04-settings-and-drafts.plan.md) · [Design system](dashboard-ui.plan.md#design-system)
 
 ## Problem and outcome
 
@@ -148,16 +148,16 @@ Reuse validated history, existing versioned [draft storage](../../src/gradient_g
 
 ## Ordered implementation checklist
 
-- [ ] 1. Trace fresh, promoted, restored, duplicated, continued and YAML entry paths. Test unassigned names independently of template defaults. Preserve dirty checks, root isolation and conflict recovery.
-- [ ] 2. Add pure naming and snapshot helpers. Cover all supported strategies, explicit overrides, invalid selections, seed changes and action fallback. Keep checkpoint and destination naming independent.
-- [ ] 3. Extract the header from Step 3. Reuse root-scoped history and InfoHint, keep tags and seed in Training, and remove duplicate controls. Wire accessible errors and suggestion reset.
-- [ ] 4. Connect save/restore, history, YAML and exports. A late save or history response cannot overwrite the current identity. Display the effective label in saved-draft lists without materializing it in storage.
-- [ ] 5. Integrate local and remote review. Invalidate stale approvals and late responses after edits. Verify the reviewed identity equals the submitted identity, and preserve pending-attempt protections.
+- [x] 1. Trace fresh, promoted, restored, duplicated, continued and YAML entry paths. Test unassigned names independently of template defaults. Preserve dirty checks, root isolation and conflict recovery.
+- [x] 2. Add pure naming and snapshot helpers. Cover all supported strategies, explicit overrides, invalid selections, seed changes and action fallback. Keep checkpoint and destination naming independent.
+- [x] 3. Extract the header from Step 3. Reuse root-scoped history and InfoHint, keep tags and seed in Training, and remove duplicate controls. Wire accessible errors and suggestion reset.
+- [x] 4. Connect save/restore, history, YAML and exports. A late save or history response cannot overwrite the current identity. Display the effective label in saved-draft lists without materializing it in storage.
+- [x] 5. Integrate local and remote review. Invalidate stale approvals and late responses after edits. Verify the reviewed identity equals the submitted identity, and preserve pending-attempt protections.
 - [ ] 6. Run offline checks, record evidence and limitations, then request hands-on acceptance before handbook conversion.
 
 ## Verification and acceptance
 
-**Automated · pending:** Run `make web` and `make check`. Include keyboard and narrow-layout rendering tests, root changes, duplicate labels with distinct IDs, collision handling, blank/whitespace inputs, manual text equal to a suggestion, YAML round trips and late saves. Mock remote calls; assert typing, selecting, restoring and editing never create repos or submit jobs.
+**Automated checks:** Run `make web` and `make check`. Include keyboard and narrow-layout rendering tests, root changes, duplicate labels with distinct IDs, collision handling, blank/whitespace inputs, manual text equal to a suggestion, YAML round trips and late saves. Mock remote calls; assert typing, selecting, restoring and editing never create repos or submit jobs.
 
 **Manual · pending:**
 
@@ -167,6 +167,6 @@ Reuse validated history, existing versioned [draft storage](../../src/gradient_g
 - [ ] With mocked local and HF reviews, edit identity and require a fresh review. Compare the resolved export, reviewed label and fake dispatch. Stop before any real submission.
 - [ ] Check keyboard-only use, mobile widths, long names, light/dark/system themes, reduced motion and footer clearance.
 
-**Open question:** Does the existing preflight expose group slug collisions before approval? If not, reuse the writer’s rule in a read-only Python check rather than approximating it in React.
+**Resolved:** Builder, draft persistence, local preview and remote review now reuse the writer’s read-only identity check. The writer rechecks under its lock.
 
-**Evidence:** Plan only; no implementation or human acceptance claimed. After acceptance, update `docs/handbook/experiment-identity.md` and the [handbook index](../handbook/README.md).
+**Evidence:** Offline `make check` (306 Python tests) and `make web` (57 dashboard tests, type checks and build) passed. No live services, GPU, browser layout or manual accessibility checks. After acceptance, update `docs/handbook/experiment-identity.md` and the [handbook index](../handbook/README.md).

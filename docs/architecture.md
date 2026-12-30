@@ -198,7 +198,7 @@ The course view keeps the external benchmark outside the bar. Compatible local d
 
 ### Training identity header
 
-**Proposed · [Checkpoint 1.2.11](todos/experiment-identity-naming.plan.md).** The Training workspace owns one experiment and run name header above the configuration steps. New dashboard runs start without a selected group. Step 3 retains tags, training seed and independent checkpoint naming. Group and run labels do not select weights, change repository destinations or replace stable IDs.
+**Implemented · [Checkpoint 1.2.11](todos/experiment-identity-naming.plan.md).** The Training workspace owns one experiment and run name header above the configuration steps. New dashboard runs start without a selected group. Step 3 retains tags, training seed and independent checkpoint naming. Group and run labels do not select weights, change repository destinations or replace stable IDs.
 
 An editable draft stores a nullable run name. React derives a suggestion from method, selection policy and training seed when the field is null; explicit text stays manual. Resolve a concrete name on a copy for dashboard training review and executable export. Dispatch the reviewed snapshot unchanged. Editing identity invalidates approval. Keep the CLI action fallback, historical manifests and Python group validation intact.
 
