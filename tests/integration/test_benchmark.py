@@ -65,6 +65,21 @@ def test_jobs_pair(
         submit_remote(api.services, tmp_path, request_job, plan["approval"])
     assert len(api.jobs) == 1 and not api.jobs[0].options["secrets"]
     path = locate(request_job.key, tmp_path)
+    from gradient_gym.pipeline.history import details
+
+    api.logs = [
+        "GG_BENCH base 4 8",
+        "GG_BENCH base 1 8",
+        "GG_BENCH sft 9 8",
+        "GG_BENCH sft 3 100",
+    ]
+    sync(api.services, path)
+    sync(api.services, path)
+    snapshot = details(path)
+    assert snapshot["design"] == plan["design"]
+    assert [e["step"] for e in snapshot["events"] if e["stage"] in ("base", "sft")] == [
+        4
+    ]
     api.jobs[0].status.stage = "COMPLETED"
     api.outputs = receipt(plan)
     with pytest.raises(ValueError):

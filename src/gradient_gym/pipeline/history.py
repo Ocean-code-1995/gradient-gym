@@ -166,6 +166,10 @@ def details(path: Path) -> Row:
     if resolved := _optional_record(path, "resolved.json"):
         with suppress(ValueError):
             row["resolved"] = Recipe.model_validate(resolved).model_dump()
+    if row.get("remote", {}).get("design"):
+        row["design"] = row["remote"]["design"]
+    elif component(path, "benchmark.json").is_file():
+        row["design"] = read(component(path, "benchmark.json"))["design"]
     row["events"] = events(path)
     request = read(path / "request.json")
     row["recipe"] = request["recipe"]
