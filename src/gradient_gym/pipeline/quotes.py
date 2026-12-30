@@ -21,6 +21,7 @@ from gradient_gym.data.loaders.mbpp import (
     course_group_count,
 )
 from gradient_gym.data.splitting.grouped import allocate_groups
+from gradient_gym.execution.capabilities import remote_issues
 from gradient_gym.execution.deployment import COURSE_REV, COURSE_SHA, IMAGE, bundle
 from gradient_gym.execution.providers.contracts import Services
 
@@ -49,26 +50,8 @@ def validate(req: Request) -> None:
         raise ValueError("Select Hugging Face Jobs and a positive budget")
     if cfg.artifacts.output_dir or redact(req.model_dump()) != req.model_dump():
         raise ValueError("Remove secrets and use an approved output root")
-    if (
-        cfg.data.dataset != COURSE
-        or cfg.model.name != "Qwen/Qwen3-1.7B"
-        or cfg.training.optimizer != "adamw_torch"
-    ):
-        raise ValueError("Remote preset requires Qwen3-1.7B, course traces and AdamW")
-    if (
-        req.profile == "quick"
-        and req.stage == "training"
-        and not cfg.data.split.validation
-    ):
-        raise ValueError("Quick requires a validation split")
-    if cfg.data.split.test:
-        raise ValueError("Reserve no local test groups for the course preset")
-    if req.stage == "training" and cfg.artifacts.save.prepared_dataset:
-        raise ValueError(
-            "Set artifacts.save.prepared_dataset: false. Prepared traces stay on the worker."
-        )
-    if req.stage == "training" and not cfg.artifacts.save.checkpoints:
-        raise ValueError("Enable private checkpoint retention")
+    for issue in remote_issues(cfg, req.profile)[req.stage]:
+        raise ValueError(f"{issue['field']}: {issue['reason']} {issue['remedy']}")
     if req.stage == "evaluation":
         if not req.source or not cfg.evaluation:
             raise ValueError("Select a verified training run and Fundamentals protocol")
@@ -118,6 +101,11 @@ def resolve_inputs(api: Services, root: Path, req: Request, account: str) -> Row
         cfg.model.revision = pinned(
             api.repository.revision(cfg.model.name, cfg.model.revision)
         )
+        if (
+            cfg.training.selection.strategy == "saved"
+            and cfg.model.revision != cfg.training.selection.revision
+        ):
+            raise ValueError("Model revision changed; analyze the pinned weights again")
         cfg.data.revision = pinned(
             api.repository.revision(COURSE, cfg.data.revision, dataset=True)
         )
@@ -218,6 +206,9 @@ def review(api: Services, root: Path, req: Request) -> tuple[Row, bytes]:
         if req.stage == "evaluation" and offer.gpu == "L4"
         else 12
         if req.stage == "training"
+        and req.recipe.model.name == "Qwen/Qwen3-1.7B"
+        and req.recipe.training.optimizer == "adamw_torch"
+        and req.recipe.training.selection.strategy == "full"
         and req.profile == "development"
         and offer.gpu == "A100"
         else None

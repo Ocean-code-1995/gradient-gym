@@ -131,6 +131,15 @@ def details(path: Path) -> Row:
     row = summary(path)
     if (path / "remote.json").exists():
         row["remote"] = read(path / "remote.json")
+        if row["remote"].get("stage") == "training":
+            from gradient_gym.execution.capabilities import remote_issues
+
+            row["course_blocker"] = " ".join(
+                issue["reason"]
+                for issue in remote_issues(
+                    Recipe.model_validate(row["remote"]["recipe"]), row["profile"]
+                )["evaluation"]
+            )
     if data := _optional_record(path, "split-manifest.json"):
         groups, counts = data.get("assignments"), data.get("counts", {})
         if isinstance(groups, dict) and all(
