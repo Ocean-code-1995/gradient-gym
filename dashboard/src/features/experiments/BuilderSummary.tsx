@@ -3,29 +3,51 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Recipe, rootID } from "../../api/client";
 import { effectiveProfile, profileSummary } from "../../profiles";
 import { saved } from "../useEditor";
+const issue = z.object({
+  field: z.string(),
+  code: z.string(),
+  reason: z.string(),
+  remedy: z.string(),
+});
 const contract = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
+  models: z.array(z.string()),
+  deviations: z.array(z.string()),
+  pending: z.array(z.string()),
+  issues: z
+    .object({
+      training: z.array(issue),
+      evaluation: z.array(issue),
+      probe: z.array(issue),
+    })
+    .nullable(),
   choices: z.array(z.string()),
   schedule: effectiveProfile,
   batch: z.number(),
 });
 
-/** Show effective settings without a cost quote or dispatch. */
-export function BuilderSummary({
-  config,
-  token,
-  profile,
-}: {
-  config: Recipe;
-  token: string;
-  profile: string;
-}) {
-  const selected = saved.safeParse(config.training.selection).data;
-  const preview = useQuery({
+export function useBuilder(
+  config: Recipe,
+  profile: string,
+  token: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    enabled,
     queryKey: ["builder", rootID, profile, config],
     queryFn: () => api("builder?profile=" + profile, contract, config, token),
     retry: false,
   });
+}
+/** Show effective settings without a cost quote or dispatch. */
+export function BuilderSummary({
+  config,
+  preview,
+}: {
+  config: Recipe;
+  preview: ReturnType<typeof useBuilder>;
+}) {
+  const selected = saved.safeParse(config.training.selection).data;
   return (
     <section>
       <header>
@@ -50,6 +72,29 @@ export function BuilderSummary({
             {preview.data.choices.join(", ")} · Effective batch{" "}
             {preview.data.batch}
           </p>
+          {preview.data.issues && (
+            <>
+              {preview.data.issues.training.length === 0 && (
+                <p role="status">
+                  Worker supports training · pending checks:{" "}
+                  {preview.data.pending.join(", ")}
+                </p>
+              )}
+              {preview.data.issues.training.map((i) => (
+                <p role="alert" key={i.code}>
+                  {i.field}: {i.reason} {i.remedy}
+                </p>
+              ))}
+              {preview.data.issues.evaluation.length > 0 && (
+                <p>
+                  Course evaluation unavailable ·{" "}
+                  {preview.data.issues.evaluation
+                    .map((i) => i.reason)
+                    .join(" ")}
+                </p>
+              )}
+            </>
+          )}
           <p>{profileSummary(preview.data.schedule, "training")}</p>
         </>
       )}

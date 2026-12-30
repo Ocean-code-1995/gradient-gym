@@ -265,7 +265,7 @@ export function App() {
         ) : (
           <>
             <DraftBar
-              key={draft.generation}
+              key={"draft-" + draft.generation}
               item={item}
               save={save}
               config={draft.config ?? auth.data.recipe}
@@ -274,7 +274,12 @@ export function App() {
               invalid={draft.invalid}
             />
             <ExperimentSetup
-              key={navigation}
+              rows={history.data ?? []}
+              continueRun={(r) => {
+                save(undefined);
+                draft.load(r, "quick");
+              }}
+              key={"setup-" + navigation}
               draft={draft}
               submission={submission}
               local={auth.data.recipe}

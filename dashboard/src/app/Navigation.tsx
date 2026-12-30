@@ -25,7 +25,7 @@ export function Navigation({
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
   function go(key: string) {
-    drawer.current?.close();
+    if (drawer.current?.open) drawer.current.close();
     open(key);
   }
   const content = (

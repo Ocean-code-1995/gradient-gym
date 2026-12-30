@@ -53,9 +53,13 @@ function Checkpoint({
               {download.isPending ? "Downloading…" : "Download locally"} ·{" "}
               {((remote.size ?? 0) / 1e9).toFixed(2)} GB
             </button>
-            <button className="primary" onClick={() => toggle()}>
-              Review evaluation
-            </button>
+            {run.course_blocker ? (
+              <p>Course evaluation unavailable: {run.course_blocker}</p>
+            ) : (
+              <button className="primary" onClick={() => toggle()}>
+                Review evaluation
+              </button>
+            )}
             {download.error && <p role="alert">{download.error.message}</p>}
             {download.data && <p>{download.data.path}</p>}
           </>
