@@ -1,15 +1,15 @@
 import { runLabel } from "./training/identity/runNaming";
 import { useLayoutEffect, useRef, useState } from "react";
-import { hashKey, useQuery } from "@tanstack/react-query";
+import { hashKey } from "@tanstack/react-query";
 import { z } from "zod";
-import { api, recipe, type jobs, type Recipe } from "../api/client";
-const schema = z.object({
-  id: z.string(),
-  generation: z.number(),
-  profile: z.string(),
-  recipe,
-});
-export type Draft = z.infer<typeof schema>;
+import { api, type jobs, type Recipe } from "../api/client";
+import {
+  draftSchema as schema,
+  duplicateRun,
+  useDrafts,
+  type Draft,
+} from "./experiments/drafts";
+export type { Draft } from "./experiments/drafts";
 type Rows = z.infer<typeof jobs>;
 /** Keep unlinked records separate even if their display labels match. */
 export function groups(rows: Rows) {
@@ -33,11 +33,7 @@ export function Workspace({
   open: (id: string) => void;
   load: (item: Draft) => void;
 }) {
-  const list = useQuery({
-    queryKey: ["drafts"],
-    queryFn: () => api("drafts", schema.array()),
-    gcTime: 0,
-  });
+  const list = useDrafts(true);
   const [operations, show] = useState(false);
   const [error, fail] = useState("");
   return (
@@ -91,7 +87,7 @@ export function Workspace({
               <button onClick={() => open(r.id)}>Open</button>{" "}
               <button
                 onClick={() =>
-                  void api("duplicate/" + r.id, schema, {}, token)
+                  void duplicateRun(r.id, token)
                     .then(load)
                     .catch((e) => fail(String(e)))
                 }
@@ -112,6 +108,7 @@ export function DraftBar({
   profile,
   token,
   invalid,
+  saving,
 }: {
   item: Draft | undefined;
   save: (d: Draft) => void;
@@ -119,6 +116,7 @@ export function DraftBar({
   profile: string;
   token: string;
   invalid: boolean;
+  saving?: (value: boolean) => void;
 }) {
   const [message, set] = useState("");
   const [busy, wait] = useState(false);
@@ -126,7 +124,10 @@ export function DraftBar({
   const payload = { ...item, recipe: config, profile };
   const current = hashKey([config, profile]);
   const clean =
-    item && current === hashKey([item.recipe, item.profile]) && !invalid;
+    item &&
+    item.generation > 0 &&
+    current === hashKey([item.recipe, item.profile]) &&
+    !invalid;
   const live = useRef(true);
   const pending = useRef(false);
   const [snapshot, capture] = useState("");
@@ -154,12 +155,14 @@ export function DraftBar({
           ),
         );
       else {
+        saving?.(true);
         const result = await api("drafts", schema, payload, token);
         if (live.current) save(result);
       }
     } catch (e) {
       set(String(e) + " · Retry or load the latest draft from Experiments.");
     } finally {
+      if (!compare) saving?.(false);
       pending.current = false;
       wait(false);
     }

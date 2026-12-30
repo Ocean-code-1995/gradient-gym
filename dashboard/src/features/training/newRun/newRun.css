@@ -1,0 +1,80 @@
+nav .new-run-trigger {
+  justify-content: center;
+  margin: 8px 0 16px;
+}
+dialog.new-run {
+  width: 32rem;
+  padding: 1.35rem;
+  max-height: 90dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.new-run header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.new-run fieldset {
+  display: grid;
+  gap: 0.5rem;
+  border: 0;
+  padding: 0;
+  margin: 1rem 0 0;
+  min-width: 0;
+}
+.new-run legend {
+  margin-bottom: 0.6rem;
+}
+.new-run input:not([type="radio"], [type="checkbox"]),
+.new-run select {
+  width: 100%;
+  min-width: 0;
+}
+.new-run .source {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.8rem;
+  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  cursor: pointer;
+  color: var(--text);
+}
+.new-run .source:has(:checked) {
+  border-color: var(--mint);
+  background: var(--hover);
+}
+.new-run input:is([type="radio"], [type="checkbox"]) {
+  width: auto;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.new-run .source span span,
+.new-run p[role="status"] {
+  display: block;
+  color: var(--sub);
+  font-size: 0.9rem;
+  margin-top: 0.25rem;
+}
+.new-run p[role="status"] {
+  margin: 1rem 0;
+}
+.new-run footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  position: sticky;
+  bottom: 0;
+  background: var(--side);
+}
+.new-run .discard,
+.new-run [role="alert"] {
+  color: var(--error);
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-run button,
+  nav .new-run-trigger {
+    transition: none;
+  }
+}

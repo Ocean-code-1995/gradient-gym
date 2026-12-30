@@ -1,4 +1,4 @@
-import { Orbit } from "lucide-react";
+import { Orbit, Plus } from "lucide-react";
 import type { jobs } from "../api/client";
 import type { z } from "zod";
 import { useRef } from "react";
@@ -17,10 +17,12 @@ export const destinations: Record<string, string> = {
   explorer: "Experiment Explorer",
 };
 export function Navigation({
+  start,
   page,
   rows,
   open,
 }: {
+  start: () => void;
   page: string;
   rows: z.infer<typeof jobs>;
   open: (key: string) => void;
@@ -36,6 +38,16 @@ export function Navigation({
         <Orbit /> Gradient Gym
       </h2>
 
+      <button
+        className="primary new-run-trigger"
+        onClick={() => {
+          if (drawer.current?.open) drawer.current.close();
+          start();
+        }}
+      >
+        <Plus size={17} aria-hidden />
+        New Run
+      </button>
       {Object.entries(destinations).map(([key, title]) => (
         <div key={key}>
           {key === "analysis" && <small>PREPARATION</small>}

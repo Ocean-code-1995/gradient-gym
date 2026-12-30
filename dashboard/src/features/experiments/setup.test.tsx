@@ -15,6 +15,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, it, expect, vi } from "vitest";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
@@ -454,6 +455,46 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   expect(screen.getAllByText("Save draft")).toHaveLength(1);
   expect(screen.getByDisplayValue("SFT · Spectrum 25% · Seed 42")).toBeTruthy();
   expect(screen.getByDisplayValue("mbpp-parameter-efficiency")).toBeTruthy();
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  const start = () =>
+    fireEvent.click(
+      within(
+        screen.getByRole("navigation", { name: "Workspace navigation" }),
+      ).getByRole("button", { name: "New Run" }),
+    );
+  const yaml = screen.getByLabelText("Experiment YAML");
+  fireEvent.change(yaml, { target: { value: "unfinished: [" } });
+  start();
+  const next = () => fireEvent.click(screen.getByText("Continue →"));
+  const groupName = () =>
+    fireEvent.change(
+      screen.getByPlaceholderText("Select existing or type a new name"),
+      { target: { value: "Other study" } },
+    );
+  groupName();
+  next();
+  fireEvent.click(await screen.findByText("Keep editing"));
+  expect(screen.getByDisplayValue("unfinished: [")).toBeTruthy();
+  start();
+  groupName();
+  next();
+  fireEvent.click(await screen.findByText("Discard edits and continue"));
+  expect(await screen.findByDisplayValue("Other study")).toBeTruthy();
+  start();
+  fireEvent.click(screen.getByText("Load saved draft"));
+  fireEvent.change(await screen.findByLabelText("Saved draft"), {
+    target: { value: "d".repeat(32) },
+  });
+  next();
+  fireEvent.click(await screen.findByText("Discard edits and continue"));
+  expect(await screen.findByDisplayValue("Small model")).toBeTruthy();
+  expect(screen.getByText("Saved version 1")).toBeTruthy();
+  expect(records).toHaveLength(1);
   expect(unexpected).not.toHaveBeenCalled();
 });
 it("keeps newer edits unsaved during a slow save and rejects duplicate clicks", async () => {
@@ -477,7 +518,7 @@ it("keeps newer edits unsaved during a slow save and rejects duplicate clicks", 
   view.rerender(<DraftBar {...props} profile="development" />);
   const result = {
     recipe: config,
-    profile: "quick",
+    profile: "quick" as const,
     generation: 3,
     id: "a".repeat(32),
   };

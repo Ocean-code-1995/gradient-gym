@@ -111,7 +111,7 @@ export function ExperimentSetup({
         go={navigate}
         disabled={invalid || editingSplit}
       />
-      <h2 ref={heading} tabIndex={-1}>
+      <h2 id="training-step" ref={heading} tabIndex={-1}>
         {step}
       </h2>
       {!reviewing && !invalid && (
