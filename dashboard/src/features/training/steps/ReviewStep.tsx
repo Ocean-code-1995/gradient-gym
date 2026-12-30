@@ -56,6 +56,23 @@ export function ReviewStep({
   ] as const;
   return (
     <div className="review-inputs">
+      {edit && (
+        <header>
+          <strong>
+            {experiment.name} / {experiment.run_name}
+          </strong>
+          <button
+            onClick={() => {
+              edit("Model");
+              requestAnimationFrame(() =>
+                document.getElementById("experiment-name")?.focus(),
+              );
+            }}
+          >
+            Edit identity
+          </button>
+        </header>
+      )}
       {rows.map(([step, value]) => (
         <div key={step}>
           <header>

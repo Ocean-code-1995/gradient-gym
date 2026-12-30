@@ -1,3 +1,4 @@
+import { trainingSnapshot } from "../identity/runNaming";
 import type { EditStep } from "./ReviewStep";
 import type { Recipe } from "../../../api/client";
 import { ArrowRight } from "lucide-react";
@@ -8,6 +9,7 @@ import type { useBuilder } from "../../experiments/BuilderSummary";
 import type { useExperimentSubmission } from "../../experiments/useExperimentSubmission";
 import type { useExperimentDraft } from "../../experiments/useExperimentDraft";
 type Props = {
+  identityBlocked: boolean;
   reviewing: boolean;
   onReview: () => void;
   onEdit: EditStep;
@@ -31,6 +33,7 @@ export function ComputeStep({
   remote,
   maskBlocked,
   token,
+  identityBlocked,
   reviewing,
   onReview,
   onEdit,
@@ -165,6 +168,7 @@ export function ComputeStep({
           <p role="alert">Correct the YAML to continue.</p>
         ) : (
           <Compute
+            identityBlocked={identityBlocked}
             reviewing={reviewing}
             onEdit={onEdit}
             onReview={onReview}
@@ -185,7 +189,9 @@ export function ComputeStep({
               <div>
                 {["doctor", "validate", "prepare", "baseline"].map((a) => (
                   <button
-                    disabled={busy || invalid || profile === "smoke"}
+                    disabled={
+                      identityBlocked || busy || invalid || profile === "smoke"
+                    }
                     key={a}
                     onClick={() => void check(a, withLabel(config), profile)}
                   >
@@ -194,9 +200,11 @@ export function ComputeStep({
                 ))}
               </div>
               <button
-                disabled={maskBlocked || busy || invalid}
+                disabled={identityBlocked || maskBlocked || busy || invalid}
                 className="primary"
-                onClick={() => void check("run", withLabel(config), profile)}
+                onClick={() =>
+                  void check("run", trainingSnapshot(config), profile)
+                }
               >
                 Review {profile} <ArrowRight size={15} />
               </button>

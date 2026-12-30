@@ -1,3 +1,8 @@
+import {
+  freshRecipe,
+  trainingSnapshot,
+  suggestedRunName,
+} from "../training/identity/runNaming";
 import { selection } from "../jobsTransport";
 import { ReviewStep } from "../training/steps/ReviewStep";
 import { DraftBar } from "../Workspace";
@@ -358,6 +363,12 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   fireEvent.click(screen.getByRole("button", { name: "Evaluation" }));
   await screen.findByText("No completed training runs in this output root.");
   fireEvent.click(screen.getByRole("button", { name: "Training" }));
+  const group = await screen.findByLabelText("Experiment");
+  expect((group as HTMLInputElement).value).toBe("");
+  expect(screen.getByText("Save draft").matches(":disabled")).toBe(true);
+  fireEvent.change(group, { target: { value: "mbpp-parameter-efficiency" } });
+  const run = screen.getByLabelText("Run name");
+  expect((run as HTMLInputElement).value).toBe("SFT · Spectrum 25% · Seed 42");
   const input = await screen.findByLabelText("Checkpoint name");
   expect(input.getAttribute("placeholder")).toBe(
     "qwen3-0.6b-mbpp-sft-spectrum25",
@@ -376,6 +387,12 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   fireEvent.change(validation, { target: { value: "10" } });
   fireEvent.blur(validation);
   fireEvent.click(screen.getByText("Next: Training"));
+  fireEvent.change(screen.getByLabelText("Seed"), { target: { value: "123" } });
+  expect((run as HTMLInputElement).value).toBe("SFT · Spectrum 25% · Seed 123");
+  fireEvent.change(run, { target: { value: "My trial" } });
+  fireEvent.change(screen.getByLabelText("Seed"), { target: { value: "42" } });
+  expect((run as HTMLInputElement).value).toBe("My trial");
+  fireEvent.click(screen.getByText("Use suggested name"));
   fireEvent.change(input, { target: { value: "Small model" } });
   fireEvent.change(screen.getByLabelText("Optimizer"), {
     target: { value: "adafactor" },
@@ -408,6 +425,13 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   expect(
     screen.getByText("Review training cost").hasAttribute("disabled"),
   ).toBe(false);
+  const output =
+    screen.getByText("Export remote YAML").getAttribute("href") ?? "";
+  const snapshot = YAML.parse(
+    decodeURIComponent(output.slice(output.indexOf(",") + 1)),
+  );
+  expect(snapshot.experiment.run_name).toBe("SFT · Spectrum 25% · Seed 42");
+  expect(snapshot.artifacts.checkpoint_name).toBe("Small model");
   fireEvent.click(screen.getByText("Save draft"));
   await screen.findByText("Saved version 1");
   fireEvent.change(input, { target: { value: "Edited" } });
@@ -417,6 +441,7 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   expect(records[0]).toMatchObject({
     profile: "quick",
     recipe: {
+      experiment: { name: "mbpp-parameter-efficiency", run_name: null },
       model: { name: s.model, revision: s.revision },
       training: { optimizer: "adafactor", selection: { id: s.id } },
       evaluation: null,
@@ -427,6 +452,8 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   fireEvent.click(await screen.findByText("Restore"));
   expect(await screen.findByDisplayValue("Small model")).toBeTruthy();
   expect(screen.getAllByText("Save draft")).toHaveLength(1);
+  expect(screen.getByDisplayValue("SFT · Spectrum 25% · Seed 42")).toBeTruthy();
+  expect(screen.getByDisplayValue("mbpp-parameter-efficiency")).toBeTruthy();
   expect(unexpected).not.toHaveBeenCalled();
 });
 it("keeps newer edits unsaved during a slow save and rejects duplicate clicks", async () => {
@@ -521,4 +548,46 @@ it("dispatches the approved local snapshot once on immediate repeated confirmati
     key,
     recipe: config,
   });
+});
+it("keeps a manual label even when it matches an old suggestion", () => {
+  const fresh = freshRecipe(config);
+  expect(fresh.experiment.name).toBe("");
+  expect(config.experiment.name).toBe("mbpp-full-sft");
+  const label = suggestedRunName(config);
+  expect(label).toBe("SFT · Full · Seed 42");
+  fresh.experiment.run_name = label;
+  fresh.experiment.seed = 123;
+  fresh.artifacts.checkpoint_name = "stable";
+  expect(trainingSnapshot(fresh).experiment.run_name).toBe(label);
+  fresh.experiment.run_name = null;
+  expect(trainingSnapshot(fresh).experiment.run_name).toBe(
+    "SFT · Full · Seed 123",
+  );
+  expect(trainingSnapshot(fresh).artifacts.checkpoint_name).toBe("stable");
+  expect(fresh.experiment.run_name).toBeNull();
+});
+it.each([
+  ["random", "Random control"],
+  ["custom", "Custom"],
+  ["block_range", "Block range"],
+  ["full", "Full"],
+  ["spectrum", null],
+  ["unknown", null],
+])("names the %s policy without assuming full weights", (strategy, label) => {
+  const r = freshRecipe(config);
+  r.training.selection = {
+    strategy: "saved",
+    policy: { strategy },
+    model: "m",
+    revision: "r",
+    names: ["w"],
+    id: "id",
+    shapes: { w: [1] },
+    total: 1,
+    trainable: 1,
+    mask: "m",
+  };
+  expect(suggestedRunName(r)).toBe(
+    label ? "SFT · " + label + " · Seed 42" : null,
+  );
 });

@@ -1,4 +1,4 @@
-import { Identity } from "../../Storage";
+import { TrainingMetadata } from "../../Storage";
 import { OutputLabel } from "../../experiments/OutputLabel";
 import { InfoHint } from "../../../ui/InfoHint";
 import { saved } from "../../useEditor";
@@ -28,7 +28,7 @@ export function TrainingStep({
   return (
     <>
       {" "}
-      <Identity config={config} change={change} />
+      <TrainingMetadata config={config} change={change} />
       <section>
         <h2>
           Schedule <InfoHint topic="profile" />

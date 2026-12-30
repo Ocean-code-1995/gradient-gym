@@ -1,3 +1,4 @@
+import { trainingSnapshot } from "./training/identity/runNaming";
 import { ReviewStep, type EditStep } from "./training/steps/ReviewStep";
 import { useLayoutEffect } from "react";
 import { hourlyRate } from "./compute/ReviewedWeights";
@@ -82,6 +83,7 @@ export function Compute({
   reviewing,
   onReview,
   onEdit,
+  identityBlocked = false,
   blocked = false,
   generation = 0,
   change,
@@ -96,6 +98,7 @@ export function Compute({
   reviewing?: boolean;
   onReview?: () => void;
   onEdit?: EditStep;
+  identityBlocked?: boolean;
   blocked?: boolean;
   generation?: number;
   change?: (fn: (r: Recipe) => void) => void;
@@ -125,7 +128,7 @@ export function Compute({
   const duration = minutes(trainSpec?.timeout);
   const evalTime = minutes(evalSpec?.timeout);
   const budget = cfg.execution.budget?.max_estimated_cost_usd ?? "";
-  const yaml = YAML.stringify(cfg);
+  const yaml = YAML.stringify(source ? cfg : trainingSnapshot(cfg));
   const { preview, confirm, reset, plan, busy, expired, phase, error } =
     useJobReview(cfg, profile, source, generation, token, open);
   useLayoutEffect(() => {
@@ -261,30 +264,44 @@ export function Compute({
         )}
         <details>
           <summary>Remote YAML and CLI</summary>
-          <pre>{yaml}</pre>
-          <a
-            download="remote.yaml"
-            href={"data:text/yaml;charset=utf-8," + encodeURIComponent(yaml)}
-          >
-            Export remote YAML
-          </a>
-          <p>
-            <code>
-              gradient-gym jobs review{" "}
-              {source
-                ? source +
-                  " --stage evaluation --hardware " +
-                  evaluation +
-                  " --timeout " +
-                  evalTime +
-                  "m"
-                : "remote.yaml --profile " + profile}
-            </code>
-          </p>
+          {identityBlocked ? (
+            <p>Choose a valid experiment and run name before export.</p>
+          ) : (
+            <>
+              <pre>{yaml}</pre>
+              <a
+                download="remote.yaml"
+                href={
+                  "data:text/yaml;charset=utf-8," + encodeURIComponent(yaml)
+                }
+              >
+                Export remote YAML
+              </a>
+              <p>
+                <code>
+                  gradient-gym jobs review{" "}
+                  {source
+                    ? source +
+                      " --stage evaluation --hardware " +
+                      evaluation +
+                      " --timeout " +
+                      evalTime +
+                      "m"
+                    : "remote.yaml --profile " + profile}
+                </code>
+              </p>
+            </>
+          )}
         </details>
         {!source && (
           <button
-            disabled={busy || unavailable || !account || info.isFetching}
+            disabled={
+              identityBlocked ||
+              busy ||
+              unavailable ||
+              !account ||
+              info.isFetching
+            }
             onClick={() => preview("probe")}
           >
             Review 5 min probe
@@ -297,6 +314,7 @@ export function Compute({
             !account ||
             info.isFetching ||
             unavailable ||
+            identityBlocked ||
             blocked ||
             (!source && (!output || output.endsWith("/choose-new-output")))
           }
@@ -385,7 +403,12 @@ export function Compute({
           </button>
           <button
             className="primary"
-            disabled={busy || expired || (blocked && plan.stage === "training")}
+            disabled={
+              identityBlocked ||
+              busy ||
+              expired ||
+              (blocked && plan.stage === "training")
+            }
             onClick={() => void confirm()}
           >
             {phase === "start"

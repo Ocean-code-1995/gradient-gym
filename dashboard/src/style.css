@@ -456,3 +456,22 @@ h2[tabindex] {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.identity-header {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 1rem;
+}
+.identity-header header {
+  justify-content: flex-start;
+}
+.identity-header small {
+  display: block;
+  margin-top: 0.5rem;
+}
+.identity-header input {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+.identity-header > div {
+  min-width: 0;
+}

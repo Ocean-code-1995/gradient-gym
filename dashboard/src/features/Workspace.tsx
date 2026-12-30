@@ -1,3 +1,4 @@
+import { runLabel } from "./training/identity/runNaming";
 import { useLayoutEffect, useRef, useState } from "react";
 import { hashKey, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -49,8 +50,9 @@ export function Workspace({
         )}
         {list.data?.map((d) => (
           <p key={d.id}>
-            {d.recipe.experiment.name} · {d.recipe.experiment.run_name} · v
-            {d.generation} <button onClick={() => load(d)}>Restore</button>{" "}
+            {d.recipe.experiment.name} ·{" "}
+            {runLabel(d.recipe) ?? "Unresolved selection"} · v{d.generation}{" "}
+            <button onClick={() => load(d)}>Restore</button>{" "}
             <button
               onClick={() => {
                 if (confirm("Discard this saved draft?"))
