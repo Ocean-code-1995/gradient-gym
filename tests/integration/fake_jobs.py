@@ -130,6 +130,7 @@ class Fake:
 
     def hf_hub_download(self, filename: str, local_dir: Path, **kw: object) -> Path:
         path = Path(local_dir) / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(self.files[filename])
         return path
 

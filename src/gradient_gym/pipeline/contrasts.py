@@ -46,12 +46,27 @@ def _metrics(job: Path) -> Row:
     mask = training.get("selection", {})
     policy = mask.get("policy", mask)
     perf = row.get("training", {})
+    adapter = row.get("adapter", {})
+    strategy = policy.get("strategy", "full")
+    trainable = mask.get("trainable", perf.get("parameters"))
+    label = strategy.title()
+    if strategy == "lora":
+        label = f"LoRA r{mask['rank']}"
+        trainable = None
+        if (
+            not mask.get("fingerprint")
+            or adapter.get("fingerprint") != mask["fingerprint"]
+        ):
+            adapter = {}
+        else:
+            trainable = adapter.get("trainable")
     remote = row.get("remote", {})
     cost = None
     if remote.get("elapsed_seconds") is not None and remote.get("hourly") is not None:
         cost = ceil(remote["elapsed_seconds"] / 60) * remote["hourly"] / 60
     peak = perf.get("peak_bytes")
     return {
+        "strategy": label,
         "run_id": row["id"],
         "config": {
             "model": recipe["model"],
@@ -70,7 +85,14 @@ def _metrics(job: Path) -> Row:
             "peak": None if peak is None else peak / 2**30,
             "estimate": cost,
             "throughput": perf.get("throughput_samples_per_second"),
-            "parameters": mask.get("trainable", perf.get("parameters")),
+            "parameters": trainable,
+            "export_seconds": adapter.get("export_seconds"),
+            "adapter_mb": adapter["adapter_bytes"] / 1e6
+            if adapter.get("adapter_bytes")
+            else None,
+            "merged_mb": adapter["merged_weight_bytes"] / 1e6
+            if adapter.get("merged_weight_bytes")
+            else None,
         },
         "series": [
             {k: e[k] for k in ("step", "loss", "eval_loss") if k in e}
@@ -134,6 +156,8 @@ def contrasts(root: Path, keys: list[str], draws: int = 5000) -> Row:
                 row["reason"] = "Reference"
             elif not baseline:
                 row["reason"] = "Reference lacks verified attempts"
+            elif row["config"]["model"] != results[0]["config"]["model"]:
+                row["reason"] = "Different starting model or revision"
             elif row["protocol"] != results[0]["protocol"]:
                 row["reason"] = "Different evaluation protocol"
             else:
