@@ -152,7 +152,7 @@ The pipeline separates credential status, read-only destination verification, co
 
 ## Guided training workspace
 
-**Proposed · [Checkpoint 1.2.9, PRs 01–06](todos/README.md#checkpoint-129--guided-training-workspace).** Replace the scrolling layout of [1.2.6 PR 04](todos/unified-workflows/04-training-builder.plan.md), not its single-draft contract. Training is the main entry point. Objective tabs answer *what to learn*; strategy cards answer *which parameters change*. Only SFT is executable. Spectrum, matched random and manual choices bind saved masks. Future DPO preference data and LoRA adapter configuration belong on different axes; no new runtime methods in this checkpoint.
+**Implemented · [Checkpoint 1.2.9, PRs 01–06](todos/README.md#checkpoint-129--guided-training-workspace).** The guided steps replace the scrolling layout of [1.2.6 PR 04](todos/unified-workflows/04-training-builder.plan.md), not its single-draft contract. Training is the main entry point. The objective row answers *what to learn*; strategy cards answer *which parameters change*. Only SFT is executable. Spectrum, matched random and manual choices bind saved masks. Future DPO preference data and LoRA adapter configuration belong on different axes; no new runtime methods in this checkpoint.
 
 ```text
 Training → objective + strategy ─┐
@@ -168,7 +168,7 @@ Restore / duplicate / continue ─┘            │
 
 The stepper guides navigation, not execution. Moving between sections cannot reset inputs or start work. Persist only supported recipe fields, profile and existing draft metadata. Keep unvalidated YAML, unresolved strategy intent, focus, step, save status and ephemeral reviews out of the recipe. Separate client edit epochs from saved generations. Restoring a draft cannot restore approval. Preserve the existing pending-attempt recovery mechanism even if a panel unmounts.
 
-### Proposed folder map
+### Training folder map
 
 ```text
 dashboard/src/
@@ -177,20 +177,16 @@ dashboard/src/
     ├── training/
     │   ├── TrainingWorkspace.tsx
     │   ├── TrainingNavigation.tsx
-    │   ├── TrainingSummary.tsx
-    │   ├── TrainingActions.tsx
-    │   ├── objectives/          SupervisedFineTuning.tsx if needed
-    │   ├── strategies/          StrategySelector.tsx, Spectrum.tsx, RandomControl.tsx
+    │   ├── strategies/          StrategySelector.tsx
     │   ├── steps/               ModelStep.tsx, DataStep.tsx, TrainingStep.tsx
     │   │                        ComputeStep.tsx, ReviewStep.tsx
-    │   ├── hooks/               useTrainingNavigation.ts, useTrainingCapabilities.ts
-    │   └── validation/          stepReadiness.ts (presentation only)
+    │   └── hooks/               useTrainingNavigation.ts
     ├── experiments/             reuse draft, identity, starting weights and local review
     ├── compute/                 reuse destination, approval, pending attempt and monitoring
     └── Workspace.tsx            reuse versioned saves, duplication and differences
 ```
 
-Create components only for behavior that needs them; colocate tests. Keep one owner for the existing draft and review hooks above step mounts. Reuse the same normalized inputs and backend operations as the CLI. Python owns compatibility, profile resolution, selection verification, pricing and submission. Validate responses with Zod; React maps issues to steps and renders the reviewed payload, not a second set of rules. The persistent summary distinguishes policy percentage from actual trainable weights. A sticky footer exposes one Save action, Back and the current next action.
+Create components only for behavior that needs them; colocate tests. AppShell owns the draft and local review. ExperimentSetup composes steps with BuilderSummary and DraftBar. Compute owns the ephemeral remote review; leaving Compute discards it. Reuse the same normalized inputs and backend operations as the CLI. Python owns compatibility, profile resolution, selection verification, pricing and submission. Validate responses with Zod; React maps issues to steps and renders the reviewed payload, not a second set of rules. The persistent summary distinguishes policy percentage from actual trainable weights. A sticky footer exposes one Save action, Back and the current next action.
 
 Keep repository creation, paid probe, training and evaluation separately confirmed. Validate again at dispatch; never automatically resubmit ambiguous attempts. Preserve the current local-only continuation and provider restrictions. A dedicated Evaluation entry links existing workflows; a new evaluator, merged experiment browser, new providers and memory estimator are out of scope.
 

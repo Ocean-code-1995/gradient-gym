@@ -16,7 +16,7 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Implemented locally, awaiting acceptance:** [Checkpoint 1.2.8](#checkpoint-128--credentials-and-private-repositories) adds typed credential loading and separately confirmed private repository creation.
 
-**Next UX checkpoint:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six planned PRs. Earlier manual acceptance remains independent.
+**Training UX:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six sequential PRs. Earlier manual acceptance remains independent.
 
 ## Final certificate — subsequent track
 
@@ -146,7 +146,7 @@ This checkpoint precedes new training algorithms. DPO and GRPO forms illustrate 
 
 ## Checkpoint 1.2.9 — Guided training workspace
 
-**In progress · six sequential PRs.** [Architecture and proposed folder structure](../architecture.md#guided-training-workspace) · [Visual conventions](dashboard-ui.plan.md#design-system). Build on the existing 1.2.6–1.2.8 workflows. These are delivery numbers, not GitHub IDs. Each linked plan owns its wireframes, implementation checklist and acceptance evidence.
+**Implemented · manual acceptance pending.** [Architecture and folder structure](../architecture.md#guided-training-workspace) · [Visual conventions](dashboard-ui.plan.md#design-system). Build on the existing 1.2.6–1.2.8 workflows. These are delivery numbers, not GitHub IDs. Each linked plan owns its wireframes, implementation checklist and acceptance evidence.
 
 | PR | Plan | Exit condition |
 |---|---|---|
@@ -156,6 +156,8 @@ This checkpoint precedes new training algorithms. DPO and GRPO forms illustrate 
 | 04 | [Training settings and draft actions](guided-training/04-settings-and-drafts.plan.md) | One persistent save action, accurate status and YAML round trips. |
 | 05 | [Compute and private destinations](guided-training/05-compute-and-storage.plan.md) | Preserve the selection across provider changes; verify storage independently. |
 | 06 | [Review, submission and workflow acceptance](guided-training/06-review-and-acceptance.plan.md) | Review resolved settings; block stale approvals and duplicate submissions. |
+
+**Verification:** Run `make check` and `make web` with synthetic data and mock providers. Desktop/mobile keyboard, themes and end-to-end manual acceptance remain open; no live jobs, model downloads or Hub writes are required.
 
 **Sequence:** 01–02 establish navigation and choices. 03–04 move existing inputs and draft actions into steps. 05–06 separate infrastructure, review and explicit submission. Keep a working path at each merge. Use offline fixtures for full SFT, Spectrum and its matched control. No live writes or paid validation are part of these plans. LoRA, DPO, GRPO, Runpod and hardware fit estimation remain separate work.
 

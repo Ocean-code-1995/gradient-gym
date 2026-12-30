@@ -1,6 +1,6 @@
 # Checkpoint 1.2.9 · PR 06 — Review, submission and workflow acceptance
 
-**In progress · implementation authorized.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
+**Implemented · manual acceptance pending.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
 
 After [Compute and private destinations](05-compute-and-storage.plan.md) · Final integration gate
 
@@ -48,10 +48,10 @@ Add `features/training/steps/ReviewStep.tsx`. Reuse `compute/{useJobReview.ts,Pe
 
 ## Implementation checklist
 
-- [ ] 1. Render reviewed values from the normalized local plan or validated remote response, never mutable form labels. Show strategy, ID and actual counts for saved masks, full weights for full SFT, effective split limits, cadence, pinned inputs, output, expiry and exposure. Show only verified checks.
-- [ ] 2. Add section Edit links with focus return. Invalidate review on edits, root or draft changes and navigation away. Revalidate input identity, price, revision, expiry and budget at dispatch. Drop stale responses; never restore an approval from a draft or history.
-- [ ] 3. Use a single explicit stage-specific action: synthetic Smoke, local training, paid probe, paid training or separate paid evaluation. Preserve ambiguous-attempt keys across remounts. Lock duplicate submits and route confirmed IDs to live monitoring.
-- [ ] 4. Retire superseded layout glue only after both entry paths work. Keep run detail, event history, loss and resource charts, failed-phase alerts, verified checkpoints and comparison links intact.
+- [x] 1. Render reviewed values from the normalized local plan or validated remote response, never mutable form labels. Show strategy, ID and actual counts for saved masks, full weights for full SFT, effective split limits, cadence, pinned inputs, output, expiry and exposure. Show only verified checks.
+- [x] 2. Add section Edit links with focus return. Invalidate review on edits, root or draft changes and navigation away. Revalidate input identity, price, revision, expiry and budget at dispatch. Drop stale responses; never restore an approval from a draft or history.
+- [x] 3. Use a single explicit stage-specific action: synthetic Smoke, local training, paid probe, paid training or separate paid evaluation. Preserve ambiguous-attempt keys across remounts. Lock duplicate submits and route confirmed IDs to live monitoring.
+- [x] 4. Retire superseded layout glue only after both entry paths work. Keep run detail, event history, loss and resource charts, failed-phase alerts, verified checkpoints and comparison links intact.
 - [ ] 5. Exercise the complete matrix above. Record limitations and outstanding human acceptance in the roadmap; update old handbook navigation only after acceptance.
 
 ## Verification and handoff
