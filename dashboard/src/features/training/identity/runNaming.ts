@@ -1,3 +1,4 @@
+import { adapter } from "../strategies/lora/contract";
 import type { Recipe } from "../../../api/client";
 import { saved } from "../../useEditor";
 import { withLabel } from "../../experiments/OutputLabel";
@@ -8,6 +9,8 @@ const full = z.object({ strategy: z.literal("full") });
 export function suggestedRunName(c: Recipe): string | null {
   if (c.training.method !== "sft") return null;
   const selection = c.training.selection;
+  const lora = adapter.safeParse(selection).data;
+  if (lora) return "SFT · LoRA r" + lora.rank + " · Seed " + c.experiment.seed;
   const policy = saved.safeParse(selection).data?.policy;
   let strategy: string;
   switch (policy?.strategy) {

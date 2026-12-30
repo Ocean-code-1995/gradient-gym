@@ -1,3 +1,4 @@
+import { adapter } from "../training/strategies/lora/contract";
 import { saved } from "../useEditor";
 import type { Recipe } from "../../api/client";
 
@@ -6,13 +7,16 @@ export function suggestion(c: Recipe) {
   const model = c.model.name.split("/").at(-1)?.toLowerCase();
   const s = saved.safeParse(c.training.selection).data;
   const p = s?.policy;
-  const suffix = !s
-    ? "full"
-    : p?.strategy === "spectrum"
-      ? "spectrum" + String(p.top_percent)
-      : p?.strategy === "random"
-        ? "random-seed" + String(p.seed)
-        : "custom-" + s.id.slice(0, 8);
+  const lora = adapter.safeParse(c.training.selection).data;
+  const suffix = lora
+    ? "lora-r" + lora.rank
+    : !s
+      ? "full"
+      : p?.strategy === "spectrum"
+        ? "spectrum" + String(p.top_percent)
+        : p?.strategy === "random"
+          ? "random-seed" + String(p.seed)
+          : "custom-" + s.id.slice(0, 8);
   return [
     model,
     c.data.dataset.endsWith(".jsonl") ? "local" : "mbpp",
