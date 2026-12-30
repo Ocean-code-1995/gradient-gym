@@ -1,3 +1,4 @@
+import { hashKey } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import YAML from "yaml";
 import { api, recipe, type Recipe } from "../../api/client";
@@ -12,6 +13,7 @@ export function useExperimentDraft(
   initial: Recipe | undefined,
   token: string,
   invalidate: () => void,
+  persisted?: { recipe: Recipe; profile: string },
 ) {
   const [draft, setDraft] = useState<Recipe>();
   const [raw, setRaw] = useState<string>();
@@ -91,7 +93,10 @@ export function useExperimentDraft(
     issue,
     pending,
     invalid: raw !== undefined,
-    dirty: !!draft || raw !== undefined || profile !== "smoke",
+    dirty:
+      raw !== undefined ||
+      hashKey([config, profile]) !==
+        hashKey([persisted?.recipe ?? initial, persisted?.profile ?? "smoke"]),
     yaml: raw ?? YAML.stringify(config),
     generation: epoch.current,
   };

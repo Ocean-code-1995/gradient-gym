@@ -403,3 +403,43 @@ header {
 h2[tabindex] {
   scroll-margin: 1rem;
 }
+.training-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 0.75rem 0;
+  z-index: 3;
+  border-top: 1px solid var(--mint);
+  max-height: 40vh;
+  overflow: auto;
+}
+.draft-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-right: auto;
+}
+.training-workspace fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.training-workspace :focus {
+  scroll-margin-bottom: 10rem;
+}
+.training-workspace {
+  overflow-wrap: anywhere;
+}
+.training-workspace .group {
+  flex-wrap: wrap;
+}
+@media (max-width: 740px) {
+  .training-actions button {
+    padding: 0.45rem;
+  }
+  .training-actions {
+    font-size: 0.85rem;
+  }
+}

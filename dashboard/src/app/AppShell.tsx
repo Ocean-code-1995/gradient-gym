@@ -63,6 +63,7 @@ export function App() {
     auth.data?.recipe,
     auth.data?.token ?? "",
     submission.invalidate,
+    item,
   );
 
   function promote(s: Saved) {
@@ -305,20 +306,22 @@ export function App() {
               advance((n) => n + 1);
             }}
           >
-            <DraftBar
-              key={"draft-" + draft.generation}
-              item={item}
-              save={save}
-              config={draft.config ?? auth.data.recipe}
-              profile={draft.profile}
-              token={token}
-              invalid={draft.invalid}
-            />
             <ExperimentSetup
+              actions={
+                <DraftBar
+                  item={item}
+                  save={save}
+                  config={draft.config ?? auth.data.recipe}
+                  profile={draft.profile}
+                  token={token}
+                  invalid={draft.invalid}
+                />
+              }
               rows={history.data ?? []}
               continueRun={(r) => {
                 save(undefined);
                 draft.load(r, "quick");
+                advance((n) => n + 1);
               }}
               key={"setup-" + navigation}
               draft={draft}

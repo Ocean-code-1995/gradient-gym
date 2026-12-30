@@ -1,3 +1,4 @@
+import { DraftBar } from "../Workspace";
 // @vitest-environment jsdom
 import {
   act,
@@ -389,6 +390,10 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   ).toBe(false);
   fireEvent.click(screen.getByText("Save draft"));
   await screen.findByText("Saved version 1");
+  fireEvent.change(input, { target: { value: "Edited" } });
+  expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  fireEvent.change(input, { target: { value: "Small model" } });
+  expect(screen.getByText("Saved version 1")).toBeTruthy();
   expect(records[0]).toMatchObject({
     profile: "quick",
     recipe: {
@@ -403,4 +408,36 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   expect(await screen.findByDisplayValue("Small model")).toBeTruthy();
   expect(screen.getAllByText("Save draft")).toHaveLength(1);
   expect(unexpected).not.toHaveBeenCalled();
+});
+it("keeps newer edits unsaved during a slow save and rejects duplicate clicks", async () => {
+  const slow = deferred();
+  const send = vi.fn(() => slow.promise);
+  vi.stubGlobal("fetch", send);
+  const save = vi.fn();
+  const props = {
+    save,
+    token: "token",
+    invalid: false,
+    profile: "quick",
+    config,
+    item: undefined,
+  };
+  const view = render(<DraftBar {...props} />);
+  const button = screen.getByText("Save draft");
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(send).toHaveBeenCalledOnce();
+  view.rerender(<DraftBar {...props} profile="development" />);
+  const result = {
+    recipe: config,
+    profile: "quick",
+    generation: 3,
+    id: "a".repeat(32),
+  };
+  await act(async () => slow.resolve(Response.json(result)));
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  view.rerender(<DraftBar {...props} item={result} profile="development" />);
+  expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  view.rerender(<DraftBar {...props} item={result} />);
+  expect(screen.getByText("Saved version 3")).toBeTruthy();
 });
