@@ -1,3 +1,4 @@
+import { StrategySelector } from "../training/strategies/StrategySelector";
 import { StartingWeights } from "./StartingWeights";
 import { OutputLabel, withLabel } from "./OutputLabel";
 import { BuilderSummary, useBuilder } from "./BuilderSummary";
@@ -50,6 +51,14 @@ export function ExperimentSetup({
   return (
     <>
       <fieldset disabled={invalid}>
+        <StrategySelector
+          config={config}
+          change={change}
+          items={choices.data ?? []}
+          open={open}
+          loading={choices.isPending}
+          error={!!choices.error}
+        />
         <Identity config={config} change={change} />
       </fieldset>
       {!invalid && <BuilderSummary config={config} preview={preview} />}
@@ -302,49 +311,6 @@ export function ExperimentSetup({
               Use local Quick · 0.6B · Adafactor, batch 1
             </button>
           )}
-          <p>
-            <label>
-              SFT selection <InfoHint topic="weights" />
-              <select
-                disabled={Boolean(config.model.parent)}
-                value={selected?.id ?? ""}
-                onChange={(e) => {
-                  const s = choices.data?.find((x) => x.id === e.target.value);
-                  change((c) => {
-                    if (
-                      selected &&
-                      s?.id !== selected.id &&
-                      !confirm(
-                        "Replace the current selection and its starting weights?",
-                      )
-                    )
-                      return;
-                    c.training.selection = s
-                      ? { strategy: "saved", ...saved.parse(s) }
-                      : { strategy: "full" };
-                    if (s) {
-                      c.model.name = s.model;
-                      c.model.revision = s.revision;
-                    }
-                  });
-                }}
-              >
-                <option value="">Full SFT</option>
-                {choices.data
-                  ?.filter((s) => !s.label?.archived || s.id === selected?.id)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label?.name ?? String(s.policy.strategy)} ·{" "}
-                      {((100 * s.trainable) / s.total).toFixed(1)}% ·{" "}
-                      {s.id.slice(0, 8)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            {choices.error && "Could not read saved selections"}
-            　·　TRL / NLL　·　Assistant only　·　
-            {config.data.split.validation * 100}% validation
-          </p>
         </fieldset>
         <details>
           <summary>Advanced settings & YAML</summary>
