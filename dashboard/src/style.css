@@ -333,7 +333,51 @@ header {
 .compute summary {
   overflow-wrap: anywhere;
 }
-.destination { overflow-wrap: anywhere; }
-.destination label { margin-block: 12px; }
-.destination button { margin-block: 4px; }
-.destination button[aria-pressed="true"] { color: var(--mint); border-color: var(--mint); }
+.destination {
+  overflow-wrap: anywhere;
+}
+.destination label {
+  margin-block: 12px;
+}
+.destination button {
+  margin-block: 4px;
+}
+.destination button[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: var(--mint);
+}
+.objective {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  color: var(--sub);
+  border-bottom: 1px solid var(--edge);
+}
+.objective strong {
+  border-bottom: 2px solid var(--mint);
+  color: var(--text);
+  padding-bottom: 10px;
+}
+.strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 12px;
+}
+.strategy-grid button {
+  display: grid;
+  text-align: left;
+  align-content: start;
+  padding: 16px;
+}
+.strategy-grid button[aria-pressed="true"] {
+  border-color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 8%, var(--bg));
+}
+.strategy-grid span {
+  color: var(--sub);
+  font-size: 13px;
+}
+.training-workspace dialog button {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
