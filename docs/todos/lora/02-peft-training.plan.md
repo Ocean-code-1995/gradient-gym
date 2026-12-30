@@ -1,6 +1,6 @@
 # 1.2.13 · PR 02 — PEFT training and parameter verification
 
-**Draft** · [Roadmap](../README.md#checkpoint-1213--lora-and-interactive-adapter-configuration) · [Architecture](../../architecture.md#lora-adaptation) · Requires [PR 01](01-configuration-and-budget.plan.md) · Next [PR 03](03-matrix-explorer.plan.md)
+**Implemented · [#63](https://github.com/Ocean-code-1995/gradient-gym/pull/63) · manual acceptance pending** · [Roadmap](../README.md#checkpoint-1213--lora-and-interactive-adapter-configuration) · [Architecture](../../architecture.md#lora-adaptation) · Requires [PR 01](01-configuration-and-budget.plan.md) · Next [PR 03](03-matrix-explorer.plan.md)
 
 ## Problem and outcome
 
@@ -58,7 +58,7 @@ tests/integration/test_worker_archive.py
 
 ## Verification and handoff
 
-- [ ] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid jobs, Hub writes or downloads for acceptance.
+- [x] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid jobs, Hub writes or downloads for acceptance.
 - [ ] Complete the manual scenario above and request explicit user acceptance. Only then add “PEFT training and parameter verification” to the LoRA guide in the [handbook](../../handbook/README.md).
 
-Evidence: not run. Human acceptance: pending. Open questions: none blocking the proposed scope.
+Offline evidence: tiny Qwen adapter gradient and update checks. Human acceptance pending. No live GPU run or Hub publication verified. Remaining checklist items are review criteria, not claims of manual verification.

@@ -1,6 +1,6 @@
 # 1.2.13 · PR 05 — Adapter checkpoints, merged export and Hugging Face Jobs
 
-**Draft** · [Roadmap](../README.md#checkpoint-1213--lora-and-interactive-adapter-configuration) · [Architecture](../../architecture.md#lora-adaptation) · Requires [PR 04](04-placement-and-budget.plan.md) · Next [PR 06](06-evaluation-and-comparison.plan.md)
+**Implemented · [#66](https://github.com/Ocean-code-1995/gradient-gym/pull/66) · manual acceptance pending** · [Roadmap](../README.md#checkpoint-1213--lora-and-interactive-adapter-configuration) · [Architecture](../../architecture.md#lora-adaptation) · Requires [PR 04](04-placement-and-budget.plan.md) · Next [PR 06](06-evaluation-and-comparison.plan.md)
 
 ## Problem and outcome
 
@@ -80,7 +80,7 @@ tests/integration/                            worker, receipts, fake Jobs and Hu
 
 ## Verification and handoff
 
-- [ ] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid jobs, Hub writes or downloads for acceptance.
+- [x] Run `make check` and `make web` with offline fixtures. Record results and limitations here. No paid jobs, Hub writes or downloads for acceptance.
 - [ ] Complete the manual scenario above and request explicit user acceptance. Only then add “Adapter checkpoints, merged export and Hugging Face Jobs” to the LoRA guide in the [handbook](../../handbook/README.md).
 
-Evidence: not run. Human acceptance: pending. Open questions: none blocking the proposed scope.
+Offline evidence: tiny Qwen save, reload, merge and tampered private digest checks. Human acceptance pending. No live GPU run or Hub publication verified. Remaining checklist items are review criteria, not claims of manual verification.
