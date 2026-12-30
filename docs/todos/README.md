@@ -214,7 +214,7 @@ Defer QLoRA, DoRA, rank-stabilized LoRA, per-layer ranks, automatic rank optimiz
 
 ## Checkpoint 1.2.15 — Unified evaluation
 
-**In progress** · [Architecture](../architecture.md#unified-evaluation). One evaluation workspace; independent model selection, standard MBPP and restricted course protocols. Implement in order:
+**Implemented · manual acceptance pending** · [Architecture](../architecture.md#unified-evaluation). One evaluation workspace; independent model selection, standard MBPP and restricted course protocols. Implement in order:
 
 - [PR 01 · Model contracts and independent reference and candidate selection](unified-evaluation/01-evaluation-identities.plan.md)
 - [PR 02 · Local and Jobs generation, isolated scoring and exact baseline reuse](unified-evaluation/02-paired-inference.plan.md)

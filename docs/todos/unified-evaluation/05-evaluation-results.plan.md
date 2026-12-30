@@ -1,6 +1,6 @@
 # 1.2.15 · PR 05 — Model-aware analysis, replay and links
 
-**In progress** · Draft approved for implementation as part of this series. [Roadmap](../README.md#checkpoint-1215--unified-evaluation) · [Architecture](../../architecture.md#unified-evaluation) · Depends on PR 04.
+**Implemented · manual acceptance pending**. [Roadmap](../README.md#checkpoint-1215--unified-evaluation) · [Architecture](../../architecture.md#unified-evaluation) · Depends on PR 04.
 
 ## Outcome
 
@@ -22,9 +22,9 @@ dashboard/src/features/evaluation/ · features/contrasts/ · features/Checkpoint
 
 ## Implementation and acceptance
 
-- [ ] Reuse shared identities in Training, Checkpoints, Evaluation and Compare. Link evaluations to training by IDs including swapped roles. Preserve earlier course and local results.
-- [ ] Keep reference → candidate orientation, relative gain, paired interval, sign/permutation tests, bootstrap distribution, task details, subset stability, generation and reliability metrics, settings and exports when supported. Never invent missing attempts or tool metrics.
-- [ ] Test historic aggregate limitations, paired replay, reversed roles, missing data and exploratory warnings. Inspect links and sign convention without dispatch.
+- [x] Reuse shared identities in Training, Checkpoints, Evaluation and Compare. Link evaluations to training by IDs including swapped roles. Preserve earlier course and local results.
+- [x] Keep reference → candidate orientation, relative gain, paired interval, sign/permutation tests, bootstrap distribution, task details, subset stability, generation and reliability metrics, settings and exports when supported. Never invent missing attempts or tool metrics.
+- [x] Test historic aggregate limitations, paired replay, reversed roles, missing data and exploratory warnings. Inspect links and sign convention without dispatch.
 - [ ] Run make check and make web offline; record limitations separately. Manual acceptance: follow the example above with fixtures, verify the shown outcome and no paid dispatch.
 
-No blocking design questions. Evidence pending. After explicit acceptance, extend the [dashboard guide](../../handbook/mbpp-sft.md).
+Offline coverage: tests/integration/test_benchmark.py, tests/unit/test_benchmark_models.py and dashboard evaluation tests. Manual acceptance remains open; no live inference or provider acceptance claimed. See the [dashboard guide](../../handbook/mbpp-sft.md).
