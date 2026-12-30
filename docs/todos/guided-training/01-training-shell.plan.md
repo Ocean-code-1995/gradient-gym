@@ -1,6 +1,6 @@
 # Checkpoint 1.2.9 · PR 01 — Training shell and navigation
 
-**In progress · implementation authorized.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
+**Implemented · manual acceptance pending.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
 
 Baseline: [private destinations](../hf-credentials-and-provisioning.plan.md) → [Objectives and adaptation strategies](02-objectives-and-strategies.plan.md)
 
@@ -40,11 +40,11 @@ This is the target shell, not permission to ship empty routes. Start with existi
 
 ## Implementation checklist
 
-- [ ] 1. Give Training an explicit hash and keep the empty hash working. Resolve known pages before run IDs; preserve root query parameters, old links, browser history and direct run detail.
-- [ ] 2. Group library, preparation, workspace, experiments and recent items. Keep Experiments and Explorer reachable as distinct views. Evaluation links to the existing eligible checkpoint/run workflow with an empty state, never an immediate evaluation.
-- [ ] 3. Route promotion, duplicate, restore and verified continuation to this same shell. Keep pending-attempt recovery visible. Do not reset a draft on normal navigation; require a decision before discarding edited inputs.
-- [ ] 4. Integrate the current builder once. Provide a stable summary/action slot and one heading per step. Keep local review, paid confirmations and Save draft working throughout migration.
-- [ ] 5. Set current-page and current-step semantics, keyboard focus on heading changes, drawer focus return and visible blocked-step reasons. Keep the step out of the recipe.
+- [x] 1. Give Training an explicit hash and keep the empty hash working. Resolve known pages before run IDs; preserve root query parameters, old links, browser history and direct run detail.
+- [x] 2. Group library, preparation, workspace, experiments and recent items. Keep Experiments and Explorer reachable as distinct views. Evaluation links to the existing eligible checkpoint/run workflow with an empty state, never an immediate evaluation.
+- [x] 3. Route promotion, duplicate, restore and verified continuation to this same shell. Keep pending-attempt recovery visible. Do not reset a draft on normal navigation; require a decision before discarding edited inputs.
+- [x] 4. Integrate the current builder once. Provide a stable summary/action slot and one heading per step. Keep local review, paid confirmations and Save draft working throughout migration.
+- [x] 5. Set current-page and current-step semantics, keyboard focus on heading changes, drawer focus return and visible blocked-step reasons. Keep the step out of the recipe.
 
 ## Verification and handoff
 

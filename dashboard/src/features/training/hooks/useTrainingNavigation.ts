@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback, useLayoutEffect } from "react";
 export const stages = [
   "Model",
   "Data",
@@ -8,15 +8,18 @@ export const stages = [
 ] as const;
 export type Step = (typeof stages)[number];
 /** Steps are view state. Moving between them never dispatches or rewrites a recipe. */
-export function useTrainingNavigation() {
-  const [step, set] = useState<Step>("Model");
+export function useTrainingNavigation(initial: Step) {
+  const [step, set] = useState<Step>(initial);
   const heading = useRef<HTMLHeadingElement>(null);
-  function go(next: Step) {
+  const go = useCallback((next: Step) => {
     set(next);
     requestAnimationFrame(() => {
       heading.current?.focus();
       heading.current?.scrollIntoView?.({ block: "start" });
     });
-  }
+  }, []);
+  useLayoutEffect(() => {
+    if (initial !== "Model") go(initial);
+  }, [initial, go]);
   return { step, go, heading };
 }

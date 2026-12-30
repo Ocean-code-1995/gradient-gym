@@ -1,6 +1,6 @@
 # Checkpoint 1.2.9 · PR 02 — Objectives and adaptation strategies
 
-**In progress · implementation authorized.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
+**Implemented · manual acceptance pending.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
 
 After [Training shell and navigation](01-training-shell.plan.md) → [Model, Spectrum and data](03-model-and-data.plan.md)
 
@@ -34,11 +34,11 @@ Add `features/training/strategies/StrategySelector.tsx` and `hooks/useTrainingCa
 
 ## Implementation checklist
 
-- [ ] 1. Represent method, objective/loss and adaptation independently. Present compatible capabilities with reasons for unavailable choices. Do not submit disabled methods via keyboard, URL or YAML.
-- [ ] 2. Map full weights to the existing full strategy. For saved selections read policy.strategy, not label or checkpoint text: Spectrum, random, block range and custom. Preserve saved full masks and IDs on restore.
-- [ ] 3. Selecting Spectrum without a mask is a temporary UI intent, not a valid full-weight fallback. Block review and misleading saves until resolved or cancelled. Reuse the current selection picker until PR 03.
-- [ ] 4. Make promotion and restored YAML choose the correct controls automatically. Confirm clearing a mask, invalidate prior reviews and retain compatible data and optimizer edits. Cancel leaves the previous recipe intact.
-- [ ] 5. Use InfoHint and accessible selection states, not color alone. Preserve one editable draft; no new CLI method or pipeline chaining.
+- [x] 1. Represent method, objective/loss and adaptation independently. Present compatible capabilities with reasons for unavailable choices. Do not submit disabled methods via keyboard, URL or YAML.
+- [x] 2. Map full weights to the existing full strategy. For saved selections read policy.strategy, not label or checkpoint text: Spectrum, random, block range and custom. Preserve saved full masks and IDs on restore.
+- [x] 3. Selecting Spectrum without a mask is a temporary UI intent, not a valid full-weight fallback. Block review and misleading saves until resolved or cancelled. Reuse the current selection picker until PR 03.
+- [x] 4. Make promotion and restored YAML choose the correct controls automatically. Confirm clearing a mask, invalidate prior reviews and retain compatible data and optimizer edits. Cancel leaves the previous recipe intact.
+- [x] 5. Use InfoHint and accessible selection states, not color alone. Preserve one editable draft; no new CLI method or pipeline chaining.
 
 ## Verification and handoff
 

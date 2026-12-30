@@ -1,6 +1,6 @@
 # Checkpoint 1.2.9 · PR 04 — Training settings and draft actions
 
-**In progress · implementation authorized.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
+**Implemented · manual acceptance pending.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
 
 After [Model, Spectrum and data](03-model-and-data.plan.md) → [Compute and private destinations](05-compute-and-storage.plan.md)
 
@@ -34,12 +34,12 @@ Add `features/training/steps/TrainingStep.tsx`, `TrainingSummary.tsx` and `Train
 
 ## Implementation checklist
 
-- [ ] 1. Move identity, presets, optimizer and schedule controls into step 3. Keep seed roles separate, suggestions optional, manual labels stable and the private repository independent of the label.
-- [ ] 2. Use backend effective profiles for batch and validation cadence. Explain that Quick does not change the model. Confirm the course-reference reset and list affected fields before replacing inputs.
-- [ ] 3. Track the last saved normalized recipe and profile separately from the client edit epoch and server draft generation. The existing dirty flag alone cannot represent saving. Show Unsaved, Saving, Saved version N, conflict and retry states.
-- [ ] 4. Bind save responses to root, draft ID and edit snapshot. A late save cannot overwrite newer edits, mark them saved or replace another draft. Retain original-copy differences and conflict recovery.
-- [ ] 5. Keep raw YAML separate until validated. Block saving or launching stale normalized inputs. Allow explicit discard. Preserve validated YAML on round trips; no secrets, transient approval or UI-only intent in saved drafts.
-- [ ] 6. Make the footer sticky with content clearance, live status, focus visibility and one Save action. Collapse the summary on small screens. Preserve local inspect/prepare and review actions while steps migrate.
+- [x] 1. Move identity, presets, optimizer and schedule controls into step 3. Keep seed roles separate, suggestions optional, manual labels stable and the private repository independent of the label.
+- [x] 2. Use backend effective profiles for batch and validation cadence. Explain that Quick does not change the model. Confirm the course-reference reset and list affected fields before replacing inputs.
+- [x] 3. Track the last saved normalized recipe and profile separately from the client edit epoch and server draft generation. The existing dirty flag alone cannot represent saving. Show Unsaved, Saving, Saved version N, conflict and retry states.
+- [x] 4. Bind save responses to root, draft ID and edit snapshot. A late save cannot overwrite newer edits, mark them saved or replace another draft. Retain original-copy differences and conflict recovery.
+- [x] 5. Keep raw YAML separate until validated. Block saving or launching stale normalized inputs. Allow explicit discard. Preserve validated YAML on round trips; no secrets, transient approval or UI-only intent in saved drafts.
+- [x] 6. Make the footer sticky with content clearance, live status, focus visibility and one Save action. Collapse the summary on small screens. Preserve local inspect/prepare and review actions while steps migrate.
 
 ## Verification and handoff
 

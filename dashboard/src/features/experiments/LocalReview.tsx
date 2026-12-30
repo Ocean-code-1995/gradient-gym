@@ -1,9 +1,12 @@
+import { ReviewStep, type EditStep } from "../training/steps/ReviewStep";
 import YAML from "yaml";
 import { profileSummary } from "../../profiles";
 import type { useExperimentSubmission } from "./useExperimentSubmission";
 export function LocalReview({
+  edit,
   submission,
 }: {
+  edit: EditStep;
   submission: ReturnType<typeof useExperimentSubmission>;
 }) {
   const { review, busy, start } = submission;
@@ -13,6 +16,9 @@ export function LocalReview({
       <h2>
         Review · {review.mode} / {review.action}
       </h2>
+      {review.action === "run" && (
+        <ReviewStep config={review.cfg} edit={busy ? undefined : edit} />
+      )}
       <p>
         {review.cfg.experiment.name} /{" "}
         {review.cfg.experiment.run_name || review.action} · Seed{" "}
@@ -42,9 +48,16 @@ export function LocalReview({
         </p>
       )}
       <pre>{YAML.stringify(review.cfg)}</pre>
-      <button onClick={submission.invalidate}>Back</button>
+      <button
+        disabled={busy}
+        onClick={() =>
+          review.action === "run" ? edit("Compute") : submission.invalidate()
+        }
+      >
+        Back
+      </button>
       <button className="primary" disabled={busy} onClick={() => void start()}>
-        Confirm {review.action}
+        Confirm {review.mode === "smoke" ? "synthetic replay" : review.action}
       </button>
     </section>
   );

@@ -1,6 +1,6 @@
 # Checkpoint 1.2.9 · PR 05 — Compute and private destinations
 
-**In progress · implementation authorized.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
+**Implemented · manual acceptance pending.** [Roadmap](../README.md#checkpoint-129--guided-training-workspace) · [Architecture and folder map](../../architecture.md#guided-training-workspace) · [Design system](../dashboard-ui.plan.md#design-system)
 
 After [Training settings and draft actions](04-settings-and-drafts.plan.md) → [Review, submission and workflow acceptance](06-review-and-acceptance.plan.md)
 
@@ -39,12 +39,12 @@ Compose `features/training/steps/ComputeStep.tsx` from `Compute.tsx`, `Storage.t
 
 ## Implementation checklist
 
-- [ ] 1. Show local device selection, GPU requirement, unavailable-device reasons and storage. Never silently fall back to CPU. Keep Smoke local; explain and confirm any necessary profile or destination reset when switching provider.
-- [ ] 2. Preserve compatible fields. Invalidate stale approvals, not the selection. Route local JSONL, unsupported parent or protocol issues to the owning step. Do not treat unsupported course evaluation as failed custom training.
-- [ ] 3. Render provider stock, freshness, VRAM, price, credits, timeout and budget using existing live checks and rate formatting. Backend owns eligibility; retain the current 40 GB HF training minimum. Unknown is not zero or guaranteed fit.
-- [ ] 4. Default an unset HF destination to new; restore a saved ID as existing. Preserve manual overrides, discovery and restricted-writer entry. Distinguish identities from access. Verify exact owner, privacy, empty contents, revision and writer permission.
-- [ ] 5. Keep the session-bound private creation review independent. Focus Cancel, allow Escape, reject stale replies and duplicate clicks. On uncertain creation retain the exact ID for Check access; never auto-retry. Recheck at review and dispatch.
-- [ ] 6. Keep five-minute probe, training and optional evaluation separate. Never submit on provider selection, destination creation, draft save or Next. Keep the current review UI usable until PR 06.
+- [x] 1. Show local device selection, GPU requirement, unavailable-device reasons and storage. Never silently fall back to CPU. Keep Smoke local; explain and confirm any necessary profile or destination reset when switching provider.
+- [x] 2. Preserve compatible fields. Invalidate stale approvals, not the selection. Route local JSONL, unsupported parent or protocol issues to the owning step. Do not treat unsupported course evaluation as failed custom training.
+- [x] 3. Render provider stock, freshness, VRAM, price, credits, timeout and budget using existing live checks and rate formatting. Backend owns eligibility; retain the current 40 GB HF training minimum. Unknown is not zero or guaranteed fit.
+- [x] 4. Default an unset HF destination to new; restore a saved ID as existing. Preserve manual overrides, discovery and restricted-writer entry. Distinguish identities from access. Verify exact owner, privacy, empty contents, revision and writer permission.
+- [x] 5. Keep the session-bound private creation review independent. Focus Cancel, allow Escape, reject stale replies and duplicate clicks. On uncertain creation retain the exact ID for Check access; never auto-retry. Recheck at review and dispatch.
+- [x] 6. Keep five-minute probe, training and optional evaluation separate. Never submit on provider selection, destination creation, draft save or Next. Keep the current review UI usable until PR 06.
 
 ## Verification and handoff
 

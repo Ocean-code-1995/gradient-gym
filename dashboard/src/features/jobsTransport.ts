@@ -1,7 +1,7 @@
 import { effectiveProfile } from "../profiles";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { api } from "../api/client";
+import { api, recipe } from "../api/client";
 const n = z.number(),
   s = z.string();
 const offer = z.object({
@@ -35,7 +35,7 @@ const savedWeights = z
   })
   .refine((value) => value.trainable <= value.total);
 
-const selection = z.union([
+export const selection = z.union([
   z.object({ strategy: z.literal("full") }),
   savedWeights,
 ]);
@@ -76,8 +76,10 @@ export const quote = z
     effective: effectiveProfile.optional(),
     repo: s.nullable(),
     revision: s.optional(),
-    recipe: z.looseObject({
-      training: z.looseObject({ selection: selection.optional() }).optional(),
+    recipe: recipe.extend({
+      training: recipe.shape.training.extend({
+        selection: selection.optional(),
+      }),
     }),
     image: s,
   })

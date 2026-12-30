@@ -33,6 +33,7 @@ export function DataStep({
               change((c) => {
                 const v = +e.target.value / 100;
                 c.data.split.validation = v;
+                if (v === 0) c.training.eval_steps = null;
                 c.data.split.train = Number(
                   (1 - v - Number(c.data.split.test ?? 0)).toFixed(8),
                 );
@@ -43,8 +44,15 @@ export function DataStep({
       </div>
       <p>
         Grouped by {String(split.group_by ?? "task_id")} · split seed{" "}
-        {String(split.seed ?? "default")} · train {Number(split.train) * 100}% ·
-        test {Number(split.test ?? 0) * 100}%
+        {String(split.seed ?? "default")} · train{" "}
+        {Number(
+          (
+            Number(
+              split.train ?? 1 - split.validation - Number(split.test ?? 0),
+            ) * 100
+          ).toFixed(4),
+        )}
+        % · test {Number(split.test ?? 0) * 100}%
       </p>
       <p>
         Assistant tokens only · TRL negative log likelihood. Change advanced

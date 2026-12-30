@@ -443,3 +443,16 @@ h2[tabindex] {
     font-size: 0.85rem;
   }
 }
+.review-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.review-inputs > div {
+  border: 1px solid currentColor;
+  border-radius: 0.6rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
