@@ -381,3 +381,25 @@ header {
   margin: 8px 0;
   overflow-wrap: anywhere;
 }
+[hidden] {
+  display: none !important;
+}
+.steps ol,
+.training-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  align-items: center;
+}
+.steps button[aria-current] {
+  color: var(--mint);
+  border-bottom: 3px solid currentColor;
+}
+.steps li {
+  flex: 1 1 auto;
+}
+h2[tabindex] {
+  scroll-margin: 1rem;
+}

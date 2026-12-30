@@ -221,6 +221,7 @@ it("imports HF execution choices, blocks stale starts and warns on root change",
   const editor = await screen.findByLabelText("Experiment YAML");
   fireEvent.change(editor, { target: { value: YAML.stringify(remote) } });
   fireEvent.blur(editor);
+  fireEvent.click(await screen.findByText("4 · Compute"));
   const probe = await screen.findByText("Review 5 min probe");
   const label = screen.getByLabelText("Run name");
   fireEvent.change(label, { target: { value: "ranked seed 42" } });
@@ -356,10 +357,14 @@ it("promotes the small Spectrum mask, switches to Quick and restores one unsubmi
   expect(input.getAttribute("placeholder")).toBe(
     "qwen3-0.6b-mbpp-sft-spectrum25",
   );
+  fireEvent.click(screen.getByText("Next: Data"));
+  expect(screen.getByText(/Grouped by task_id/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Next: Training"));
   fireEvent.change(input, { target: { value: "Small model" } });
   fireEvent.change(screen.getByLabelText("Optimizer"), {
     target: { value: "adafactor" },
   });
+  fireEvent.click(screen.getByText("Next: Compute"));
   fireEvent.click(screen.getByRole("button", { name: "Hugging Face Jobs" }));
   await screen.findByText("Refresh GPUs");
   expect(screen.getAllByText("Save draft")).toHaveLength(1);
