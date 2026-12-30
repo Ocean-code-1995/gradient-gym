@@ -1,3 +1,11 @@
+.job-tail {
+  max-height: 19rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+  padding: 1rem;
+}
 .run-overview {
   border-block: 1px solid var(--edge);
   padding: 1rem 0;

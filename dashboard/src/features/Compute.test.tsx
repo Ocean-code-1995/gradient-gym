@@ -1,4 +1,5 @@
 import { RunOverview } from "./compute/monitoring/RunOverview";
+import { JobLogs } from "./compute/monitoring/JobLogs";
 import { hourlyRate } from "./compute/ReviewedWeights";
 import { useMonitor } from "./compute/useMonitor";
 import { lossSeries } from "../charts/lossSeries";
@@ -190,6 +191,45 @@ it("separates queue, stale sync, validation and publication from completion", ()
   emit("checkpoint_upload_failed");
   ui.rerender(view());
   screen.getByText(/Failed: Uploading/);
+});
+it("filters safe diagnostics and copies only visible lines", async () => {
+  const writeText = vi.fn();
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  const live = {
+    unavailable: false,
+    truncated: true,
+    entries: [
+      { level: "info" as const, message: "Environment ready" },
+      { level: "error" as const, message: "Upload failed" },
+    ],
+  };
+  render(
+    <JobLogs
+      active
+      token="x"
+      id="a"
+      live={live}
+      error={false}
+      retry={vi.fn()}
+    />,
+    { wrapper: wrapper() },
+  );
+  fireEvent.change(screen.getByLabelText("Severity"), {
+    target: { value: "error" },
+  });
+  fireEvent.click(screen.getByText("Copy logs"));
+  await screen.findByText("Copied");
+  expect(writeText).toHaveBeenCalledWith("—  ERROR  Upload failed");
+  fireEvent.change(screen.getByLabelText("Search messages"), {
+    target: { value: "nothing" },
+  });
+  screen.getByText("No matches");
+  fireEvent.click(screen.getByLabelText("Auto-scroll"));
+  fireEvent.click(screen.getByText("Jump to latest"));
+  Reflect.deleteProperty(navigator, "clipboard");
 });
 class Stream {
   static all: Stream[] = [];
