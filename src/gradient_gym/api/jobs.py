@@ -10,9 +10,10 @@ from gradient_gym.artifacts.storage import Row
 from gradient_gym.execution.providers import catalogs
 from gradient_gym.execution.providers.huggingface import client, readiness
 from gradient_gym.execution.providers.huggingface.hub import Hub
+from gradient_gym.pipeline.job_diagnostics import DiagnosticTail
 from gradient_gym.pipeline.provisioning import Provisioning
 from gradient_gym.pipeline.quotes import Request, review
-from gradient_gym.pipeline.remote import submit_remote, sync
+from gradient_gym.pipeline.remote import archived_diagnostics, submit_remote, sync
 from gradient_gym.pipeline.remote_results import download
 
 
@@ -146,9 +147,22 @@ def register(
         )
 
     @app.post("/api/jobs/{key}/sync")
-    def refresh(key: str, root: str = "default") -> Row:
+    def refresh(key: str, root: str = "default", diagnostics: bool = False) -> Row:
         """Reconcile a registered attempt without starting another job."""
-        return safe(lambda: {"state": sync(client(), resolve(key, root))["state"]})
+        tail = DiagnosticTail() if diagnostics else None
+        result = safe(
+            lambda: {
+                "state": sync(client(), resolve(key, root), diagnostics=tail)["state"]
+            }
+        )
+        if tail:
+            result["diagnostics"] = tail.snapshot()
+        return result
+
+    @app.post("/api/jobs/{key}/diagnostics")
+    def archived(key: str, root: str = "default") -> Row:
+        """Read sanitized diagnostics without polling or mutating a completed job."""
+        return safe(lambda: archived_diagnostics(client(), resolve(key, root)))
 
     @app.post("/api/jobs/{key}/download")
     def fetch(key: str, root: str = "default") -> Row:
