@@ -41,6 +41,8 @@ it("reorders only the offline contrast when switching reference", async () => {
         rows: ids.map((id: string) => ({
           id,
           status: "succeeded",
+          strategy: id === "b" ? "LoRA r16" : "Full",
+          metrics: id === "b" ? { adapter_mb: 12 } : {},
           reason: "Course summary only",
         })),
       });
@@ -55,6 +57,8 @@ it("reorders only the offline contrast when switching reference", async () => {
     for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
     fireEvent.click(screen.getByText("Compare saved runs"));
     await screen.findByText(/a · a \(reference\)/);
+    expect(screen.getByText(/LoRA r16/)).toBeTruthy();
+    expect(screen.getByText("12")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Reference"), {
       target: { value: "b" },
     });

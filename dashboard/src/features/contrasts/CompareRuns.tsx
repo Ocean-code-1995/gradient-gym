@@ -92,7 +92,8 @@ export function CompareRuns({
             <p>
               Exploratory · candidate minus reference. 95% paired task intervals
               do not measure training-seed variation. HF estimates use rounded
-              runtime, not invoices.
+              runtime, not invoices. Quick runs test the workflow only. Dashes
+              mean missing or not applicable.
             </p>
             <label>
               Minimum gain worth adopting (pp)
@@ -112,6 +113,7 @@ export function CompareRuns({
                     {data.rows.map((r) => (
                       <th key={r.id}>
                         <span style={{ color: color(r.id) }}>● </span>
+                        {r.strategy && <strong>{r.strategy} · </strong>}
                         {title(r.id)}{" "}
                         {r.id === data.reference ? "(reference)" : ""}
                       </th>
