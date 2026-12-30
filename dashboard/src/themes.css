@@ -6,6 +6,8 @@
   --text: #f2f4f5;
   --edge: #2b3035;
   --mint: #5ee9b5;
+  --resource-0: #70b7ff;
+  --resource-1: #f5b85b;
   --sub: #a0a8b1;
   --val: #b39dff;
   --ink: #101214;
@@ -20,6 +22,8 @@
   --text: #171a1d;
   --edge: #d6dde2;
   --mint: #087f5b;
+  --resource-0: #175fad;
+  --resource-1: #915400;
   --sub: #58636c;
   --val: #6044b3;
   --ink: white;
@@ -35,6 +39,8 @@
     --text: #171a1d;
     --edge: #d6dde2;
     --mint: #087f5b;
+    --resource-0: #175fad;
+    --resource-1: #915400;
     --sub: #58636c;
     --val: #6044b3;
     --ink: white;

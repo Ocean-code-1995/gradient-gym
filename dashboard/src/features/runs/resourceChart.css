@@ -1,0 +1,61 @@
+.resource-chart {
+  --resource-2: var(--mint);
+  --resource-3: var(--val);
+}
+.resource-chart .metrics {
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+.resource-chart button {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  text-align: left;
+  text-transform: none;
+  margin: 0;
+  background: transparent;
+  border-color: transparent;
+  min-width: 0;
+}
+.resource-chart button:is(:hover, :focus-visible) {
+  background: var(--bg);
+  border-color: currentColor;
+}
+.resource-chart button[aria-pressed="false"] {
+  opacity: 0.6;
+}
+.resource-chart button[aria-pressed="false"] .resource-key {
+  text-decoration: line-through;
+}
+.resource-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.resource-key::before {
+  content: "";
+  width: 22px;
+  border-top: 3px solid;
+}
+.resource-chart button:nth-child(even) .resource-key::before {
+  border-top-style: dashed;
+}
+.resource-track {
+  height: 5px;
+  background: var(--edge);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.resource-track span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+.resource-chart strong {
+  color: var(--text);
+}
+.resource-chart small {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
