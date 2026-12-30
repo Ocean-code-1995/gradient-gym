@@ -34,7 +34,7 @@ class LoRA(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     strategy: Literal["lora"]
     rank: int = Field(gt=0)
-    alpha: float = Field(gt=0)
+    alpha: int = Field(gt=0)
     dropout: float = Field(ge=0, lt=1)
     bias: Literal["none"] = "none"
     targets: Targets
