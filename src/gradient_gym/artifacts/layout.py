@@ -12,6 +12,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+from gradient_gym.config import child_environment
+
 ROOT = Path(os.getenv("GG_HOME", "runs")).expanduser().resolve()
 
 
@@ -159,6 +161,7 @@ def check_destination(root: Path) -> tuple[int, str]:
                         "--",
                         str(root / "example/runs/manifest.json"),
                     ],
+                    env=child_environment(),
                     cwd=dest,
                     timeout=3,
                     check=False,

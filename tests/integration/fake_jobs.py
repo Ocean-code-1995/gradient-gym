@@ -53,7 +53,7 @@ class Fake:
             ),
         ]
 
-    def whoami(self) -> dict[str, str]:
+    def whoami(self, **kw: object) -> dict[str, str]:
         return {"name": "tester"}
 
     def get_credits(self, **kw: object) -> Obj:
@@ -136,10 +136,10 @@ class Fake:
 
 @pytest.fixture
 def request_job(monkeypatch: pytest.MonkeyPatch) -> Request:
-    monkeypatch.setenv("GG_HF_MODEL_TOKEN", "dummy-output")
+    monkeypatch.setenv("GG_HF_MODEL_TOKEN", "hf_dummyoutput")
     monkeypatch.setattr(
         "gradient_gym.execution.providers.huggingface.hub.get_token",
-        lambda: "dummy-control",
+        lambda: "hf_dummycontrol",
     )
     monkeypatch.setattr(
         "gradient_gym.data.loaders.mbpp.load_course_train",

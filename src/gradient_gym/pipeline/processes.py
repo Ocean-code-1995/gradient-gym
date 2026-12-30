@@ -1,6 +1,5 @@
 """Local process boundaries; each accelerator stage gets a fresh interpreter."""
 
-import os
 import subprocess
 import sys
 import time
@@ -8,6 +7,7 @@ from pathlib import Path
 
 from gradient_gym.artifacts.layout import file, identity
 from gradient_gym.artifacts.storage import emit, read
+from gradient_gym.config import child_environment
 from gradient_gym.execution.cancellation import check_cancel
 
 
@@ -21,7 +21,7 @@ def launch(path: Path, root: Path, key: str) -> int:
             stdout=log,
             stderr=log,
             env={
-                **os.environ,
+                **child_environment(),
                 "GG_HOME": str(root),
                 "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1",
                 "TOKENIZERS_PARALLELISM": "false",
@@ -44,6 +44,7 @@ def stage(path: Path, source: Path, name: str) -> None:
             identity(source),
             name,
         ],
+        env=child_environment(),
         check=False,
     )
     check_cancel(path)

@@ -8,10 +8,48 @@ from pydantic import BaseModel, Field
 
 from gradient_gym.artifacts.storage import Row
 from gradient_gym.execution.providers import catalogs
-from gradient_gym.execution.providers.huggingface import client
+from gradient_gym.execution.providers.huggingface import client, readiness
+from gradient_gym.execution.providers.huggingface.hub import Hub
+from gradient_gym.pipeline.provisioning import Provisioning
 from gradient_gym.pipeline.quotes import Request, review
 from gradient_gym.pipeline.remote import submit_remote, sync
 from gradient_gym.pipeline.remote_results import download
+
+
+class IdentityCheck(BaseModel):
+    """Require explicit opt-in before contacting the Hub."""
+
+    check: bool = False
+
+
+class Proposal(BaseModel, extra="forbid"):
+    """Keep user-entered name separate from expected account."""
+
+    account: str
+    slug: str
+
+
+class Creation(BaseModel, extra="forbid"):
+    """Confirm exactly one reviewed personal model repository."""
+
+    ticket: str
+    repo: str
+
+
+def repository() -> Hub:
+    """Use only the configured personal Hub adapter."""
+    hub = client().repository
+    if not isinstance(hub, Hub):
+        raise ValueError("Repository discovery unavailable")
+    return hub
+
+
+class Destination(BaseModel):
+    """Request personal discovery, or an explicit write-permission check."""
+
+    repo: str | None = Field(
+        None, pattern=r"^[a-zA-Z0-9_-]+/[a-zA-Z0-9][-a-zA-Z0-9_.]{0,94}$"
+    )
 
 
 class Approval(BaseModel):
@@ -42,6 +80,35 @@ def register(
     app: FastAPI, selected: Callable[[str], Path], resolve: Callable[[str, str], Path]
 ) -> None:
     """Register remote operations behind the dashboard's local session checks."""
+    approvals = Provisioning()
+
+    @app.post("/api/jobs/credentials")
+    def credentials(body: IdentityCheck) -> Row:
+        """Report presence or explicitly verify personal identities."""
+        return safe(lambda: readiness(body.check))
+
+    @app.post("/api/jobs/repositories/review")
+    def propose(body: Proposal, root: str = "default") -> Row:
+        """Review an immutable private destination; never start compute."""
+        return safe(
+            lambda: approvals.review(
+                repository(), str(selected(root)), body.slug, body.account
+            )
+        )
+
+    @app.post("/api/jobs/repositories/create")
+    def create(body: Creation, root: str = "default") -> Row:
+        """Consume this dashboard session's one-shot approval."""
+        return safe(
+            lambda: approvals.confirm(
+                repository(), str(selected(root)), body.repo, body.ticket
+            )
+        )
+
+    @app.post("/api/jobs/destinations")
+    def destinations(body: Destination) -> Row:
+        """Inspect private output metadata without creating a repo or allocating compute."""
+        return safe(lambda: repository().destinations(body.repo))
 
     @app.post("/api/jobs/catalog")
     def machines() -> Row:

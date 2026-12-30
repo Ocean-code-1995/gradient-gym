@@ -11,6 +11,8 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from gradient_gym.config import child_environment
+
 from .fingerprints import digest
 from .layout import component
 from .redaction import redact
@@ -101,7 +103,12 @@ def provenance(path: Path) -> None:
         """Read optional Git metadata without requiring a working checkout."""
         try:
             p = subprocess.run(
-                ["git", *args], capture_output=True, text=True, check=False, timeout=4
+                ["git", *args],
+                env=child_environment(),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=4,
             )
             return p.stdout.strip() if not p.returncode else None
         except (OSError, subprocess.TimeoutExpired):

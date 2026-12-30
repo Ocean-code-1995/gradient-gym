@@ -14,6 +14,7 @@ def test_worker_imports_from_reviewed_archive(tmp_path: Path) -> None:
     assert archive == bundle({"stage": "probe"})[0]
     assert "src/gradient_gym/execution/hardware.py" not in names
     with zipfile.ZipFile(io.BytesIO(archive)) as package:
+        assert not any(Path(name).name.startswith(".env") for name in names)
         assert sorted(names) == sorted(package.namelist())
         package.extractall(tmp_path)
 
