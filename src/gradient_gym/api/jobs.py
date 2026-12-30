@@ -83,6 +83,13 @@ def register(
     """Register remote operations behind the dashboard's local session checks."""
     approvals = Provisioning()
 
+    @app.get("/api/benchmark/models")
+    def benchmark_models(root: str = "default") -> list[Row]:
+        """List evaluation inputs without allocating resources."""
+        from gradient_gym.pipeline.benchmark_models import catalog
+
+        return catalog(selected(root))
+
     @app.post("/api/jobs/credentials")
     def credentials(body: IdentityCheck) -> Row:
         """Report presence or explicitly verify personal identities."""

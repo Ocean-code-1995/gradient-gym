@@ -240,6 +240,10 @@ flowchart LR
 
 Reuse the existing draft and duplicate endpoints for the active output root. Resolve inputs before replacing unsaved work, invalidate old reviews only on successful handoff and open the existing Model step. Cancellation and stale responses leave the editor untouched. Saving, provisioning and execution remain separate explicit actions.
 
+## Unified evaluation
+
+**In progress · [1.2.15](todos/README.md#checkpoint-1215--unified-evaluation).** Input references resolve to immutable weights before approval. Reference and candidate are roles, not training methods. Matched origins enable controlled comparisons; different origins are exploratory. The coordinator owns model provenance, permission checks, baseline reuse, submission and publication. Local GPU and Jobs workers generate only; isolated Docker sessions on the coordinator score Standard MBPP. Single-turn Standard is distinct from the multi-turn local evaluator and the pinned Fundamentals job. Never mix protocols. Map roles to legacy base/sft columns at the paired analysis boundary only. Pair attempts by task, report candidate minus reference, and retain aggregate-only limitations. No automatic compute from navigation.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.
