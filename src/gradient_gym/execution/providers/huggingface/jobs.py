@@ -65,7 +65,23 @@ class Jobs:
         if getattr(job, "started_at", None):
             end = job.finished_at.timestamp() if job.finished_at else time.time()
             elapsed = max(0, int(end - job.started_at.timestamp()))
-        return Status(_reference(job), state, elapsed)
+
+        def timestamp(field: str) -> int | None:
+            value = getattr(job, field, None)
+            return int(value.timestamp()) if value else None
+
+        message = str(getattr(job.status, "message", "")).lower()
+        return Status(
+            _reference(job),
+            state,
+            elapsed,
+            submitted_at=timestamp("created_at"),
+            started_at=timestamp("started_at"),
+            finished_at=timestamp("finished_at"),
+            hardware_pending=state == "SCHEDULING"
+            and "waiting for requested hardware"
+            in message.replace("the requested", "requested"),
+        )
 
     def cancel(self, ref: JobRef) -> None:
         """Ask Jobs to cancel; subsequent polling confirms the outcome."""

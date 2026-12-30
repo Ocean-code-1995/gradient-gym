@@ -78,6 +78,7 @@ def main() -> None:
             }
         )
     else:
+        print("GG_SETUP started", flush=True)
         subprocess.run(
             [
                 "uv",
@@ -90,6 +91,7 @@ def main() -> None:
             ],
             check=True,
         )
+        print("GG_SETUP ready", flush=True)
         if secret:
             os.environ["GG_UPLOAD"] = secret
         os.environ["PYTHONPATH"] = "src"

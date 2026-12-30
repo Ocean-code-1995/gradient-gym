@@ -129,6 +129,13 @@ def _poll(api: Services, writer: ExperimentWriter, plan: Row) -> None:
     remote = path / "remote.json"
     job = reconcile(api, plan)
     state = job.state
+    plan.pop("reason", None)
+    if job.hardware_pending:
+        plan["reason"] = "hardware_pending"
+    for field in ("submitted_at", "started_at", "finished_at"):
+        value = getattr(job, field)
+        if value is not None:
+            plan[field] = value
     if job.elapsed_seconds is not None:
         plan["elapsed_seconds"] = job.elapsed_seconds
     terminal = state in {"COMPLETED", "CANCELED", "DELETED", "ERROR"}
@@ -145,7 +152,11 @@ def _poll(api: Services, writer: ExperimentWriter, plan: Row) -> None:
         api.jobs.cancel(job.reference)
         plan["cancel_sent"] = True
         save(remote, plan)
-    _sync_events(api, path, plan, job.reference, terminal)
+    plan["events_degraded"] = True
+    try:
+        _sync_events(api, path, plan, job.reference, terminal)
+    finally:
+        save(remote, plan)
     if state == "RUNNING" or terminal:
         kind = "provider_released" if terminal else "provider_running"
         if not any(
@@ -175,6 +186,10 @@ def _sync_events(
                 if point := parse_progress(line):
                     progress.append(point)
                 continue
+            if line.strip() == "GG_SETUP ready":
+                plan["environment"] = "ready"
+            elif line.strip() == "GG_SETUP started":
+                plan.setdefault("environment", "started")
             if "GG_EVENT " in line:
                 try:
                     lines.append(json.loads(line.split("GG_EVENT ", 1)[1]))
@@ -184,6 +199,9 @@ def _sync_events(
         log_error = True
     record_progress(path, plan, progress)
     contiguous = ingest(path, lines)
+    if not log_error and contiguous:
+        plan["events_synced_at"] = int(time.time())
+        plan["events_degraded"] = False
     if (terminal and state != "COMPLETED") or log_error or not contiguous:
         from .remote_results import backfill
 
@@ -205,6 +223,7 @@ _WORKER_OPERATIONS = frozenset(
         "tokenization",
         "tokenizer_loading",
         "weight_loading",
+        "selection_application",
         "trainer_initialization",
         "gradient_preflight",
         "weight_sampling",

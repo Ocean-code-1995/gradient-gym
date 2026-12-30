@@ -202,6 +202,16 @@ The course view keeps the external benchmark outside the bar. Compatible local d
 
 An editable draft stores a nullable run name. React derives a suggestion from method, selection policy and training seed when the field is null; explicit text stays manual. Resolve a concrete name on a copy for dashboard training review and executable export. Dispatch the reviewed snapshot unchanged. Editing identity invalidates approval. Keep the CLI action fallback, historical manifests and Python group validation intact.
 
+## Live run monitoring
+
+**Planned · [Checkpoint 1.2.12](todos/README.md#checkpoint-1212--live-run-monitoring-and-execution-transparency).** Extend Run Detail for submitted training jobs. Keep three independent signals: what the provider reports, what the worker has confirmed and how fresh the observations are.
+
+1. [Status and lifecycle](todos/live-run-monitoring/01-status-and-lifecycle.plan.md): the Jobs adapter normalizes scheduling reasons and timestamps. The coordinator persists provider observations separately from ordered worker events. Queue time is not runtime. Provider completion does not replace result verification.
+2. [Run overview](todos/live-run-monitoring/02-live-run-overview.plan.md): the existing active-view monitor feeds a pure React view model above loss and resource charts. Show measured phases, optimizer progress, next action and stale or interrupted sync. Reconnect observes the same attempt.
+3. [Diagnostics](todos/live-run-monitoring/03-expandable-logs.plan.md): an expanded panel requests bounded safe summaries through the authenticated API. Reuse provider snapshots without coupling structured progress to the viewer. Never persist raw output or expose provider credentials.
+
+The overview explains the current state; the existing timeline remains the durable event history. Keep training independent of dashboard availability and avoid assuming every provider exposes the same milestones.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.

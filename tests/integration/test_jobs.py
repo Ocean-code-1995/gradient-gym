@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace as Obj
 from typing import Literal, Never
@@ -23,6 +24,34 @@ from gradient_gym.execution.providers import catalogs
 from gradient_gym.pipeline.quotes import Request, review
 from gradient_gym.pipeline.remote import submit_remote, sync
 from gradient_gym.pipeline.remote_results import download
+
+
+def test_scheduling_and_setup(tmp_path: Path, request_job: Request) -> None:
+    api = Fake()
+    plan, _ = review(api.services, tmp_path, request_job)
+    key = submit_remote(api.services, tmp_path, request_job, plan["approval"])
+    path = locate(key, tmp_path)
+    job = api.jobs[0]
+    job.created_at = datetime.fromtimestamp(1000, UTC)
+    job.status = Obj(
+        stage="SCHEDULING",
+        message="Waiting for requested hardware to become available. private-text",
+    )
+    queued = sync(api.services, path)
+    assert queued["reason"] == "hardware_pending"
+    assert queued["submitted_at"] == 1000
+    assert "private-text" not in str(queued)
+    job.status.message = "other"
+    assert "reason" not in sync(api.services, path)
+    job.status.stage = "RUNNING"
+    job.started_at = datetime.fromtimestamp(1203, UTC)
+    job.finished_at = None
+    api.logs = ["GG_SETUP started", "GG_SETUP ready"]
+    running = sync(api.services, path)
+    assert running["started_at"] - running["submitted_at"] == 203
+    assert running["environment"] == "ready"
+    assert running["events_synced_at"] and not running["events_degraded"]
+    assert len(api.jobs) == 1
 
 
 def test_quote_and_dispatch(tmp_path: Path, request_job: Request) -> None:

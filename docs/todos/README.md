@@ -20,6 +20,8 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Training identity:** [1.2.11 · Experiment identity and intelligent naming](#checkpoint-1211--experiment-identity-and-intelligent-naming) · Awaiting manual acceptance.
 
+**Next Run Detail step:** [1.2.12 · Live run monitoring and execution transparency](#checkpoint-1212--live-run-monitoring-and-execution-transparency) · Three draft PRs.
+
 **Training UX:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six sequential PRs. Earlier manual acceptance remains independent.
 
 ## Final certificate — subsequent track
@@ -172,6 +174,18 @@ This checkpoint precedes new training algorithms. DPO and GRPO forms illustrate 
 ## Checkpoint 1.2.11 — Experiment identity and intelligent naming
 
 **Awaiting manual acceptance.** [Wireframes, folder structure and acceptance checklist](experiment-identity-naming.plan.md) · [Architecture](../architecture.md#training-identity-header). Choose or create an experiment group above the training steps. Suggest a run name from the method, strategy and seed until manually overridden. Preserve the name through drafts and review, independently of checkpoint naming. Can proceed independently of 1.2.10.
+
+## Checkpoint 1.2.12 — Live run monitoring and execution transparency
+
+**Draft** · [Architecture](../architecture.md#live-run-monitoring). Extend the existing run timeline and resource charts so users can tell what a submitted job is doing without reading logs. Implement in order:
+
+| PR | Plan and acceptance checklist | Visible outcome |
+| --- | --- | --- |
+| 01 | [Status, lifecycle and sync health](live-run-monitoring/01-status-and-lifecycle.plan.md) | Distinguish scheduling, worker startup and lost contact; separate queue time from runtime. |
+| 02 | [Live Run Overview](live-run-monitoring/02-live-run-overview.plan.md) | Show current operation, next milestone, training and validation progress, checkpoint verification and recovery actions. |
+| 03 | [Expandable logs and diagnostics](live-run-monitoring/03-expandable-logs.plan.md) | Search, filter, copy or download a sanitized log tail on demand. |
+
+Use offline replay for acceptance walkthroughs. No new paid job required. Keep handbook publication gated on user acceptance.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 

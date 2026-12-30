@@ -78,4 +78,8 @@ with patch("subprocess.run", sync), patch("os.execv", launch):
         check=True,
         timeout=30,
     )
-    assert result.stdout.strip() == "worker ready"
+    assert result.stdout.splitlines() == [
+        "GG_SETUP started",
+        "GG_SETUP ready",
+        "worker ready",
+    ]

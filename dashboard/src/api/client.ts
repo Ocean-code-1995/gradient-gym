@@ -141,6 +141,19 @@ const remote = z.object({
   cancel_pending: z.boolean(),
   released: z.boolean(),
   observed: num.optional(),
+  submitted_at: num.optional(),
+  started_at: num.optional(),
+  finished_at: num.optional(),
+  reason: z.literal("hardware_pending").optional(),
+  environment: z.enum(["started", "ready"]).optional(),
+  events_synced_at: num.optional(),
+  events_degraded: z.boolean().optional(),
+  effective: z
+    .object({
+      max_steps: num.int().positive().nullish(),
+      eval_steps: num.int().positive().nullish(),
+    })
+    .optional(),
   repo: str.nullable(),
   revision: str.optional(),
   stage: z.enum(["training", "evaluation", "probe"]),
