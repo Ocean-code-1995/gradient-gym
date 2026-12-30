@@ -106,6 +106,11 @@ def complete(api: Services, path: Path, plan: Row) -> None:
             raise ReceiptPending from exc
         if fingerprint(target) != (Path(tmp) / "sha256").read_text().strip():
             raise ValueError("Receipt checksum mismatch")
+        if plan.get("design"):
+            from .benchmark_run import stage_remote
+
+            stage_remote(path, plan, read(target))
+            return
         data = redact(read(target))
     validate_receipt(plan, data)
     if data["key"] != identity(path):
