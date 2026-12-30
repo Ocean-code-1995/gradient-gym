@@ -198,6 +198,42 @@ def _sync_events(
             ingest(path, [*lines, *recovered])
 
 
+_WORKER_OPERATIONS = frozenset(
+    {
+        "dataset_loading",
+        "dataset_split",
+        "tokenization",
+        "tokenizer_loading",
+        "weight_loading",
+        "trainer_initialization",
+        "gradient_preflight",
+        "weight_sampling",
+        "optimizer_verification",
+        "optimization",
+        "update_verification",
+        "serialization",
+        "checkpoint_upload",
+        "checkpoint_reload",
+    }
+)
+
+
+def _failure_message(path: Path, state: str) -> str:
+    """Show the innermost failed worker operation without exposing provider logs."""
+    for event in events(path):
+        kind = event.get("kind", "")
+        if (
+            event.get("attempt") == event.get("run_id")
+            and event.get("severity") == "error"
+            and isinstance(kind, str)
+            and kind.endswith("_failed")
+            and kind.removesuffix("_failed") in _WORKER_OPERATIONS
+        ):
+            operation = kind.removesuffix("_failed").replace("_", " ")
+            return f"HF job {state} during {operation}; inspect provider logs"
+    return f"HF job {state}; inspect provider logs"
+
+
 def _finish(api: Services, writer: ExperimentWriter, plan: Row) -> None:
     path = writer.path
     remote = path / "remote.json"
@@ -248,4 +284,4 @@ def _finish(api: Services, writer: ExperimentWriter, plan: Row) -> None:
     elif state == "CANCELED":
         writer.finish("cancelled")
     else:
-        writer.finish("failed", error="HF job " + state + "; inspect provider logs")
+        writer.finish("failed", error=_failure_message(path, state))
