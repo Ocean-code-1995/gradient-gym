@@ -19,8 +19,8 @@ export function Comparison({
       </header>
       <div className="metrics">
         {[
-          ["Base", pct(r.base)],
-          ["SFT candidate", pct(r.sft)],
+          ["Reference", pct(r.base)],
+          ["Candidate", pct(r.sft)],
           ["Change", r.gain_pp.toFixed(2) + " pp"],
           [
             "95% interval",
@@ -67,8 +67,8 @@ export function Comparison({
           <thead>
             <tr>
               <th>MBPP task</th>
-              <th>Base</th>
-              <th>SFT</th>
+              <th>Reference</th>
+              <th>Candidate</th>
               <th>Δ pp</th>
             </tr>
           </thead>

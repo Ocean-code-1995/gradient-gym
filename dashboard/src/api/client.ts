@@ -73,6 +73,16 @@ const job = z.object({
   source: str.nullable(),
   protocol: str.nullable(),
   score: num.nullable(),
+  model_label: str.nullish(),
+  comparison: z
+    .object({
+      reference: str,
+      candidate: str,
+      reference_id: str,
+      candidate_id: str,
+      protocol: str,
+    })
+    .nullish(),
   analysis_summary: z
     .object({
       source: z.enum(["aggregate", "task-level"]),

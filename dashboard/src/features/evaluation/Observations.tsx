@@ -99,8 +99,8 @@ export function Observations({
             <thead>
               <tr>
                 <th>Attempt</th>
-                <th>Base</th>
-                <th>SFT</th>
+                <th>Reference</th>
+                <th>Candidate</th>
                 <th>Gain</th>
               </tr>
             </thead>

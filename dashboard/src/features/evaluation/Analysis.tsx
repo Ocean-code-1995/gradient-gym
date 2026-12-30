@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, endpoint, rootID } from "../../api/client";
+import { api, endpoint, rootID, type Run } from "../../api/client";
 import { analysis, type Report } from "./evidenceSchema";
 import { EvidencePanels } from "./EvidencePanels";
 
@@ -172,7 +172,16 @@ function Controls({
 }
 
 /** Preview from verified artifacts. Only explicit saves create a new analysis. */
-export function Analysis({ id, token }: { id: string; token: string }) {
+export function Analysis({
+  id,
+  token,
+  run,
+}: {
+  id: string;
+  token: string;
+  run?: Run;
+}) {
+  const [tab, view] = useState("Overview");
   const url = "runs/" + id + "/analysis";
   const initial = useQuery({
     queryKey: ["statistics", rootID, id],
@@ -215,6 +224,26 @@ export function Analysis({ id, token }: { id: string; token: string }) {
             </a>
           )}
         </header>
+        <div className="group" style={{ flexWrap: "wrap" }}>
+          {[
+            "Overview",
+            "Statistics",
+            "Tasks",
+            "Reliability",
+            "Configuration",
+          ].map((name) => (
+            <button
+              aria-pressed={tab === name}
+              onClick={() => view(name)}
+              key={name}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        {tab === "Configuration" && run && (
+          <pre>{JSON.stringify(run.design ?? run.recipe, null, 2)}</pre>
+        )}
         {initial.isPending && <p role="status">Verifying saved evaluation…</p>}
         {initial.error && (
           <p role="alert">
@@ -238,7 +267,7 @@ export function Analysis({ id, token }: { id: string; token: string }) {
         {action.error && <p role="alert">{action.error.message}</p>}
         {r?.path && <p role="status">Saved: {r.path}</p>}
       </section>
-      {r && <EvidencePanels token={token} r={r} />}
+      {r && <EvidencePanels tab={tab} token={token} r={r} />}
     </>
   );
 }

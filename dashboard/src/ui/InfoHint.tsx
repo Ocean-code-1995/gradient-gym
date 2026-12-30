@@ -30,7 +30,7 @@ const hints = {
   storage:
     "Metadata and metrics are always kept. Discarding the checkpoint or prepared data prevents later evaluation. Explicit prepare jobs retain their data.",
   explorer:
-    "Choose completed evaluations with the same experiment and protocol. Each interval compares a candidate with its own base, not with another run.",
+    "Choose completed evaluations with the same experiment and protocol. Each interval compares a candidate with its chosen reference, not with another run.",
   loss: "Training loss is measured on assistant targets. Diamonds show validation only at measured steps.",
   profile:
     "Smoke uses synthetic examples. Quick uses a limited set of tasks and updates. Development uses all training groups and the configured validation split (39 tasks by default).",

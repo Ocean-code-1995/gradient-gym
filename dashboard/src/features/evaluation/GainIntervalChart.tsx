@@ -194,7 +194,7 @@ export function GainIntervalChart({ r }: { r: Report }) {
         className="ev-chart"
         width="100%"
         height="215"
-        aria-label="SFT minus base in percentage points"
+        aria-label="Candidate minus reference in percentage points"
         onFocus={(e) => describe(e.target.getAttribute("aria-label") ?? "")}
         onBlur={() => describe("")}
       >
@@ -268,7 +268,9 @@ export function GainIntervalChart({ r }: { r: Report }) {
         </text>
       </svg>
       <header>
-        <span>← Base better · 0 = no change · SFT better → (pp)</span>
+        <span>
+          ← Reference better · 0 = no change · Candidate better → (pp)
+        </span>
         {r.practical !== null && (
           <div className="ev-target">
             <label>

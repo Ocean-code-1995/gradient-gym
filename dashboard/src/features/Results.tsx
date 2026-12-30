@@ -160,8 +160,10 @@ export function Results({
       <RunTimeline events={run.events} />
       <section>
         <details>
-          <summary>Recipe</summary>
-          <pre>{JSON.stringify(run.resolved ?? run.recipe, null, 2)}</pre>
+          <summary>{run.design ? "Benchmark design" : "Recipe"}</summary>
+          <pre>
+            {JSON.stringify(run.design ?? run.resolved ?? run.recipe, null, 2)}
+          </pre>
         </details>
       </section>
     </>
