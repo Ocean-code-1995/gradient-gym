@@ -1,0 +1,95 @@
+"""Validate paired answers before isolated execution and publish counts only."""
+
+import re
+from pathlib import Path
+
+from gradient_gym.artifacts.analytics import seal_evaluation
+from gradient_gym.artifacts.layout import evaluation_dir, identity
+from gradient_gym.artifacts.storage import Row, digest, emit, save
+from gradient_gym.evaluation.comparison.paired import persist
+from gradient_gym.evaluation.sandbox import image_id, isolated
+from gradient_gym.evaluation.scoring import select_tests
+from gradient_gym.evaluation.seeds import attempt_seed
+from gradient_gym.execution.benchmark import schedule, tasks
+from gradient_gym.execution.cancellation import check_cancel
+
+from .benchmark_design import reference_rows
+
+
+def score(image: str, task: Row, answer: str) -> int:
+    """Score one completion inside its own networkless container."""
+    match = re.fullmatch(r"\s*```(?:python|py)?\s*\n(.*?)\n```\s*", answer, re.S)
+    code = match[1] if match else answer
+    with isolated(image) as session:
+        try:
+            if (
+                task["test_setup_code"]
+                and not session.execute(task["test_setup_code"])[0]
+            ):
+                raise ValueError("Invalid MBPP setup")
+            if not session.execute(code)[0]:
+                return 0
+            return sum(session.execute(test)[0] for test in select_tests(task).scored)
+        except TimeoutError:
+            return 0
+
+
+def validate(plan: Row, data: Row) -> None:
+    """Reject stale, truncated or oversized results before any sandbox starts."""
+    d = plan["design"]
+    items = data["answers"]
+    if (
+        data["version"] != 1
+        or data["key"] != plan["key"]
+        or data["design"] != digest(d)
+        or data["device"] != d["device"]
+        or not isinstance(items, list)
+        or len(items) != len(schedule(d["protocol"], bool(d["reuse"])))
+        or any(not isinstance(s, str) or len(s) > 131072 for s in items)
+    ):
+        raise ValueError("Invalid generation receipt")
+
+
+def finalize(path: Path, plan: Row, data: Row) -> None:
+    """Recheck provenance, score in schedule order and seal replayable evidence."""
+    validate(plan, data)
+    d = plan["design"]
+    p = d["protocol"]
+    questions = tasks(len(p["ids"]))
+    if digest(questions) != p["tasks"] or image_id() != p["image"]:
+        raise ValueError("Scoring inputs changed")
+    lookup = {q["task_id"]: q for q in questions}
+    rows: list[Row] = []
+    if d["reuse"]:
+        rows = reference_rows(path.parents[3], d["previous"], p)
+        if digest(rows) != d["reuse"]:
+            raise ValueError("Reference scores changed")
+    work = schedule(p, bool(rows))
+    emit(path, "scoring", step=0, total=len(work))
+    for i, ((role, key, a), answer) in enumerate(
+        zip(work, data["answers"], strict=True), 1
+    ):
+        check_cancel(path)
+        task = lookup[key]
+        rows.append(
+            {
+                "role": role,
+                "task_id": key,
+                "attempt": a,
+                "protocol": digest(p),
+                "seed": attempt_seed(p["seed"], key, a),
+                "passed": score(p["image"], task, answer),
+                "total": len(select_tests(task).scored),
+            }
+        )
+        if i % 5 == 0 or i == len(work):
+            emit(path, "scoring", step=i, total=len(work))
+    check_cancel(path)
+    emit(path, "analysis")
+    folder = evaluation_dir(path, identity(path), True)
+    persist(folder, rows, p)
+    save(folder / "models.json", d)
+    seal_evaluation(path, folder)
+    save(
+        path / "evaluation.json", {"run": identity(path), "evaluation": identity(path)}
+    )

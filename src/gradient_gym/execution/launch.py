@@ -40,7 +40,7 @@ def main() -> None:
     """
     job = json.loads(Path("job.json").read_text())
     secret = os.environ.pop("GG_UPLOAD", None)
-    if job["stage"] == "evaluation":
+    if job["stage"] == "evaluation" and not job.get("design"):
         for name, expected in job["files"].items():
             if Path(name).name != name:
                 raise ValueError("Invalid model filename")
@@ -98,7 +98,16 @@ def main() -> None:
         # CPython on Linux uses argv[0] to locate pyvenv.cfg. A bare "python"
         # can select the system installation on PATH instead of the synced venv.
         python = ".venv/bin/python"
-        os.execv(python, [python, "-m", "gradient_gym.execution.worker"])
+        os.execv(
+            python,
+            [
+                python,
+                "-m",
+                "gradient_gym.execution.benchmark"
+                if job.get("design")
+                else "gradient_gym.execution.worker",
+            ],
+        )
 
 
 if __name__ == "__main__":

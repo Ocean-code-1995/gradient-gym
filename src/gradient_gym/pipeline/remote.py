@@ -120,6 +120,10 @@ def sync(
         plan = _read_attempt(api, remote, record.run_id)
         if record.status != "running":
             return plan
+        if plan.get("scoring"):
+            if cancel:
+                (path / "cancel").touch()
+            return plan
         writer = ExperimentWriter.attach(path)
         writer.clock = 0
         rows = events(path, internal=True)
@@ -305,6 +309,8 @@ def _finish(api: Services, writer: ExperimentWriter, plan: Row) -> None:
     if state == "COMPLETED":
         try:
             complete(api, path, plan)
+            if plan.get("scoring"):
+                return
         except ReceiptPending:
             # Persist the deadline across CLI/dashboard and process restarts.
             deadline = plan.setdefault(

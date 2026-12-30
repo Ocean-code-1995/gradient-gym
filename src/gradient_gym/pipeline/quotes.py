@@ -26,11 +26,14 @@ from gradient_gym.execution.capabilities import remote_issues
 from gradient_gym.execution.deployment import COURSE_REV, COURSE_SHA, IMAGE, bundle
 from gradient_gym.execution.providers.contracts import Services
 
+from .benchmark_models import Pair
+
 
 class Request(BaseModel):
     """The same immutable request shape for CLI and dashboard."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
+    benchmark: Pair | None = None
     recipe: Recipe
     profile: Literal["quick", "development"] = "quick"
     stage: Literal["probe", "training", "evaluation"]
@@ -51,6 +54,10 @@ def validate(req: Request) -> None:
         raise ValueError("Select Hugging Face Jobs and a positive budget")
     if cfg.artifacts.output_dir or redact(req.model_dump()) != req.model_dump():
         raise ValueError("Remove secrets and use an approved output root")
+    if req.benchmark:
+        if req.stage != "evaluation":
+            raise ValueError("Benchmark is evaluation only")
+        return
     for issue in remote_issues(cfg, req.profile)[req.stage]:
         raise ValueError(f"{issue['field']}: {issue['reason']} {issue['remedy']}")
     if req.stage == "evaluation":
@@ -70,6 +77,27 @@ def pinned(value: str) -> str:
 def resolve_inputs(api: Services, root: Path, req: Request, account: str) -> Row:
     """Check personal ownership, pinned dependencies and candidate lineage."""
     cfg = req.recipe.model_copy(deep=True)
+    if req.benchmark:
+        from .benchmark_design import design
+
+        assert cfg.execution.evaluation
+        d = design(
+            root,
+            req.benchmark,
+            req.profile,
+            req.source,
+            cfg.execution.evaluation.hardware,
+            api,
+            account,
+        )
+        return {
+            **req.model_dump(),
+            "receipt_version": 1,
+            "account": account,
+            "design": d,
+            "repo": d["candidate"]["repository"],
+            "revision": d["candidate"]["revision"],
+        }
     model = cfg.artifacts.model
     repo = model.repository if model and req.stage != "probe" else None
     if repo and repo.endswith("/choose-new-output"):
@@ -229,7 +257,7 @@ def review(api: Services, root: Path, req: Request) -> tuple[Row, bytes]:
     archive, names = bundle(payload)
     estimate = (
         30
-        if req.stage == "evaluation" and offer.gpu == "L4"
+        if req.stage == "evaluation" and not req.benchmark and offer.gpu == "L4"
         else 12
         if req.stage == "training"
         and req.recipe.model.name == "Qwen/Qwen3-1.7B"

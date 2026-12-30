@@ -83,6 +83,22 @@ def register(
     """Register remote operations behind the dashboard's local session checks."""
     approvals = Provisioning()
 
+    @app.post("/api/benchmark/local-review")
+    def local_review(body: Request, root: str = "default") -> Row:
+        """Validate both local models and scoring dependencies."""
+        from gradient_gym.pipeline.benchmark_run import review_local
+
+        return safe(lambda: review_local(selected(root), body))
+
+    @app.post("/api/benchmark/local-start")
+    def local_start(body: Approval, root: str = "default") -> Row:
+        """Launch only a matching local comparison."""
+        from gradient_gym.pipeline.benchmark_run import start_local
+
+        return safe(
+            lambda: {"id": start_local(selected(root), body.request, body.approval)}
+        )
+
     @app.get("/api/benchmark/models")
     def benchmark_models(root: str = "default") -> list[Row]:
         """List evaluation inputs without allocating resources."""

@@ -139,15 +139,18 @@ class Jobs:
                     read_only=True,
                 )
             )
-            volumes.append(
-                Volume(
-                    type="model",
-                    source=plan["recipe"]["model"]["name"],
-                    revision=plan["recipe"]["model"]["revision"],
-                    mount_path="/models/base",
-                    read_only=True,
+            d = plan.get("design")
+            if not d or not d["reuse"]:
+                reference = d["reference"] if d else plan["recipe"]["model"]
+                volumes.append(
+                    Volume(
+                        type="model",
+                        source=reference["repository"] if d else reference["name"],
+                        revision=reference["revision"],
+                        mount_path="/models/base",
+                        read_only=True,
+                    )
                 )
-            )
         return str(
             self.api.run_job(
                 namespace=plan["account"],
