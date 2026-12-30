@@ -80,8 +80,8 @@ function Checkpoint({
             {run.course_blocker ? (
               <p>Course evaluation unavailable: {run.course_blocker}</p>
             ) : (
-              <button className="primary" onClick={() => toggle()}>
-                Review evaluation
+              <button onClick={() => toggle()}>
+                Review Fundamentals evaluation
               </button>
             )}
             {download.error && <p role="alert">{download.error.message}</p>}
@@ -145,7 +145,12 @@ export function RemoteRun({
           />
         )}
         <p>
-          {remote.cancel_pending ? "Cancellation pending" : remote.state} ·{" "}
+          {remote.scoring && active
+            ? "GPU finished · scoring locally"
+            : remote.cancel_pending
+              ? "Cancellation pending"
+              : remote.state}{" "}
+          ·{" "}
           {remote.released
             ? "Provider terminal"
             : active

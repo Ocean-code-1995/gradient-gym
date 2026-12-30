@@ -33,7 +33,9 @@ export function App() {
   const [theme, setTheme] = useState(localStorage.getItem("theme") ?? "dark");
   const [initialStep, resumeAt] = useState<Step>("Model");
   const [navigation, advance] = useState(0);
-  const [page, select] = useState(location.hash.slice(1) || "training");
+  const [route, select] = useState(location.hash.slice(1) || "training");
+  const source = /^evaluation\/([a-f0-9]{32})$/.exec(route)?.[1];
+  const page = source ? "evaluation" : route;
   const [item, save] = useState<Draft>();
   const workspace = page === "experiments";
   const exploring = page === "explorer" || page === "compare";
@@ -232,6 +234,7 @@ export function App() {
           />
         ) : page === "evaluation" ? (
           <EvaluationWorkspace
+            source={source}
             local={auth.data.recipe}
             remote={auth.data.remote_preset}
             rows={history.data ?? []}
@@ -310,6 +313,12 @@ export function App() {
             token={token}
             open={open}
             rows={history.data ?? []}
+            duplicate={(d) => {
+              if (draft.dirty && !confirm("Replace current settings?")) return;
+              save(d);
+              draft.load(d.recipe, d.profile);
+              open("training");
+            }}
             check={submission.check}
           />
         ) : id ? (

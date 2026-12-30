@@ -1,3 +1,5 @@
+import { duplicateRun, type Draft } from "../experiments/drafts";
+import { BenchmarkProgress } from "../evaluation/workspace/BenchmarkProgress";
 import { Analysis } from "../evaluation/Analysis";
 import { EvaluationProgress } from "../evaluation/EvaluationProgress";
 import { HardwareResources } from "./HardwareResources";
@@ -38,6 +40,7 @@ export function RunDetail({
   theme,
   open,
   rows,
+  duplicate,
   check,
 }: {
   run: Run;
@@ -46,9 +49,18 @@ export function RunDetail({
   theme: string;
   open: (id: string) => void;
   rows: z.infer<typeof jobs>;
+  duplicate?: (draft: Draft) => void;
   check: ReturnType<typeof useExperimentSubmission>["check"];
 }) {
   const { id, source } = run;
+  const copy = useMutation({
+    mutationFn: () => duplicateRun(id, token),
+    onSuccess: (d) => duplicate?.(d),
+  });
+  const trained =
+    run.status === "succeeded" &&
+    run.profile !== "smoke" &&
+    (run.candidate || run.remote?.stage === "training");
   return (
     <>
       <section>
@@ -57,18 +69,43 @@ export function RunDetail({
             {run.label} · {run.created.slice(0, 19)} UTC
           </span>
           {source && <button onClick={() => open(source)}>Source run</button>}
-          {active && !run.remote && <RecoverWorker id={id} token={token} />}
+          {active && (!run.remote || run.remote.scoring) && (
+            <RecoverWorker id={id} token={token} />
+          )}
           <Verify key={id} id={id} />
         </header>
-        <p>
-          Checkpoint:{" "}
-          {run.remote?.revision
-            ? "private Hub"
-            : run.candidate
-              ? "saved"
-              : "not available"}{" "}
-          · Prepared data: {run.prepared ? "saved" : "not available"}
-        </p>
+        {trained && (
+          <>
+            <header>
+              <button
+                className="primary"
+                onClick={() => open("evaluation/" + id)}
+              >
+                Evaluate model →
+              </button>
+              {duplicate && (
+                <button disabled={copy.isPending} onClick={() => copy.mutate()}>
+                  Duplicate run
+                </button>
+              )}
+            </header>
+            {copy.error && <p role="alert">{copy.error.message}</p>}
+            {!rows.some((r) => r.source === id && r.analysis_summary) && (
+              <p>No completed evaluation as candidate yet.</p>
+            )}
+          </>
+        )}
+        {!run.design && (
+          <p>
+            Checkpoint:{" "}
+            {run.remote?.revision
+              ? "private Hub"
+              : run.candidate
+                ? "saved"
+                : "not available"}{" "}
+            · Prepared data: {run.prepared ? "saved" : "not available"}
+          </p>
+        )}
         {rows
           .filter((x) => x.source === id)
           .map((x) => (
@@ -91,6 +128,8 @@ export function RunDetail({
       )}
       {run.analysis_summary ? (
         <Analysis key={id} id={id} token={token} />
+      ) : run.design ? (
+        <BenchmarkProgress run={run} />
       ) : (
         run.remote?.stage === "evaluation" && (
           <EvaluationProgress

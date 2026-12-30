@@ -40,6 +40,11 @@ export function Checkpoints({
               {r.name} · {r.candidate ? "Local" : "Hub"}{" "}
               {r.training_parent && " · from " + r.training_parent.slice(0, 8)}
             </p>
+            {r.profile !== "smoke" && (
+              <button onClick={() => open("evaluation/" + r.id)}>
+                Evaluate model →
+              </button>
+            )}
             <button onClick={() => open(r.id)}>
               Open run · evaluation and export
             </button>

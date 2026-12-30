@@ -1,3 +1,4 @@
+import { design } from "../features/evaluation/workspace/ModelPicker";
 import { z } from "zod";
 const num = z.number(),
   str = z.string();
@@ -140,6 +141,7 @@ const remote = z.object({
   state: str,
   cancel_pending: z.boolean(),
   released: z.boolean(),
+  scoring: z.boolean().optional(),
   observed: num.optional(),
   submitted_at: num.optional(),
   started_at: num.optional(),
@@ -178,6 +180,7 @@ export const run = job.extend({
     fresh: str.nullable(),
   }),
   remote: remote.optional(),
+  design: design.optional(),
   recipe,
   events: z.array(event),
   resolved: recipe.optional(),
