@@ -5,6 +5,7 @@ from pathlib import Path
 
 from gradient_gym.artifacts.analytics import seal_evaluation
 from gradient_gym.artifacts.layout import evaluation_dir, identity
+from gradient_gym.artifacts.serialization import atomic_text
 from gradient_gym.artifacts.storage import Row, digest, emit, save
 from gradient_gym.evaluation.comparison.paired import persist
 from gradient_gym.evaluation.sandbox import image_id, isolated
@@ -88,6 +89,14 @@ def finalize(path: Path, plan: Row, data: Row) -> None:
     emit(path, "analysis")
     folder = evaluation_dir(path, identity(path), True)
     persist(folder, rows, p)
+    report = folder / "report.md"
+    atomic_text(
+        report,
+        f"Reference: {d['reference']['label']} → Candidate: {d['candidate']['label']}\n\n"
+        + report.read_text()
+        .replace("Base ", "Reference ")
+        .replace("→ SFT ", "→ Candidate "),
+    )
     save(folder / "models.json", d)
     seal_evaluation(path, folder)
     save(
