@@ -190,6 +190,12 @@ Create components only for behavior that needs them; colocate tests. AppShell ow
 
 Keep repository creation, paid probe, training and evaluation separately confirmed. Validate again at dispatch; never automatically resubmit ambiguous attempts. Preserve the current local-only continuation and provider restrictions. A dedicated Evaluation entry links existing workflows; a new evaluator, merged experiment browser, new providers and memory estimator are out of scope.
 
+### Dataset split editor
+
+**Implemented · [Checkpoint 1.2.10](todos/dataset-split-editor.plan.md).** The Data step binds a shared React editor to the draft’s `data.split`. Track gestures, numeric fields and presets commit one change through the existing draft path. Only unfinished interaction state stays local. YAML, save/restore and review use the same fractions. A split edit invalidates earlier approvals.
+
+The course view keeps the external benchmark outside the bar. Compatible local datasets can reserve an internal test partition. Python owns whole-task allocation, feasibility and effective profile limits. Display requested ratios, Quick requirements and verified counts separately. Never turn a provider switch into an implicit holdout change.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.

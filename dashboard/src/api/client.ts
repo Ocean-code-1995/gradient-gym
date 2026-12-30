@@ -34,7 +34,11 @@ export const recipe = z.looseObject({
   model: z.looseObject({ name: str }),
   data: z.looseObject({
     dataset: str,
-    split: z.looseObject({ validation: num }),
+    split: z.looseObject({
+      validation: num,
+      train: num.optional(),
+      test: num.optional(),
+    }),
   }),
   training: z.looseObject({
     learning_rate: num,

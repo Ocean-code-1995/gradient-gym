@@ -16,6 +16,8 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Implemented locally, awaiting acceptance:** [Checkpoint 1.2.8](#checkpoint-128--credentials-and-private-repositories) adds typed credential loading and separately confirmed private repository creation.
 
+**Next Data step:** [1.2.10 · Interactive dataset split editor](#checkpoint-1210--interactive-dataset-split-editor) · Awaiting manual acceptance.
+
 **Training UX:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six sequential PRs. Earlier manual acceptance remains independent.
 
 ## Final certificate — subsequent track
@@ -160,6 +162,10 @@ This checkpoint precedes new training algorithms. DPO and GRPO forms illustrate 
 **Verification:** Run `make check` and `make web` with synthetic data and mock providers. Desktop/mobile keyboard, themes and end-to-end manual acceptance remain open; no live jobs, model downloads or Hub writes are required.
 
 **Sequence:** 01–02 establish navigation and choices. 03–04 move existing inputs and draft actions into steps. 05–06 separate infrastructure, review and explicit submission. Keep a working path at each merge. Use offline fixtures for full SFT, Spectrum and its matched control. No live writes or paid validation are part of these plans. LoRA, DPO, GRPO, Runpod and hardware fit estimation remain separate work.
+
+## Checkpoint 1.2.10 — Interactive dataset split editor
+
+**Awaiting manual acceptance.** [Wireframes, folder structure and acceptance checklist](dataset-split-editor.plan.md) · [Architecture](../architecture.md#dataset-split-editor). Extend the guided Data step with a clickable, draggable bar, synchronized numbers and presets. Keep the external MBPP benchmark separate, support internal holdouts for compatible local data, and distinguish configured ratios from Quick requirements and verified task counts.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
