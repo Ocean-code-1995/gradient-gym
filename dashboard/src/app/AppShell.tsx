@@ -1,3 +1,4 @@
+import { EvaluationWorkspace } from "../features/evaluation/workspace/Workspace";
 import { NewRunDialog } from "../features/training/newRun/NewRunDialog";
 import { freshRecipe } from "../features/training/identity/runNaming";
 import type { Step } from "../features/training/hooks/useTrainingNavigation";
@@ -230,32 +231,13 @@ export function App() {
             }}
           />
         ) : page === "evaluation" ? (
-          <section>
-            <h2>Evaluate a checkpoint</h2>
-            <p>
-              Open a completed training run to check eligibility and review
-              evaluation separately.
-            </p>
-            {history.data?.some(
-              (r) =>
-                r.status === "succeeded" &&
-                (r.candidate || r.action === "training"),
-            ) ? (
-              history.data
-                .filter(
-                  (r) =>
-                    r.status === "succeeded" &&
-                    (r.candidate || r.action === "training"),
-                )
-                .map((r) => (
-                  <button key={r.id} onClick={() => open(r.id)}>
-                    {r.checkpoint_name || r.label} · {r.id.slice(0, 8)}
-                  </button>
-                ))
-            ) : (
-              <p>No completed training runs in this output root.</p>
-            )}
-          </section>
+          <EvaluationWorkspace
+            local={auth.data.recipe}
+            remote={auth.data.remote_preset}
+            rows={history.data ?? []}
+            token={token}
+            open={open}
+          />
         ) : page === "checkpoints" ? (
           <Checkpoints
             rows={history.data ?? []}
