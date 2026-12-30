@@ -12,6 +12,12 @@ Use the linked plan sections for examples and design context. Check off each mil
 
 **Offline implementation:** [Checkpoint 1.2.6](#checkpoint-126--unified-experiment-workflows) connects the existing SFT, Spectrum and comparison screens. Manual acceptance remains open.
 
+**Awaiting acceptance:** [Checkpoint 1.2.7](#checkpoint-127--custom-training-on-hugging-face-jobs) separates course defaults from provider compatibility. Remote training supports both Qwen3 sizes in offline checks; real GPU validation is pending.
+
+**Implemented locally, awaiting acceptance:** [Checkpoint 1.2.8](#checkpoint-128--credentials-and-private-repositories) adds typed credential loading and separately confirmed private repository creation.
+
+**Next UX checkpoint:** [1.2.9 · Guided training workspace](#checkpoint-129--guided-training-workspace) replaces the single scrolling builder in six planned PRs. Earlier manual acceptance remains independent.
+
 ## Final certificate — subsequent track
 
 Start with the [Unit 7 roadmap](final-certificate/README.md) and [FC-01: model and task selection](final-certificate/01-model-and-tasks.plan.md). Build evaluation before generating demonstrations. Compare full, random and Spectrum SFT on development tasks before opening the public benchmark. GRPO is a contingency, not a prerequisite. FC numbers are independent of the provider checkpoints and research phases below; reuse their infrastructure without blocking on Runpod, LoRA or DPO.
@@ -129,6 +135,29 @@ Shared checks: live acceptance is separate. Use offline synthetic fixtures; run 
 Use the same model, dataset, selection and experiment references in every entry point. PRs 01–03 feed the builder in 04. PR 05 adds reusable outputs; 06 distinguishes duplication from continuation; 07 tests the integrated journey. Keep each PR usable without future controls. Run `make check` and `make web` with offline fixtures. Record evidence before asking for human acceptance or writing handbook pages.
 
 This checkpoint precedes new training algorithms. DPO and GRPO forms illustrate extension points only. Defer LoRA/QLoRA execution, automated training chains, visual pipeline editors, sweeps, new providers, bulk or automatic cleanup and database infrastructure. PR 02 permits reviewed deletion of managed model downloads only; shared caches, external originals and remote repositories remain untouched. No paid jobs, publication or certificate submissions are authorized by these plans.
+
+## Checkpoint 1.2.7 — Custom training on Hugging Face Jobs
+
+**Offline checks passed · awaiting acceptance.** [Plan, wireframes and acceptance checklist](custom-hf-training.plan.md) · [Architecture](../architecture.md#training-compatibility-and-presets). Follow 1.2.6 with a custom Qwen3-0.6B Spectrum draft on HF Jobs. Preserve the original 1.7B course workflow. Resolve operation compatibility first, then verify the worker, integrate discovery and naming, and test save/restore without submitting a job. Training support does not imply course evaluation or certificate eligibility.
+
+## Checkpoint 1.2.8 — Credentials and private repositories
+
+**Implemented locally · live verification pending.** [Plan, Elumena comparison, wireframes and checklist](hf-credentials-and-provisioning.plan.md) · [Architecture](../architecture.md#credential-and-repository-boundaries). Build on 1.2.7 discovery and manual destinations. Centralize optional credentials, verify identities on demand and create a personal private model repository only after explicit confirmation. Verify both roles independently. Real provisioning and paid compute require separate authorization.
+
+## Checkpoint 1.2.9 — Guided training workspace
+
+**In progress · six sequential PRs.** [Architecture and proposed folder structure](../architecture.md#guided-training-workspace) · [Visual conventions](dashboard-ui.plan.md#design-system). Build on the existing 1.2.6–1.2.8 workflows. These are delivery numbers, not GitHub IDs. Each linked plan owns its wireframes, implementation checklist and acceptance evidence.
+
+| PR | Plan | Exit condition |
+|---|---|---|
+| 01 | [Training shell and navigation](guided-training/01-training-shell.plan.md) | Training becomes a stable destination; old links and current actions still work. |
+| 02 | [Objectives and adaptation strategies](guided-training/02-objectives-and-strategies.plan.md) | Separate SFT from weight strategy; only supported combinations can run. |
+| 03 | [Model, Spectrum and data](guided-training/03-model-and-data.plan.md) | Training-first and promoted selections converge on identical pinned inputs. |
+| 04 | [Training settings and draft actions](guided-training/04-settings-and-drafts.plan.md) | One persistent save action, accurate status and YAML round trips. |
+| 05 | [Compute and private destinations](guided-training/05-compute-and-storage.plan.md) | Preserve the selection across provider changes; verify storage independently. |
+| 06 | [Review, submission and workflow acceptance](guided-training/06-review-and-acceptance.plan.md) | Review resolved settings; block stale approvals and duplicate submissions. |
+
+**Sequence:** 01–02 establish navigation and choices. 03–04 move existing inputs and draft actions into steps. 05–06 separate infrastructure, review and explicit submission. Keep a working path at each merge. Use offline fixtures for full SFT, Spectrum and its matched control. No live writes or paid validation are part of these plans. LoRA, DPO, GRPO, Runpod and hardware fit estimation remain separate work.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 

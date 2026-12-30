@@ -136,6 +136,64 @@ flowchart LR
 
 See the [builder examples](todos/unified-workflows/04-training-builder.plan.md) and [end-to-end walkthrough](todos/unified-workflows/07-workflow-integration.plan.md). Database storage, arbitrary model support, automatic cleanup, new providers and new algorithms remain outside this checkpoint.
 
+## Training compatibility and presets
+
+**[Checkpoint 1.2.7](todos/custom-hf-training.plan.md) · offline implementation.** Jobs training accepts Qwen3-0.6B or 1.7B with AdamW or Adafactor on MBPP teacher traces. Fundamentals evaluation still requires the 1.7B baseline and an explicitly configured protocol. Three decisions are independent: the recipe defines what to train, the provider describes where each operation can run, and a preset supplies optional defaults. A reference difference is not an execution failure. Evaluate training, continuation and scoring separately.
+
+The pipeline combines configuration and worker capabilities into one preview for the dashboard, CLI and Python. Reuse that decision at review and dispatch, then verify the pinned inputs on the worker. Keep live availability, permissions, cost and approval separate from static compatibility. Route Hub discovery through the repository adapter; retain manual destination entry and fresh ownership checks.
+
+Starting weights identify an immutable revision or verified parent. A selection belongs to those exact weights. The checkpoint label identifies a future output for display; a private repository is a separate storage destination. Changing providers preserves training inputs, invalidates reviews and never launches work. Only a confirmed change of weights may clear an incompatible mask.
+
+## Credential and repository boundaries
+
+**Implemented locally · [Checkpoint 1.2.8](todos/hf-credentials-and-provisioning.plan.md).** A process-local settings loader resolves optional credentials independently of recipes. Follow Elumena’s typed settings and conditional validation, but pass secrets explicitly to provider adapters instead of copying file values into the process environment. Local work must not require Hub authentication. Only the training worker receives the writer as its upload secret; never pass it the coordinator or a dotenv file.
+
+The pipeline separates credential status, read-only destination verification, confirmed private creation and paid job submission. The Hub adapter owns SDK calls and one non-retrying HTTP POST for creation (the pinned SDK retries a conflicting operation). The UI receives sanitized status, repository IDs and an opaque single-use two-minute approval. The approval is scoped to the dashboard session, output root and exact personal destination; it cannot authorize compute. A repository created by the writer may not be readable by the coordinator; preserve its ID for recovery, verify both roles and never retry creation implicitly. The existing restricted-writer workflow remains available.
+
+## Guided training workspace
+
+**Proposed · [Checkpoint 1.2.9, PRs 01–06](todos/README.md#checkpoint-129--guided-training-workspace).** Replace the scrolling layout of [1.2.6 PR 04](todos/unified-workflows/04-training-builder.plan.md), not its single-draft contract. Training is the main entry point. Objective tabs answer *what to learn*; strategy cards answer *which parameters change*. Only SFT is executable. Spectrum, matched random and manual choices bind saved masks. Future DPO preference data and LoRA adapter configuration belong on different axes; no new runtime methods in this checkpoint.
+
+```text
+Training → objective + strategy ─┐
+Analysis / Selections → promote ─┼→ One root-scoped draft ↔ validated YAML
+Restore / duplicate / continue ─┘            │
+                  Model → Data → Training → Compute → Review
+                    ↑         Edit any section           │
+                    └────── invalidate prior quote ──────┤
+                                             explicit confirmation
+                                                        ↓
+                                            Existing run detail
+```
+
+The stepper guides navigation, not execution. Moving between sections cannot reset inputs or start work. Persist only supported recipe fields, profile and existing draft metadata. Keep unvalidated YAML, unresolved strategy intent, focus, step, save status and ephemeral reviews out of the recipe. Separate client edit epochs from saved generations. Restoring a draft cannot restore approval. Preserve the existing pending-attempt recovery mechanism even if a panel unmounts.
+
+### Proposed folder map
+
+```text
+dashboard/src/
+├── app/                         AppShell.tsx, Navigation.tsx
+└── features/
+    ├── training/
+    │   ├── TrainingWorkspace.tsx
+    │   ├── TrainingNavigation.tsx
+    │   ├── TrainingSummary.tsx
+    │   ├── TrainingActions.tsx
+    │   ├── objectives/          SupervisedFineTuning.tsx if needed
+    │   ├── strategies/          StrategySelector.tsx, Spectrum.tsx, RandomControl.tsx
+    │   ├── steps/               ModelStep.tsx, DataStep.tsx, TrainingStep.tsx
+    │   │                        ComputeStep.tsx, ReviewStep.tsx
+    │   ├── hooks/               useTrainingNavigation.ts, useTrainingCapabilities.ts
+    │   └── validation/          stepReadiness.ts (presentation only)
+    ├── experiments/             reuse draft, identity, starting weights and local review
+    ├── compute/                 reuse destination, approval, pending attempt and monitoring
+    └── Workspace.tsx            reuse versioned saves, duplication and differences
+```
+
+Create components only for behavior that needs them; colocate tests. Keep one owner for the existing draft and review hooks above step mounts. Reuse the same normalized inputs and backend operations as the CLI. Python owns compatibility, profile resolution, selection verification, pricing and submission. Validate responses with Zod; React maps issues to steps and renders the reviewed payload, not a second set of rules. The persistent summary distinguishes policy percentage from actual trainable weights. A sticky footer exposes one Save action, Back and the current next action.
+
+Keep repository creation, paid probe, training and evaluation separately confirmed. Validate again at dispatch; never automatically resubmit ambiguous attempts. Preserve the current local-only continuation and provider restrictions. A dedicated Evaluation entry links existing workflows; a new evaluator, merged experiment browser, new providers and memory estimator are out of scope.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.
