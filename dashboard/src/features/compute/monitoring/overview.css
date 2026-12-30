@@ -1,0 +1,39 @@
+.run-overview {
+  border-block: 1px solid var(--edge);
+  padding: 1rem 0;
+  margin: 1rem 0;
+}
+.run-overview h3 {
+  margin: 0;
+  color: var(--text);
+}
+.run-overview progress {
+  width: 100%;
+  accent-color: var(--mint);
+}
+.run-values,
+.phase-strip,
+.phase-row {
+  display: flex;
+  gap: 0.65rem 1.2rem;
+  flex-wrap: wrap;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.phase-strip {
+  color: var(--sub);
+}
+.phase-strip [aria-current],
+.run-values {
+  color: var(--mint);
+}
+.phase-row {
+  justify-content: space-between;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--edge);
+}
+.run-overview header {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
