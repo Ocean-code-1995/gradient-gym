@@ -69,6 +69,10 @@ class Status:
     reference: JobRef
     state: Literal["RUNNING", "SCHEDULING", "ERROR", "COMPLETED", "CANCELED", "DELETED"]
     elapsed_seconds: int | None = None
+    submitted_at: int | None = None
+    started_at: int | None = None
+    finished_at: int | None = None
+    hardware_pending: bool = False
 
 
 class ResourceCollector(Protocol):

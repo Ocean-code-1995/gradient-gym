@@ -223,7 +223,8 @@ class SupervisedFineTuning(TrainingMethod):
         )
 
         selection = recipe.training.selection.model_dump()
-        freeze(model, selection)
+        with phase(path, "selection_application"):
+            freeze(model, selection)
         if model.device.type == "mps" and recipe.training.optimizer == "adamw_torch":
             # Adam allocates two additional dense moment tensors after backward.
             footprint = sum(p.numel() * p.element_size() for p in model.parameters())
