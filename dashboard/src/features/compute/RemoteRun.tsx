@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { z } from "zod";
 import { api, endpoint, type Run } from "../../api/client";
 import { Compute } from "../Compute";
+import { RunOverview } from "./monitoring/RunOverview";
 import { useMonitor } from "./useMonitor";
 
 type Props = { token: string; open: (id: string) => void };
@@ -111,7 +112,15 @@ export function RemoteRun({
             </a>
           )}
         </header>
-        <p role="status">
+        {remote.stage === "training" && (
+          <RunOverview
+            key={run.id}
+            run={run}
+            active={active}
+            interrupted={!!monitor.error}
+          />
+        )}
+        <p>
           {remote.cancel_pending ? "Cancellation pending" : remote.state} ·{" "}
           {remote.released
             ? "Provider terminal"
@@ -137,7 +146,7 @@ export function RemoteRun({
             Sync interrupted. Job may still be running. {monitor.error.message}
           </p>
         )}
-        {remote.observed && (
+        {remote.stage !== "training" && remote.observed && (
           <p>
             Last sync {new Date(remote.observed * 1000).toLocaleTimeString()} ·{" "}
             {last?.device ??
@@ -159,7 +168,7 @@ export function RemoteRun({
             disabled={monitor.isFetching}
             onClick={() => void monitor.refetch()}
           >
-            Sync now
+            {monitor.error ? "Reconnect" : "Sync now"}
           </button>
         )}
         <Checkpoint run={run} token={token} toggle={() => show(!evaluate)} />
