@@ -1,9 +1,37 @@
 import { useState } from "react";
+import { hourlyRate } from "../../compute/ReviewedWeights";
 import { Machine } from "../../Compute";
 import { useCatalog } from "../../jobsTransport";
 import { useJobReview } from "../../compute/useJobReview";
 import type { Recipe } from "../../../api/client";
 import type { Pair } from "./ModelPicker";
+
+export function creditsLabel(value: number | null) {
+  return value == null
+    ? "Credits unavailable"
+    : "$" + value.toFixed(2) + " credits";
+}
+
+export function ReviewWarning({ message }: { message: string }) {
+  if (
+    message !== "Install Docker for isolated evaluation" &&
+    message !== "Start Docker and run docker pull python:3.11-slim"
+  )
+    return <p role="alert">{message}</p>;
+  return (
+    <div role="alert">
+      <strong>Local Docker is required for scoring. No job submitted.</strong>
+      <p>
+        Install Docker if needed, start the Docker engine on this machine, then
+        run:
+      </p>
+      <pre>
+        <code>docker pull python:3.11-slim</code>
+      </pre>
+      <p>Once the image is ready, review the evaluation again.</p>
+    </div>
+  );
+}
 
 type Props = {
   config: Recipe;
@@ -45,7 +73,7 @@ function Hardware({
       <p>
         {info.error?.message ??
           (info.data
-            ? info.data.account + " · $" + info.data.credits + " credits"
+            ? info.data.account + " · " + creditsLabel(info.data.credits)
             : "Loading GPU offers…")}
       </p>
       <div className="grid">
@@ -90,7 +118,7 @@ export function Review({ config, profile, source, pair, token, open }: Props) {
   return (
     <>
       {remote && <Hardware token={token} config={cfg} edit={edit} />}
-      {error && <p role="alert">{error}</p>}
+      {error && <ReviewWarning message={error} />}
       {!plan ? (
         <button
           className="primary"
@@ -122,7 +150,7 @@ export function Review({ config, profile, source, pair, token, open }: Props) {
             {remote && "hourly" in plan && (
               <>
                 <strong>
-                  {plan.account} · ${plan.hourly.toFixed(2)}/h · {plan.minutes}{" "}
+                  {plan.account} · {hourlyRate(plan.hourly)} · {plan.minutes}{" "}
                   min · ${plan.exposure.toFixed(4)} estimated exposure
                 </strong>
                 <p>
