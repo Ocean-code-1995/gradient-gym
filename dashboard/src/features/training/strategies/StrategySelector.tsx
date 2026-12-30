@@ -136,7 +136,7 @@ export function StrategySelector({
           ? "Continuing a checkpoint supports local full SFT only."
           : !pinned
             ? "For LoRA, select a downloaded revision under Starting weights."
-            : "LoRA · preview only"}
+            : "LoRA · apply your placement before review"}
       </p>
       <dialog ref={dialog} aria-labelledby="strategy-title">
         <h2 id="strategy-title">

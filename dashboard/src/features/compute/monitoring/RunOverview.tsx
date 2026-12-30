@@ -118,7 +118,7 @@ export function RunOverview({
           ["Training", "optimization|validation"],
           [
             "Save",
-            "serialization|checkpoint_upload|checkpoint_reload|update_verification",
+            "adapter_save|adapter_reload|adapter_merge|serialization|checkpoint_upload|checkpoint_reload|update_verification",
           ],
         ].map(([label, keys], i) => {
           const phase = o.history

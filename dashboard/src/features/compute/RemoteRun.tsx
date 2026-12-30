@@ -28,6 +28,15 @@ function Checkpoint({
       ),
   });
 
+  const adapter = useMutation({
+    mutationFn: () =>
+      api(
+        "jobs/" + run.id + "/download?adapter=true",
+        z.object({ path: z.string() }),
+        {},
+        token,
+      ),
+  });
   if (!remote) return null;
   return (
     <>
@@ -55,6 +64,19 @@ function Checkpoint({
               {download.isPending ? "Downloading…" : "Download locally"} ·{" "}
               {((remote.size ?? 0) / 1e9).toFixed(2)} GB
             </button>
+            {remote.adapter_bytes && (
+              <>
+                <button
+                  disabled={adapter.isPending || adapter.isSuccess}
+                  onClick={() => adapter.mutate()}
+                >
+                  Download adapter · {(remote.adapter_bytes / 1e6).toFixed(2)}{" "}
+                  MB
+                </button>
+                {adapter.error && <p role="alert">{adapter.error.message}</p>}
+                {adapter.data && <p>{adapter.data.path}</p>}
+              </>
+            )}
             {run.course_blocker ? (
               <p>Course evaluation unavailable: {run.course_blocker}</p>
             ) : (
