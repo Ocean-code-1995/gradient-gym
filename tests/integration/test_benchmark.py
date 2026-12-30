@@ -88,6 +88,12 @@ def test_jobs_pair(
     assert load_manifest(path).status == "running"
     run.execute_benchmark(path)
     assert resolve_evidence(path)[0].gain_pp == 100
+    from gradient_gym.pipeline.statistics import statistics_report
+
+    report = statistics_report(path)
+    assert "Qwen3-0.6B" in report["markdown"] and "Qwen3-1.7B" in report["markdown"]
+    assert report["gain_pp"] == 100 and report["verdict"] == "Diagnostic only"
+    assert details(path)["comparison"]["candidate_id"] == "Qwen/Qwen3-1.7B"
     assert not (path / ".live/answers.json").exists()
     assert request_job.benchmark
     request_job.benchmark.reuse = request_job.key
@@ -120,3 +126,51 @@ def test_local_pair(
     path = locate(run.start_local(tmp_path, request_job, plan["approval"]), tmp_path)
     run.execute_benchmark(path)
     assert resolve_evidence(path)[0].gain_pp == 100
+
+
+def test_reverse_comparison(
+    tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from gradient_gym.pipeline.history import details
+
+    fixture(monkeypatch, request_job)
+    request_job.recipe.execution = Execution()
+    request_job.recipe.artifacts.model = None
+    request_job.recipe.evaluation = None
+    assert request_job.benchmark
+    pair = request_job.benchmark
+    pair.reference, pair.candidate = pair.candidate, pair.reference
+    monkeypatch.setattr(run, "hardware", lambda: "cuda:0")
+    for module in [run, design]:
+        monkeypatch.setattr(module, "local_path", lambda *args: tmp_path)
+    plan = run.review_local(tmp_path, request_job)
+    monkeypatch.setattr(
+        run,
+        "generate",
+        lambda *args: {**receipt(plan), "answers": ["pass"] * 8 + ["fail"] * 8},
+    )
+    path = locate(run.start_local(tmp_path, request_job, plan["approval"]), tmp_path)
+    run.execute_benchmark(path)
+    assert resolve_evidence(path)[0].gain_pp == -100
+    assert details(path)["comparison"]["reference_id"] == "Qwen/Qwen3-1.7B"
+
+
+def test_isolated_scoring(monkeypatch: pytest.MonkeyPatch) -> None:
+    from contextlib import nullcontext
+
+    session = Mock()
+    session.execute.side_effect = [(True, ""), (True, ""), (True, ""), (False, "")]
+    monkeypatch.setattr(scoring, "isolated", lambda image: nullcontext(session))
+    task = {
+        "test_setup_code": "import math",
+        "test_list": ["assert True", "assert False"],
+    }
+    assert scoring.score("test", task, "```python\npass\n```") == 1
+    assert [c.args[0] for c in session.execute.call_args_list] == [
+        "import math",
+        "pass",
+        "assert True",
+        "assert False",
+    ]
+    session.execute.side_effect = TimeoutError()
+    assert scoring.score("test", task, "pass") == 0

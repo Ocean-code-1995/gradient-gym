@@ -109,7 +109,7 @@ def _render_report(results: list[Row], profile: str, draws: int, seed: int) -> s
         "",
         f"{draws:,} bootstrap draws · seed {seed} · task uncertainty conditional on each checkpoint pair. Not a test between runs.",
         "",
-        "Evaluation | Base | SFT | Gain (pp) | 95% CI (pp) | Verdict",
+        "Evaluation | Reference | Candidate | Gain (pp) | 95% CI (pp) | Verdict",
         "---|---:|---:|---:|---|---",
     ]
     for row in results:

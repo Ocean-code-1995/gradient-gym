@@ -118,6 +118,12 @@ it("previews aggregate evidence without pretending to have pairs and saves only 
     </QueryClientProvider>,
   );
   await page.findByText("+9.98 pp", { selector: "strong" });
+  fireEvent.click(page.getByRole("button", { name: "Reliability" }));
+  expect(page.getByText(/Agent reliability/).closest("section")?.hidden).toBe(
+    false,
+  );
+  fireEvent.click(page.getByRole("button", { name: "Statistics" }));
+  expect(page.getByText(/Robustness/).closest("section")?.hidden).toBe(false);
   fireEvent.click(page.getByText("Statistical settings & save"));
   expect(page.getByText(/6.10 pp to/)).toBeTruthy();
   expect(page.getByText(/direction only/)).toBeTruthy();

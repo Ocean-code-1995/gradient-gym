@@ -77,7 +77,7 @@ def interpret_interval(
         return "Interval unavailable"
     lo, hi = interval
     if hi < 0:
-        decision = "Regression: the interval favors the base model."
+        decision = "Regression: the interval favors the reference model."
     elif lo <= 0:
         decision = "Inconclusive: the interval includes zero. This does not establish equivalence."
     elif lo > threshold:

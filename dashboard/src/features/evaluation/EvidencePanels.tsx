@@ -40,7 +40,7 @@ function Reliability({ r }: { r: Report }) {
               {["base", "sft"].map((arm) => {
                 const values = r.behavior[arm];
                 const rate = values?.[i ? "recovery_pct" : "tool_error_pct"];
-                const label = arm === "base" ? "Base" : "SFT";
+                const label = arm === "base" ? "Reference" : "Candidate";
                 if (rate === undefined)
                   return (
                     <p key={arm}>
@@ -107,7 +107,7 @@ function Tasks({ r, token }: { r: Report; token: string }) {
                       set(key);
                     }}
                   >
-                    {["Task", "Base", "SFT", "Gain"][i]}
+                    {["Task", "Reference", "Candidate", "Gain"][i]}
                     {sort === key ? (asc ? " ↑" : " ↓") : ""}
                   </button>
                 </th>
@@ -171,8 +171,8 @@ function Behavior({ r }: { r: Report }) {
         <thead>
           <tr>
             <th>Descriptive metric</th>
-            <th>Base</th>
-            <th>SFT</th>
+            <th>Reference</th>
+            <th>Candidate</th>
           </tr>
         </thead>
         <tbody>
@@ -206,15 +206,17 @@ function test(value: number, alpha: number) {
 export function EvidencePanels({
   r,
   token = "",
+  tab,
 }: {
   r: Report;
   token?: string;
+  tab?: string;
 }) {
   const total = r.better + r.worse + r.tied;
 
   return (
     <>
-      <section>
+      <section hidden={!!tab && !["Overview"].includes(tab)}>
         <h2>
           Performance <InfoHint topic="compare" />
         </h2>
@@ -222,8 +224,8 @@ export function EvidencePanels({
           {r.profile} · {r.source} · {total} tasks × {r.attempts} attempts per
           model · mean fraction of tests passed (including example)
         </p>
-        <Bar label="Base" width={r.base} value={pct(r.base)} color="val" />
-        <Bar label="SFT candidate" width={r.sft} value={pct(r.sft)} />
+        <Bar label="Reference" width={r.base} value={pct(r.base)} color="val" />
+        <Bar label="Candidate" width={r.sft} value={pct(r.sft)} />
         <p>
           Relative change{" "}
           {r.relative_pct === null
@@ -231,7 +233,7 @@ export function EvidencePanels({
             : r.relative_pct.toFixed(2) + "%"}
         </p>
       </section>
-      <section>
+      <section hidden={!!tab && !["Overview", "Statistics"].includes(tab)}>
         <h2>
           Mean gain · {r.verdict} <InfoHint topic="interval" />
         </h2>
@@ -247,7 +249,7 @@ export function EvidencePanels({
           training seeds.
         </p>
       </section>
-      <section>
+      <section hidden={!!tab && !["Overview", "Tasks"].includes(tab)}>
         <h2>
           Task outcomes <InfoHint topic="direction" />
         </h2>
@@ -290,17 +292,24 @@ export function EvidencePanels({
           </p>
         )}
       </section>
-      <section>
+      <section hidden={!!tab && !["Reliability"].includes(tab)}>
         <h2>
           Agent reliability <InfoHint topic="behavior" />
         </h2>
-        {r.source === "aggregate" && <Reliability r={r} />}
+        {r.source === "aggregate" ? (
+          <Reliability r={r} />
+        ) : (
+          <p>
+            No agent telemetry available for this evaluation. Scores use the
+            recorded test outcomes.
+          </p>
+        )}
         <details>
           <summary>Generation metrics</summary>
           <Behavior r={r} />
         </details>
       </section>
-      <section>
+      <section hidden={!!tab && !["Statistics"].includes(tab)}>
         <h2>
           Robustness <InfoHint topic="stability" />
         </h2>

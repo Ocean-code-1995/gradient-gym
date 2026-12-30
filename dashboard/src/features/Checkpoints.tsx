@@ -34,10 +34,11 @@ export function Checkpoints({
         .map((r) => (
           <section key={r.id}>
             <h3>
-              {r.checkpoint_name || r.label} · {r.id.slice(0, 8)}
+              {r.model_label || r.checkpoint_name || r.label} ·{" "}
+              {r.id.slice(0, 8)}
             </h3>
             <p>
-              {r.name} · {r.candidate ? "Local" : "Hub"}{" "}
+              {r.checkpoint_name} · {r.name} · {r.candidate ? "Local" : "Hub"}{" "}
               {r.training_parent && " · from " + r.training_parent.slice(0, 8)}
             </p>
             {r.profile !== "smoke" && (

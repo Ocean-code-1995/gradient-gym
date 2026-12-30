@@ -1,6 +1,6 @@
 # 1.2.15 · PR 03 — Guided evaluation workspace
 
-**In progress** · Draft approved for implementation as part of this series. [Roadmap](../README.md#checkpoint-1215--unified-evaluation) · [Architecture](../../architecture.md#unified-evaluation) · Depends on PR 02.
+**Implemented · manual acceptance pending**. [Roadmap](../README.md#checkpoint-1215--unified-evaluation) · [Architecture](../../architecture.md#unified-evaluation) · Depends on PR 02.
 
 ## Outcome
 
@@ -23,9 +23,9 @@ dashboard/src/features/evaluation/workspace/ · features/compute/ · api/client.
 
 ## Implementation and acceptance
 
-- [ ] Build a keyboard-accessible, responsive stepper with shared searchable model cards and independent defaults. Show reasons and clear invalid reviews after edits or swaps.
-- [ ] Show frozen protocol settings, attempt count and reuse eligibility. Keep generation configuration versioned. Use existing hardware catalog, approval and recovery controls.
+- [x] Build a keyboard-accessible, responsive stepper with shared searchable model cards and independent defaults. Show reasons and clear invalid reviews after edits or swaps.
+- [x] Show frozen protocol settings, attempt count and reuse eligibility. Keep generation configuration versioned. Use existing hardware catalog, approval and recovery controls.
 - [ ] Test stale responses, missing inputs, disabled course scoring and explicit confirmation. Manually inspect both themes and narrow layouts; stop at review.
 - [ ] Run make check and make web offline; record limitations separately. Manual acceptance: follow the example above with fixtures, verify the shown outcome and no paid dispatch.
 
-No blocking design questions. Evidence pending. After explicit acceptance, extend the [dashboard guide](../../handbook/mbpp-sft.md).
+Offline coverage: tests/integration/test_benchmark.py, tests/unit/test_benchmark_models.py and dashboard evaluation tests. Manual acceptance remains open; no live inference or provider acceptance claimed. See the [dashboard guide](../../handbook/mbpp-sft.md).

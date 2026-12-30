@@ -16,9 +16,47 @@ from gradient_gym.artifacts.storage import ROOT, Row, digest, events, read
 from gradient_gym.config.models.recipe import Recipe
 from gradient_gym.execution.contracts import Performance
 
+from .benchmark_models import model_label
 from .eligibility import available_actions
 
 TERMINAL = {"succeeded", "failed", "cancelled", "interrupted"}
+
+
+def comparison_summary(path: Path, req: Row) -> Row | None:
+    """Describe both roles for history, including earlier course and local evaluations."""
+    if (
+        req.get("action") not in ("evaluate", "fresh", "evaluation")
+        and not (path / "evaluation.json").is_file()
+    ):
+        return None
+    if (path / "benchmark.json").is_file() or (path / "remote.json").is_file():
+        data = read(
+            component(
+                path,
+                "benchmark.json"
+                if (path / "benchmark.json").exists()
+                else "remote.json",
+            )
+        )
+        if d := data.get("design"):
+            return {
+                "reference": d["reference"]["label"],
+                "candidate": d["candidate"]["label"],
+                "reference_id": d["reference"]["id"],
+                "candidate_id": d["candidate"]["id"],
+                "protocol": "MBPP Standard · "
+                + ("Quick" if req["profile"] == "quick" else "Full"),
+            }
+    cfg = req["recipe"]
+    return {
+        "reference": cfg["model"]["name"].split("/")[-1] + " · Original base",
+        "candidate": model_label(cfg),
+        "reference_id": "",
+        "candidate_id": req.get("source") or identity(path),
+        "protocol": "Fundamentals"
+        if req["action"] == "evaluation"
+        else "Local · " + req["profile"],
+    }
 
 
 def summary(path: Path) -> Row:
@@ -59,7 +97,15 @@ def summary(path: Path) -> Row:
                 }
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
+    comparison = None
+    label = None
+    with suppress(OSError, ValueError, KeyError, TypeError, AttributeError):
+        comparison = comparison_summary(path, req)
+        if req["action"] in ("training", "run", "resume"):
+            label = model_label(req["recipe"])
     return {
+        "comparison": comparison,
+        "model_label": label,
         "experiment_id": manifest["experiment_id"],
         "checkpoint_name": req["recipe"].get("artifacts", {}).get("checkpoint_name"),
         "training_parent": (req["recipe"].get("model", {}).get("parent") or {}).get(

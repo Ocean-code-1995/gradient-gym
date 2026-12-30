@@ -1,6 +1,6 @@
 # 1.2.15 · PR 01 — Model contracts and independent reference and candidate selection
 
-**In progress** · Draft approved for implementation as part of this series. [Roadmap](../README.md#checkpoint-1215--unified-evaluation) · [Architecture](../../architecture.md#unified-evaluation) · First change.
+**Implemented · manual acceptance pending**. [Roadmap](../README.md#checkpoint-1215--unified-evaluation) · [Architecture](../../architecture.md#unified-evaluation) · First change.
 
 ## Outcome
 
@@ -22,9 +22,9 @@ pipeline/benchmark_models.py · api/jobs.py · tests/unit/test_benchmark_models.
 
 ## Implementation and acceptance
 
-- [ ] Resolve local checkpoints, private Hub runs and public Qwen3 models on either side. Pin revisions; never execute repository code. Reject same weights, missing or incompatible inputs.
-- [ ] Show group, run label, date, short ID and actual training counts when known. Treat unverified ancestry or different bases as exploratory. Never infer a training effect from different bases.
-- [ ] Test model-first identity, swaps, missing provenance and course restriction. Inspect the 0.6B Spectrum fixture without a network call.
+- [x] Resolve local checkpoints, private Hub runs and public Qwen3 models on either side. Pin revisions; never execute repository code. Reject same weights, missing or incompatible inputs.
+- [x] Show group, run label, date, short ID and actual training counts when known. Treat unverified ancestry or different bases as exploratory. Never infer a training effect from different bases.
+- [x] Test model-first identity, swaps, missing provenance and course restriction. Inspect the 0.6B Spectrum fixture without a network call.
 - [ ] Run make check and make web offline; record limitations separately. Manual acceptance: follow the example above with fixtures, verify the shown outcome and no paid dispatch.
 
-No blocking design questions. Evidence pending. After explicit acceptance, extend the [dashboard guide](../../handbook/mbpp-sft.md).
+Offline coverage: tests/integration/test_benchmark.py, tests/unit/test_benchmark_models.py and dashboard evaluation tests. Manual acceptance remains open; no live inference or provider acceptance claimed. See the [dashboard guide](../../handbook/mbpp-sft.md).

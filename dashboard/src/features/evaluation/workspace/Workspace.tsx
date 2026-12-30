@@ -1,3 +1,4 @@
+import { EvaluationHistory } from "./EvaluationHistory";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -43,6 +44,7 @@ export function EvaluationWorkspace(props: Props) {
         choices={list.data}
         initial={candidate}
       />
+      <EvaluationHistory rows={props.rows} open={props.open} />
     </>
   );
 }

@@ -24,8 +24,14 @@ export function CompareRuns({
     retry: false,
   });
   const data = active ? result.data : undefined;
-  const title = (id: string) =>
-    (rows.find((r) => r.id === id)?.label ?? "Run") + " · " + id.slice(0, 8);
+  const title = (id: string) => {
+    const row = rows.find((r) => r.id === id);
+    return (
+      (row?.comparison?.candidate ?? row?.model_label ?? row?.label ?? "Run") +
+      " · " +
+      id.slice(0, 8)
+    );
+  };
   const configs = data?.rows.map((r) => flatten(r.config ?? {})) ?? [];
   const keys = [...new Set(configs.flatMap((c) => Object.keys(c)))].filter(
     (k) => show || new Set(configs.map((c) => c[k])).size > 1,

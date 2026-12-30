@@ -74,6 +74,38 @@ export function RunDetail({
           )}
           <Verify key={id} id={id} />
         </header>
+        {run.model_label && <h2>{run.model_label}</h2>}
+        {run.comparison && (
+          <>
+            <h2>{run.comparison.protocol}</h2>
+            <div className="grid">
+              {(["reference", "candidate"] as const).map((role) => {
+                const key =
+                  run.comparison![
+                    (role + "_id") as "reference_id" | "candidate_id"
+                  ];
+                return (
+                  <div key={role}>
+                    <p>{role === "reference" ? "Reference" : "Candidate"}</p>
+                    <strong>{run.comparison![role]}</strong>
+                    <p>{run.design?.[role].revision.slice(0, 12)}</p>
+                    {key !== id && /^[a-f0-9]{32}$/.test(key) && (
+                      <button onClick={() => open(key)}>
+                        Training · {key.slice(0, 8)}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <p>
+              Gain = candidate − reference.{" "}
+              {run.design?.classification === "exploratory"
+                ? "Different or unknown origins. Do not attribute this difference to fine-tuning alone."
+                : ""}
+            </p>
+          </>
+        )}
         {trained && (
           <>
             <header>
@@ -107,10 +139,17 @@ export function RunDetail({
           </p>
         )}
         {rows
-          .filter((x) => x.source === id)
+          .filter(
+            (x) =>
+              x.id !== id &&
+              (x.source === id ||
+                x.comparison?.reference_id === id ||
+                x.comparison?.candidate_id === id),
+          )
           .map((x) => (
             <button key={x.id} onClick={() => open(x.id)}>
-              {x.action} · {x.id.slice(0, 8)}
+              {x.comparison?.protocol ?? x.action} · {x.status} ·{" "}
+              {x.id.slice(0, 8)}
             </button>
           ))}
       </section>
@@ -127,7 +166,7 @@ export function RunDetail({
         <HardwareResources key={id} id={id} active={active} theme={theme} />
       )}
       {run.analysis_summary ? (
-        <Analysis key={id} id={id} token={token} />
+        <Analysis run={run} key={id} id={id} token={token} />
       ) : run.design ? (
         <BenchmarkProgress run={run} />
       ) : (

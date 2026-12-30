@@ -6,7 +6,7 @@ from gradient_gym.analysis.engine import calculate
 from gradient_gym.analysis.settings import Statistics
 from gradient_gym.artifacts.layout import identity
 from gradient_gym.artifacts.manifest import fingerprint, load_manifest
-from gradient_gym.artifacts.serialization import Row
+from gradient_gym.artifacts.serialization import Row, read
 from gradient_gym.artifacts.statistics import publish_statistics
 from gradient_gym.reporting.statistics import markdown
 
@@ -34,6 +34,12 @@ def statistics_report(
         interval_source=source,
         settings=cfg.model_dump(),
     )
+    if any(a.path == "models.json" for a in load_manifest(folder).artifacts):
+        design = read(folder / "models.json")
+        result["models"] = {
+            role: design[role]["label"] + " @ " + design[role]["revision"]
+            for role in ["reference", "candidate"]
+        }
     result["markdown"] = markdown(result)
     if persist:
         result["path"] = publish_statistics(path, result)

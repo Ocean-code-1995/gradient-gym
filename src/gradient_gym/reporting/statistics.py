@@ -18,6 +18,11 @@ def markdown(r: Row) -> str:
         f"{r['better']} improved / {r['tied']} tied / {r['worse']} regressed · {r['attempts']} attempts per task per model",
         f"**{r['verdict']}** · exploratory, conditional on the checkpoint pair. Not training-seed uncertainty.",
     ]
+    if models := r.get("models"):
+        lines.insert(
+            2,
+            f"Reference: {models['reference']} → Candidate: {models['candidate']}. Gain = candidate minus reference.",
+        )
     lines.append(r["interpretation"])
     if r["win_rate"] is not None:
         lines.append(f"Win rate among changed tasks: {r['win_rate']:.2%}")

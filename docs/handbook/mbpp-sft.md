@@ -101,6 +101,32 @@ These are observations, not expected targets. The interval comes from 5,000 boot
 - **Refresh both models** repeats inference for both models without retraining.
 - **Offline replay** recomputes the statistics from saved attempts without inference. Use the evaluation ID, which differs from the original training ID after re-evaluation.
 
+## Evaluate a saved checkpoint independently
+
+Open **Checkpoints → Evaluate model** or use the same button on a completed training run.
+The reference defaults to the pinned original; the candidate shows model, method, strategy,
+seed and run ID. Spectrum’s selection percentage is not the share of trainable parameters.
+Swap reverses the sign: gain is always candidate minus reference. Changing architectures
+or using an unknown starting revision is exploratory, not a controlled training effect.
+
+1. Choose **Standard** for single-turn MBPP Python generation. Quick uses the first 8 sorted
+   test IDs once, Full the first 257 three times. The first example is shown and scored.
+   Avoid tuning on test data. For the course, only use **Fundamentals** on eligible
+   Jobs checkpoints; it uses the pinned course script and returns aggregate evidence.
+2. For Standard, install the training dependencies, start Docker locally and have
+   `python:3.11-slim` available before review. Local GPU requires downloaded weights.
+   Jobs requires accessible Hub models. Both need the public MBPP data; model metadata
+   checks may contact the Hub. The optional prior reference must match the protocol,
+   compute, revisions and verified evidence. Disable reuse if any differ.
+3. Review the revisions and timeout estimate. **Stop before confirmation for a dry run.**
+   Jobs stages generated answers in the private bucket. Keep the dashboard open or return
+   to sync. GPU completion is followed by scoring in isolated local Docker containers.
+   Keep Docker running. The portable result records scores and seeds, not answers.
+4. Open **Evaluation → View results**. Check the gain interval, task outcomes and robustness.
+   Use Statistics for offline analysis; Quick is diagnostic. No individual task scores
+   or new resampling can be recovered from historical aggregate course summaries.
+   In existing Parquet columns, base means reference and sft means candidate.
+
 ## Terminal equivalents
 
 The dashboard also shows CLI-started runs. The following commands were exercised during local verification; replace the example IDs with those printed on your machine. The first command starts a **new** training run.
