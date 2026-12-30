@@ -166,6 +166,6 @@ The editor receives values and emits one change. Only temporary drag position an
 - [ ] With a synthetic local fixture, exercise both three-way examples and a rejected out-of-range edit. Changing provider must not drop the holdout. Verify keyboard and narrow touch operation without horizontal overflow.
 - [ ] With mocked review only, edit the split after a quote. Confirm fresh review is required. Never submit a paid job.
 
-**Open question:** Can existing inspection evidence supply counts for the exact source revision and split? If not, ship limits and unknown counts; defer a new preview endpoint.
+**Count evidence:** The builder provides profile limits rather than verified allocation counts. The Data step labels the limits and defers exact counts to preflight or prepared artifacts.
 
-**Evidence:** Offline `make check` (305 Python tests) and `make web` (50 dashboard tests, type checks and build) passed. No live services, GPU, browser layout or manual accessibility checks. No runtime changes or acceptance claimed. After explicit acceptance, document the Data step in `docs/handbook/training-workspace.md` and link it from the [handbook](../handbook/README.md).
+**Evidence:** Offline `make check` (305 Python tests) and `make web` (50 dashboard tests, type checks and build) passed. No live services, GPU, browser layout or manual accessibility checks. Manual acceptance remains open. After explicit acceptance, document the Data step in `docs/handbook/training-workspace.md` and link it from the [handbook](../handbook/README.md).
