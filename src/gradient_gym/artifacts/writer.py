@@ -206,6 +206,16 @@ class ExperimentWriter:
         """Record deterministic group assignments."""
         self._log("data/split.json", data)
 
+    def log_optimization(self, values: Row) -> None:
+        """Bind a worker capture to this open run."""
+        from .optimization import Frame, record
+
+        frame = Frame.model_validate(values)
+        if frame.run_id != self.run_id:
+            raise ValueError("Wrong attempt")
+        self._open()
+        record(self.path, frame)
+
     def log_metrics(self, stage: str, step: int, **values: Any) -> None:
         """Append measured values without filling missing metrics with zeros.
 
@@ -289,8 +299,10 @@ class ExperimentWriter:
             )
         record = prepare_manifest(path, record, status, values, self.clock)
         rows = refresh_journal(path, final=True)
+        from .optimization import seal
         from .telemetry import export_resources
 
+        seal(path)
         export_resources(path)
         export(path, record, rows)
         record.artifacts = inventory(path)

@@ -62,6 +62,26 @@ class Buckets:
         except EntryNotFoundError as exc:
             raise FileNotFoundError("Receipt not available yet") from exc
 
+    def gradients(self, bucket: str, seen: set[str], folder: Path) -> list[Path]:
+        """Download only unseen, bounded private observations."""
+        from gradient_gym.artifacts.optimization import LIMIT, MAX
+
+        if not self.api.bucket_info(bucket).private:
+            raise ValueError("Expected private bucket")
+        files = []
+        for item in self.api.list_bucket_tree(bucket, prefix="output/", recursive=True):
+            if (
+                re.fullmatch(r"output/gradient-\d{8}\.json", item.path)
+                and Path(item.path).name not in seen
+                and 0 < item.size <= LIMIT
+            ):
+                files.append((item.path, folder / Path(item.path).name))
+                if len(files) >= MAX + 1:
+                    break
+        if files:
+            self.api.download_bucket_files(bucket, files, raise_on_missing_files=True)
+        return [f for _, f in files]
+
     def journal(self, bucket: str, folder: Path) -> list[Path]:
         """Fetch only numbered event files and return them in sequence order."""
         if not self.api.bucket_info(bucket).private:

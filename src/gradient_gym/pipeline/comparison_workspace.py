@@ -69,6 +69,7 @@ def _snapshot(root: Path, item: Row) -> Row:
         )
 
     result = _metrics(path)
+    result["run_id"] = rec.run_id
     if not intact("logs/events.jsonl"):
         result["series"] = []
     row = details(path)

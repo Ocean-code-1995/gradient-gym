@@ -196,6 +196,13 @@ def _poll(
     finally:
         save(remote, plan)
     if state == "RUNNING" or terminal:
+        from .optimization import recover
+
+        try:
+            recover(writer, plan, api.transfers)
+        except Exception:
+            plan["optimization_unavailable"] = True
+    if state == "RUNNING" or terminal:
         kind = "provider_released" if terminal else "provider_running"
         if not any(
             e.get("kind") == kind and e["stage"] == "deployment" for e in events(path)

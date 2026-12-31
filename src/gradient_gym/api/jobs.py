@@ -184,6 +184,13 @@ def register(
             }
         )
 
+    @app.get("/api/jobs/{key}/optimization")
+    def optimization(key: str, root: str = "default") -> Row:
+        """Read local diagnostics without polling the provider."""
+        from gradient_gym.artifacts import ExperimentReader
+
+        return safe(lambda: ExperimentReader(selected(root)).optimization(key))
+
     @app.get("/api/jobs/{key}/resources")
     def samples(key: str, root: str = "default", seconds: int = 0) -> Row:
         """Return local live or archived measurements only."""

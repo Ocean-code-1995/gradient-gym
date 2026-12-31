@@ -230,7 +230,12 @@ class SupervisedFineTuning(TrainingMethod):
 
         valid = bool(data["raw"]["validation"])
         args = self._configure_sft(context, has_validation=valid)
-        trainer = SFTTrainer(
+        factory: Any = SFTTrainer
+        if context.recipe.training.diagnostics.modules:
+            from .diagnostics.trainer import DiagnosticTrainer
+
+            factory = DiagnosticTrainer
+        trainer = factory(
             model=model,
             processing_class=tokenizer,
             args=args,
@@ -321,7 +326,17 @@ class SupervisedFineTuning(TrainingMethod):
             verify_optimizer(model, trainer.optimizer)
         start = time.monotonic()
         with phase(path, "optimization", "training"):
-            output = trainer.train()
+            if context.recipe.training.diagnostics.modules:
+                from .diagnostics.trainer import DiagnosticTrainer, attach
+
+                assert isinstance(trainer, DiagnosticTrainer)
+                attach(trainer, context)
+                try:
+                    output = trainer.train()
+                finally:
+                    trainer.monitor.close()
+            else:
+                output = trainer.train()
         if trainer.eval_dataset is not None and not any(
             "eval_loss" in item and item.get("step") == output.global_step
             for item in trainer.state.log_history
