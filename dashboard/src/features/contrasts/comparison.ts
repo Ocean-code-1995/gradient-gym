@@ -5,6 +5,7 @@ import { readings } from "../runs/resources";
 const n = z.number(),
   s = z.string();
 const arm = z.object({
+  run_id: s.optional(),
   config: z.record(s, z.unknown()),
   metrics: z.record(s, n.nullish()),
   series: z.array(

@@ -2,11 +2,14 @@
 
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 SCALARS = ("grad_norm", "clipping", "learning_rate")
 PRESETS: dict[str, tuple[str, ...]] = {"off": (), "standard": SCALARS}
-OPTIONS = SCALARS
+REDUCTIONS = ("rms", "contribution", "maximum", "zeros")
+OPTIONS = SCALARS + REDUCTIONS
+PRESETS["detailed"] = OPTIONS
+FAMILIES = ("q_proj", "k_proj", "v_proj", "o_proj", "up_proj", "gate_proj", "down_proj")
 
 
 class DiagnosticsConfig(BaseModel):
@@ -15,6 +18,17 @@ class DiagnosticsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     mode: str = "standard"
     measurements: list[str] = []
+    interval: int = Field(default=10, ge=1, le=10000)
+    scope: list[str] = []
+
+    @property
+    def modules(self) -> bool:
+        """Avoid monitor allocation for scalar-only selections."""
+        return bool(set(self.enabled) - set(SCALARS))
+
+    def scheduled(self, step: int, total: int) -> bool:
+        """Deduplicate overlapping first, periodic and last updates."""
+        return step > 0 and (step in (1, total) or step % self.interval == 0)
 
     @property
     def enabled(self) -> tuple[str, ...]:
@@ -30,8 +44,31 @@ class DiagnosticsConfig(BaseModel):
                 raise ValueError("Choose distinct supported measurements or select Off")
         elif self.mode not in PRESETS or keys:
             raise ValueError("Choose a supported diagnostics preset or Custom")
+        if not self.modules and self.interval != 10:
+            raise ValueError("Only module measurements have an interval")
+        if self.scope and (
+            not self.modules
+            or self.mode != "custom"
+            or "contribution" in self.enabled
+            or not set(self.scope) <= set(FAMILIES)
+        ):
+            raise ValueError(
+                "Use all trainable tensors for contribution or deselect contribution"
+            )
         return self
 
     def preview(self, steps: int | None) -> dict[str, object]:
         """Return effective capabilities for the training form."""
-        return {"version": 1, "enabled": self.enabled, "steps": steps}
+        count = None
+        if steps and self.modules:
+            count = (
+                steps // self.interval
+                + int(self.interval > 1)
+                + int(steps > 1 and steps % self.interval != 0)
+            )
+        return {
+            "version": 1,
+            "enabled": self.enabled,
+            "steps": steps,
+            "captures": count,
+        }

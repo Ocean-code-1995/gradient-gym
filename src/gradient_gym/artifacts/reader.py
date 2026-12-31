@@ -128,6 +128,12 @@ class ExperimentReader:
 
         return resources(locate(run_id, self.root), seconds)
 
+    def optimization(self, run_id: str) -> Row:
+        """Return bounded gradient summaries for a single rooted run."""
+        from .optimization import observations
+
+        return observations(locate(run_id, self.root))
+
     def read_metrics(self, run_id: str) -> pa.Table:
         """Read sealed Parquet when available, otherwise project journal events.
 

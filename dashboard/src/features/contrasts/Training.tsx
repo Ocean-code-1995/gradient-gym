@@ -246,6 +246,7 @@ export function Training({ data, labels, options: o, set }: ViewProps) {
           arms={data.arms.map((a, i) => ({
             label: (i ? "C · " : "R · ") + labels[i],
             events: a.series,
+            id: a.run_id,
           }))}
           loss={linked}
         />

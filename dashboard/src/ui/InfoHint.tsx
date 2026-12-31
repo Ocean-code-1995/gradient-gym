@@ -3,6 +3,14 @@ import { useState, useId } from "react";
 const hints = {
   diagnostics:
     "Choose what to record before launch. Off retains losses and safety checks.",
+  rms: "Typical gradient magnitude per coordinate. Compare tensors of different sizes.",
+  contribution:
+    "Share of summed squared gradients, not share of learning. Requires all trainable tensors.",
+  maximum: "Largest absolute gradient. One outlier may dominate.",
+  zeros: "Fraction of exact zeros. Frozen weights are not zeros.",
+  captureInterval: "Frequent scans cost more. Sparse scans may miss spikes.",
+  scope:
+    "Restrict measurement to trainable projections. Global shares need complete coverage.",
   grad_norm:
     "Spot unusually large learning signals. A larger trainable model may have a larger norm.",
   clipping: "Check threshold exceedances. Recording never changes clipping.",
