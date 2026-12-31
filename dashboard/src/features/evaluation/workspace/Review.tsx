@@ -118,6 +118,11 @@ export function Review({ config, profile, source, pair, token, open }: Props) {
   return (
     <>
       {remote && <Hardware token={token} config={cfg} edit={edit} />}
+      <p>
+        Private answers are temporarily cached for scoring. Successful scoring
+        clears the cache; failed scoring can be retried locally for up to 24
+        hours. Owned private Hub staging is cleaned up after verified handoff.
+      </p>
       {error && <ReviewWarning message={error} />}
       {!plan ? (
         <button

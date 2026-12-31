@@ -244,6 +244,25 @@ Reuse the existing draft and duplicate endpoints for the active output root. Res
 
 **Implemented · [1.2.15](todos/README.md#checkpoint-1215--unified-evaluation).** Input references resolve to immutable weights before approval. Reference and candidate are roles, not training methods. Matched origins enable controlled comparisons; different origins are exploratory. The coordinator owns model provenance, permission checks, baseline reuse, submission and publication. Local GPU and Jobs workers generate only; isolated Docker sessions on the coordinator score Standard MBPP. Single-turn Standard is distinct from the multi-turn local evaluator and the pinned Fundamentals job. Never mix protocols. Map roles to legacy base/sft columns at the paired analysis boundary only. Pair attempts by task, report candidate minus reference, and retain aggregate-only limitations. No automatic compute from navigation.
 
+## Experiment reliability
+
+**Proposed · [Checkpoint 1.2.16](todos/README.md#checkpoint-1216--experiment-reliability).** Three changes to existing boundaries, not a second execution stack.
+
+```text
+Recipe → advisory + reviewed schedule → SFT → validation at 0, cadence and finish
+                                              ↓ sparse events → charts
+Standard generation → verified private receipt → isolated scoring → sealed evidence
+                              ↑                       │                 ↓
+                   linked local retry ← blocked ──────┘        paired results
+                                                             + diagnostics
+```
+
+- [Recovery](todos/experiment-reliability/01-evaluation-resilience.plan.md): provider completion, receipt availability, scoring status and cleanup are independent. The coordinator verifies identity and claims one scoring attempt per receipt at a time. Recovery never calls provider submission. Artifacts own restricted temporary bytes, expiration and atomic publication; sealed failures remain immutable. Historical replay requires original evidence, not reconstructed answers.
+- [Training](todos/experiment-reliability/02-training-safeguards.plan.md): config owns method-aware guidance and a versioned schedule. SFT measures held-out loss without updating weights. Contracts validate baseline and ordinary events separately; readers preserve absent observations. No benchmark feedback or synthetic step-zero points.
+- [Diagnostics](todos/experiment-reliability/03-evaluation-diagnostics.plan.md): the sandbox reports bounded outcomes, not executable content. Scoring keeps canonical counts separate from optional per-attempt explanations. Infrastructure errors block publication. Private inspection requires separate consent and storage; recovery does not grant inspection rights.
+
+Python, CLI and authenticated dashboard operations share pipeline checks. No implicit job, sandbox fallback, automatic paid retry or change to Fundamentals scoring. Preserve old evidence and require exact protocol compatibility for reference reuse.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.

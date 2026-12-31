@@ -117,8 +117,12 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
                 400, "Select a configured root instead of entering a path"
             )
 
+    from gradient_gym.artifacts.scoring_receipts import sweep
+
     from .jobs import register
 
+    for directory in roots.values():
+        sweep(directory)
     register(app, selected, resolve)
 
     @app.post("/api/continue/{key}")

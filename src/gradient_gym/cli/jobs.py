@@ -30,6 +30,7 @@ def main() -> None:
     parser.add_argument(
         "operation",
         choices=[
+            "scoring",
             "credentials",
             "create-repo",
             "catalog",
@@ -53,12 +54,33 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=ROOT)
     parser.add_argument("--hardware")
     parser.add_argument("--timeout")
+    parser.add_argument(
+        "--action",
+        choices=["status", "check", "restore", "retry", "discard"],
+        default="status",
+    )
     args = parser.parse_args()
     root = args.output_dir.expanduser().resolve()
     out = Console(markup=False)
     try:
         if args.operation == "credentials":
             out.print(readiness(True))
+            return
+        if args.operation == "scoring" and args.target:
+            from gradient_gym.pipeline.scoring_recovery import recover_scoring
+
+            if (
+                args.action == "discard"
+                and input("Type DISCARD to remove cached answers: ") != "DISCARD"
+            ):
+                parser.error("Cancelled")
+            out.print(
+                recover_scoring(
+                    locate(args.target, root),
+                    args.action,
+                    client() if args.action == "restore" else None,
+                )
+            )
             return
         api = client()
         if args.operation == "create-repo":

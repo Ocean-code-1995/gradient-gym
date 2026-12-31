@@ -45,6 +45,36 @@ def image_id() -> str:
     return p.stdout.strip()
 
 
+def ready_image(expected: str | None = None) -> str:
+    """Verify the engine, image identity and actual isolated interpreter."""
+    try:
+        image = image_id()
+    except RuntimeError as exc:
+        if (
+            shutil.which("docker")
+            and subprocess.run(
+                ["docker", "info", "--format", "{{.ServerVersion}}"],
+                check=False,
+                env=child_environment(),
+                capture_output=True,
+                timeout=10,
+            ).returncode
+        ):
+            raise RuntimeError(
+                "Start the local Docker engine and recheck scoring."
+            ) from exc
+        raise
+    if expected and expected != image:
+        raise RuntimeError("Docker image changed. Restore the original scoring image.")
+    try:
+        with isolated(image):
+            return image
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        raise RuntimeError(
+            "Docker sandbox failed. Check local permissions and resources."
+        ) from exc
+
+
 class Session:
     """Exchange bounded messages with one disposable Python interpreter.
 

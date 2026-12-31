@@ -15,6 +15,7 @@ from gradient_gym.pipeline.provisioning import Provisioning
 from gradient_gym.pipeline.quotes import Request, review
 from gradient_gym.pipeline.remote import archived_diagnostics, submit_remote, sync
 from gradient_gym.pipeline.remote_results import download
+from gradient_gym.pipeline.scoring_recovery import Action, recover_scoring
 
 
 class IdentityCheck(BaseModel):
@@ -97,6 +98,15 @@ def register(
 
         return safe(
             lambda: {"id": start_local(selected(root), body.request, body.approval)}
+        )
+
+    @app.post("/api/benchmark/{key}/scoring/{action}")
+    def scoring(key: str, action: Action, root: str = "default") -> Row:
+        """Check or recover scoring without accepting provider paths."""
+        return safe(
+            lambda: recover_scoring(
+                resolve(key, root), action, client() if action == "restore" else None
+            )
         )
 
     @app.get("/api/benchmark/models")

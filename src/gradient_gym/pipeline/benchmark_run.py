@@ -3,6 +3,7 @@
 import time
 from pathlib import Path
 
+from gradient_gym.artifacts import scoring_receipts as cache
 from gradient_gym.artifacts.layout import component, file, identity, locate
 from gradient_gym.artifacts.storage import Row, digest, emit, read, redact, save
 from gradient_gym.artifacts.writer import ExperimentWriter
@@ -10,6 +11,7 @@ from gradient_gym.config.models.execution import Execution
 from gradient_gym.execution.benchmark import generate
 from gradient_gym.execution.cancellation import check_cancel
 from gradient_gym.execution.devices import select_device
+from gradient_gym.execution.providers.contracts import Services
 
 from .benchmark_design import design, local_path
 from .benchmark_scoring import finalize, validate
@@ -99,35 +101,44 @@ def start_local(root: Path, req: Request, approval: str) -> str:
     return req.key
 
 
-def stage_remote(path: Path, plan: Row, data: Row) -> None:
+def stage_remote(path: Path, plan: Row, data: Row, api: Services) -> None:
     """Hand off verified answers via private scratch, never the experiment inventory."""
     validate(plan, data)
-    target = component(path, ".live/answers.json")
-    save(target, data)
-    plan.update(scoring=True, receipt_digest=digest(data))
-    save(path / "remote.json", plan)
+    with cache.claim(path.parents[3], identity(path)) as folder:
+        cache.retain(folder, data, time.time() + cache.TTL)
+        plan.update(scoring=True, receipt_digest=digest(data))
+        from .remote_submission import _persist_intent
+
+        _persist_intent(path, plan)
+        owner = plan.get("staging_owner")
+        plan["cleanup"] = "inspect manually"
+        if (
+            isinstance(owner, str)
+            and owner.startswith("Gradient Gym staging ")
+            and plan["bucket"]
+            == api.transfers.destination(plan["account"], identity(path))
+        ):
+            try:
+                plan["cleanup"] = api.transfers.cleanup(plan["bucket"], owner)
+            except Exception:
+                pass
+        save(path / "remote.json", plan)
     try:
         save(file(path, "pid.json"), launch(path, path.parents[3], identity(path)))
     except OSError as exc:
-        target.unlink(missing_ok=True)
         raise ValueError("Could not start sandbox scoring") from exc
 
 
 def execute_benchmark(path: Path) -> None:
     """Run locally after approval or score a completed Jobs generation."""
     writer = ExperimentWriter.attach(path)
-    scratch = component(path, ".live/answers.json")
+
     try:
         root = path.parents[3]
         check_cancel(path)
-        if (path / "remote.json").exists():
-            plan = read(path / "remote.json")
-            data = read(scratch)
-            if digest(data) != plan["receipt_digest"]:
-                raise ValueError("Receipt changed")
-            scratch.unlink()
-        else:
-            plan = read(path / "benchmark.json")
+        remote = component(path, "remote.json").exists()
+        plan = read(component(path, "remote.json" if remote else "benchmark.json"))
+        if not remote and not plan.get("replay_of"):
             d = plan["design"]
             if hardware() != d["protocol"]["hardware"]:
                 raise ValueError("GPU changed")
@@ -142,8 +153,16 @@ def execute_benchmark(path: Path) -> None:
                 emit(path, role, step=i, total=n, device=d["device"])
 
             data = generate(plan, paths, d["device"], progress)
-        finalize(path, plan, data)
-        writer.finish("succeeded", device=data["device"])
+            validate(plan, data)
+            with cache.claim(root, plan["key"]) as folder:
+                cache.retain(folder, data, time.time() + cache.TTL)
+                plan["receipt_digest"] = digest(data)
+                save(path / "benchmark.json", plan)
+        with cache.claim(root, plan["key"]) as folder:
+            data = cache.answers(folder, plan["receipt_digest"])
+            finalize(path, plan, data)
+            writer.finish("succeeded", device=data["device"])
+            cache.remove(folder, "scored")
     except InterruptedError:
         writer.finish("cancelled")
     except Exception as exc:
@@ -151,5 +170,3 @@ def execute_benchmark(path: Path) -> None:
             "failed",
             error=f"Benchmark generation or isolated scoring failed ({type(exc).__name__}). Check model files, GPU and Docker.",
         )
-    finally:
-        scratch.unlink(missing_ok=True)

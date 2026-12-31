@@ -52,7 +52,12 @@ export function EvaluationHistory({
               <small>{r.stage}</small>
             )}
             <button onClick={() => open(r.id)}>
-              {r.analysis_summary ? "View results" : "Open run"} →
+              {r.analysis_summary
+                ? "View results"
+                : r.status === "failed" && r.comparison
+                  ? "Open run & check recovery"
+                  : "Open run"}{" "}
+              →
             </button>
           </header>
         </section>

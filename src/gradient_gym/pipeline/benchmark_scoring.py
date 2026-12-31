@@ -8,13 +8,14 @@ from gradient_gym.artifacts.layout import evaluation_dir, identity
 from gradient_gym.artifacts.serialization import atomic_text
 from gradient_gym.artifacts.storage import Row, digest, emit, save
 from gradient_gym.evaluation.comparison.paired import persist
-from gradient_gym.evaluation.sandbox import image_id, isolated
+from gradient_gym.evaluation.sandbox import isolated
+from gradient_gym.evaluation.sandbox import ready_image as image_id
 from gradient_gym.evaluation.scoring import select_tests
 from gradient_gym.evaluation.seeds import attempt_seed
 from gradient_gym.execution.benchmark import schedule, tasks
 from gradient_gym.execution.cancellation import check_cancel
 
-from .benchmark_design import reference_rows
+from .benchmark_design import reference_rows, scorer_versions
 
 
 def score(image: str, task: Row, answer: str) -> int:
@@ -57,7 +58,11 @@ def finalize(path: Path, plan: Row, data: Row) -> None:
     d = plan["design"]
     p = d["protocol"]
     questions = tasks(len(p["ids"]))
-    if digest(questions) != p["tasks"] or image_id() != p["image"]:
+    if (
+        p["software"] != scorer_versions()
+        or digest(questions) != p["tasks"]
+        or image_id() != p["image"]
+    ):
         raise ValueError("Scoring inputs changed")
     lookup = {q["task_id"]: q for q in questions}
     rows: list[Row] = []

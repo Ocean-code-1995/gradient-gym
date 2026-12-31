@@ -6,7 +6,7 @@ from pathlib import Path
 from gradient_gym.artifacts.layout import locate
 from gradient_gym.artifacts.manifest import fingerprint
 from gradient_gym.artifacts.storage import Row, digest, read
-from gradient_gym.evaluation.sandbox import image_id
+from gradient_gym.evaluation.sandbox import ready_image as image_id
 from gradient_gym.evaluation.scoring import SCORING_POLICY, select_tests
 from gradient_gym.execution import benchmark
 from gradient_gym.execution.deployment import IMAGE, ROOT
@@ -70,6 +70,15 @@ def reference_rows(root: Path, key: str, protocol: Row) -> list[Row]:
     ]
 
 
+def scorer_versions() -> list[str]:
+    """Bind scoring retries to the same code and dependency lock."""
+    return [
+        fingerprint(ROOT / "uv.lock"),
+        fingerprint(Path(benchmark.__file__)),
+        fingerprint(Path(__file__).with_name("benchmark_scoring.py")),
+    ]
+
+
 def design(
     root: Path,
     pair: Pair,
@@ -121,11 +130,7 @@ def design(
         "image": image,
         "hardware": hardware,
         "runtime": IMAGE if api else "local",
-        "software": [
-            fingerprint(ROOT / "uv.lock"),
-            fingerprint(Path(benchmark.__file__)),
-            fingerprint(Path(__file__).with_name("benchmark_scoring.py")),
-        ],
+        "software": scorer_versions(),
         "prompt": digest(benchmark.PROMPT),
         "generation": {
             "temperature": pair.temperature,

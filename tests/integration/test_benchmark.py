@@ -105,6 +105,63 @@ def test_jobs_pair(
         review(api.services, tmp_path, request_job)
 
 
+def test_retry(
+    tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from gradient_gym.artifacts import scoring_receipts as cache
+    from gradient_gym.pipeline import scoring_recovery as recovery
+
+    api = Fake()
+    fixture(monkeypatch, request_job)
+    plan, _ = review(api.services, tmp_path, request_job)
+    submit_remote(api.services, tmp_path, request_job, plan["approval"])
+    path = locate(request_job.key, tmp_path)
+    api.jobs[0].status.stage = "COMPLETED"
+    api.outputs = receipt(plan)
+    sync(api.services, path)
+    monkeypatch.setattr(scoring, "image_id", Mock(side_effect=RuntimeError("offline")))
+    run.execute_benchmark(path)
+    assert load_manifest(path).status == "failed"
+    assert recovery.recover_scoring(path)["state"] == "cached"
+    monkeypatch.setattr(
+        recovery, "ready_image", Mock(side_effect=RuntimeError("offline"))
+    )
+    assert recovery.recover_scoring(path, "retry")["state"] == "blocked"
+    monkeypatch.setattr(recovery, "ready_image", lambda expected: expected)
+    monkeypatch.setattr(scoring, "image_id", lambda: "isolated")
+    monkeypatch.setattr(recovery, "launch", lambda *args: 123)
+    with cache.claim(tmp_path, request_job.key) as folder:
+        assert recovery.recover_scoring(path, "retry")["state"] == "busy"
+        assert (folder / "answers.json").stat().st_mode & 0o077 == 0
+    attempt = recovery.recover_scoring(path, "retry")["attempt"]
+    assert recovery.recover_scoring(path, "retry")["attempt"] == attempt
+    child = locate(attempt, tmp_path)
+    run.execute_benchmark(child)
+    assert resolve_evidence(child)[0].gain_pp == 100
+    assert recovery.recover_scoring(path, "retry")["state"] == "succeeded"
+    assert not (folder / "answers.json").exists()
+    assert len(api.jobs) == 1 and load_manifest(path).status == "failed"
+
+
+def test_cache_limits(tmp_path: Path) -> None:
+    import time
+
+    from gradient_gym.artifacts import scoring_receipts as cache
+
+    key = "c" * 32
+    with cache.claim(tmp_path, key) as folder:
+        cache.retain(folder, {"answers": ["private"]}, time.time() + 10)
+        with pytest.raises(ValueError):
+            cache.answers(folder, "wrong")
+        cache.private_save(folder, "index.json", {"expires": 0})
+    cache.sweep(tmp_path)
+    assert not (folder / "answers.json").exists()
+    (folder / "answers.json").symlink_to(tmp_path / "outside")
+    with pytest.raises(ValueError, match="Symbolic"):
+        with cache.claim(tmp_path, key):
+            pass
+
+
 def test_local_pair(
     tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch
 ) -> None:
