@@ -5,6 +5,7 @@ import { GridComponent, TooltipComponent } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 import { gb, labels, percent, series, values, type Samples } from "./resources";
 import "./resourceChart.css";
+import { chartTooltip } from "../../charts/tooltip";
 
 use([GridComponent, TooltipComponent, LineChart, SVGRenderer]);
 
@@ -56,7 +57,7 @@ export function ResourceChart({
           grid: { left: 55, right: 22, top: 12, bottom: 35 },
           tooltip: {
             trigger: "axis",
-            renderMode: "richText",
+            ...chartTooltip,
             valueFormatter: (v: number | null) => percent(v),
           },
           xAxis: { type: "time" },

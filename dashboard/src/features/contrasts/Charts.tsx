@@ -3,6 +3,7 @@ import { init, use } from "echarts/core";
 import { LineChart, ScatterChart } from "echarts/charts";
 import { GridComponent, TooltipComponent } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
+import { chartTooltip } from "../../charts/tooltip";
 import { labels, axes, type Axis, type Rows } from "./contrast";
 use([LineChart, ScatterChart, GridComponent, TooltipComponent, SVGRenderer]);
 
@@ -41,7 +42,7 @@ export function Charts({ rows }: { rows: Rows }) {
       charts.push(chart);
       chart.setOption({
         animation: false,
-        tooltip: { renderMode: "richText" },
+        tooltip: { ...chartTooltip },
         grid: { left: 65, right: 24, bottom: 52 },
         xAxis: { type: "value", name: a, nameLocation: "center", nameGap: 30 },
         yAxis: { type: "value", name: b },
