@@ -3,13 +3,15 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from gradient_gym.artifacts.storage import Row
 from gradient_gym.execution.providers import catalogs
 from gradient_gym.execution.providers.huggingface import client, readiness
 from gradient_gym.execution.providers.huggingface.hub import Hub
+from gradient_gym.pipeline.failure_analysis import Action as Inspection
+from gradient_gym.pipeline.failure_analysis import breakdown
 from gradient_gym.pipeline.job_diagnostics import DiagnosticTail
 from gradient_gym.pipeline.provisioning import Provisioning
 from gradient_gym.pipeline.quotes import Request, review
@@ -108,6 +110,18 @@ def register(
                 resolve(key, root), action, client() if action == "restore" else None
             )
         )
+
+    @app.post("/api/benchmark/{key}/diagnostics/{action}")
+    def diagnostics(
+        key: str,
+        action: Inspection,
+        response: Response,
+        index: int = -1,
+        root: str = "default",
+    ) -> Row:
+        """Only an authenticated explicit reveal returns a private excerpt."""
+        response.headers["Cache-Control"] = "private, no-store"
+        return safe(lambda: breakdown(resolve(key, root), action, index))
 
     @app.get("/api/benchmark/models")
     def benchmark_models(root: str = "default") -> list[Row]:

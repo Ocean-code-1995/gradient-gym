@@ -30,6 +30,7 @@ def main() -> None:
     parser.add_argument(
         "operation",
         choices=[
+            "diagnostics",
             "scoring",
             "credentials",
             "create-repo",
@@ -59,10 +60,27 @@ def main() -> None:
         choices=["status", "check", "restore", "retry", "discard"],
         default="status",
     )
+    parser.add_argument("--reference", help="Standard MBPP reference model or run")
+    parser.add_argument(
+        "--keep-previews",
+        action="store_true",
+        help="Keep private answer excerpts locally for 24 hours",
+    )
     args = parser.parse_args()
+    if args.keep_previews and not args.reference:
+        parser.error("Previews require a Standard --reference")
+    if args.reference and (
+        args.stage != "evaluation" or args.operation not in ("review", "start")
+    ):
+        parser.error("--reference is for evaluation review/start only")
     root = args.output_dir.expanduser().resolve()
     out = Console(markup=False)
     try:
+        if args.operation == "diagnostics" and args.target:
+            from gradient_gym.pipeline.failure_analysis import breakdown
+
+            out.print_json(data=breakdown(locate(args.target, root)))
+            return
         if args.operation == "credentials":
             out.print(readiness(True))
             return
@@ -130,8 +148,22 @@ def main() -> None:
                 if args.timeout:
                     stage["timeout"] = args.timeout
                 cfg = Recipe.model_validate(raw)
+            from gradient_gym.pipeline.benchmark_models import Pair
+
             req = Request(
-                recipe=cfg, profile=args.profile, stage=args.stage, source=source
+                benchmark=Pair(
+                    reference=args.reference,
+                    seed=42,
+                    temperature=0.8,
+                    candidate=args.target,
+                    previews=args.keep_previews,
+                )
+                if args.reference
+                else None,
+                recipe=cfg,
+                profile=args.profile,
+                stage=args.stage,
+                source=source,
             )
             plan, _ = review(api, root, req)
             out.print(plan)
