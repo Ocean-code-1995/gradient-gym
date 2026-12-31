@@ -6,6 +6,8 @@
 
 ## Scope and boundaries
 
+Later proposal: [1.2.16 reliability boundaries](../architecture.md#experiment-reliability) extend the original design with local scoring recovery, pre-update validation and optional attempt diagnostics. See the [three PR plans](README.md#checkpoint-1216--experiment-reliability) for acceptance criteria.
+
 The first data gate covers validated, partitioned and tokenized MBPP data through `validate`, `prepare` and `inspect-data`. The checkpoint itself ends with a live full-SFT run and replayable paired comparison through CLI and dashboard. The diagram and module map below detail the data gate.
 
 ```mermaid

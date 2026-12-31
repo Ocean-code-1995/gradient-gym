@@ -4,6 +4,8 @@ Keep plans and their sub-plans here. After verification and explicit acceptance,
 
 [Overall plan](overall-plan.md) · [Architecture](../architecture.md)
 
+**Next implementation proposal:** [1.2.16 · Experiment reliability](#checkpoint-1216--experiment-reliability) before the matched full-weight SFT run. Three drafts; no implementation or compute approval implied.
+
 Use the [statistical evaluation priorities](../statistical-evaluation.md#13-what-i-would-implement-first) to scope the evaluation work in each phase.
 
 Use the linked plan sections for examples and design context. Check off each milestone after its verification step passes. Keep evidence in a test, a run manifest or a reviewed experiment report.
@@ -38,7 +40,7 @@ Checkpoint 1.2.5 merged through [#43](https://github.com/Ocean-code-1995/gradien
 
 1. Review the remaining [storage checks](experiment-artifacts.plan.md#implementation-and-acceptance-checklist). The nine engineering plans and both domain refactors are merged.
 2. Review outstanding [HF Jobs acceptance](huggingface-jobs.plan.md#implementation-and-acceptance-checklist), including recovery and private reload. Review [observability acceptance](#checkpoint-121--experiment-observability) using saved runs and fixtures. Use offline fixtures; each paid job needs separate approval.
-3. Resolve the 39-task development scoring environment: use sufficient local hardware or separately implement remote development scoring. HF Jobs evaluation currently accepts only the Fundamentals protocol. Do not substitute the frozen 257-task benchmark. Generate a fresh baseline when the evaluator fingerprint changes.
+3. Resolve the 39-task course development scoring environment separately. Standard MBPP now supports HF Jobs generation and local scoring; its 257-task Development profile is not the 39-task course split. Generate a fresh baseline when the evaluator fingerprint changes.
 4. Complete the reference experiment and record evidence before expanding to paid Runpod training. The read-only comparison can be developed independently. Keep course evaluation, publication and submission separate.
 5. Use the verified baseline for the statistical, preference and selective-training studies below. Treat private reuse and later extensions as separate work, not release blockers.
 
@@ -221,6 +223,16 @@ Defer QLoRA, DoRA, rank-stabilized LoRA, per-layer ranks, automatic rank optimiz
 - [PR 03 · Guided evaluation workspace](unified-evaluation/03-evaluation-workspace.plan.md)
 - [PR 04 · Training handoff and progress](unified-evaluation/04-evaluation-handoff.plan.md)
 - [PR 05 · Model-aware analysis, replay and links](unified-evaluation/05-evaluation-results.plan.md)
+
+## Checkpoint 1.2.16 — Experiment reliability
+
+**Draft · before the next paid comparison.** [Architecture](../architecture.md#experiment-reliability). Each linked plan owns its acceptance checklist. Implement in order after approval:
+
+1. [Evaluation resilience](experiment-reliability/01-evaluation-resilience.plan.md) — verify Docker and preserve a private receipt for local scoring retries without repeating generation.
+2. [Training safeguards](experiment-reliability/02-training-safeguards.plan.md) — warn about aggressive direct-weight learning rates and measure held-out loss before the first update.
+3. [Evaluation diagnostics](experiment-reliability/03-evaluation-diagnostics.plan.md) — explain failures and allow opt-in private inspection, without changing scores. Depends on PR 01's recovery boundary.
+
+After verification and acceptance, seek separate approval for matched Qwen3-0.6B Development full SFT vs Spectrum. Start independently from the same pinned base; keep the 80/20 grouped split, seeds, 1e−5 rate, two epochs, effective batch 16 and Standard protocol fixed. Compare paired task outcomes directly, not two separate gains over base. Recheck fingerprints before reusing evidence; if incompatible, plan fresh matched evaluations with separate cost review. The existing 1.7B Quick run is not a control.
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
