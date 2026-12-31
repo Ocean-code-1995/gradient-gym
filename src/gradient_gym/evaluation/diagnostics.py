@@ -4,7 +4,14 @@ from dataclasses import dataclass
 from typing import Literal
 
 Outcome = Literal[
-    "passed", "format", "syntax", "runtime", "timeout", "incorrect", "unknown"
+    "passed",
+    "format",
+    "syntax",
+    "runtime",
+    "memory_limit",
+    "timeout",
+    "incorrect",
+    "unknown",
 ]
 Phase = Literal["answer", "tests", "complete"]
 

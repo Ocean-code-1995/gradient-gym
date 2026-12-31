@@ -8,12 +8,13 @@ from typing import Literal
 from gradient_gym.artifacts import scoring_receipts as cache
 from gradient_gym.artifacts.layout import component, file, identity, locate
 from gradient_gym.artifacts.manifest import fingerprint, load_manifest
+from gradient_gym.artifacts.scoring_progress import restore
 from gradient_gym.artifacts.storage import Row, digest, read, save
 from gradient_gym.artifacts.writer import ExperimentWriter
 from gradient_gym.evaluation.sandbox import ready_image
 from gradient_gym.execution.providers.contracts import Services
 
-from .benchmark_design import reference_rows, scorer_versions
+from .benchmark_design import reference_rows, scoring_design
 from .benchmark_scoring import validate
 from .eligibility import _sealed_json
 from .processes import launch
@@ -131,17 +132,26 @@ def recover_scoring(
                 if action != "restore" or not api:
                     return {**result, "state": "restorable"}
                 _restore(api, plan, folder, expiry)
-            validate(plan, cache.answers(folder, plan["receipt_digest"]))
-            if action == "status":
-                return {**result, "state": "cached"}
-            d = plan["design"]
-            p = d["protocol"]
-            if p["software"] != scorer_versions():
+            data = cache.answers(folder, plan["receipt_digest"])
+            validate(plan, data)
+            try:
+                d = scoring_design(plan["design"])
+                progress = restore(folder, digest([plan["receipt_digest"], d]))
+            except (ValueError, KeyError, TypeError):
                 return {
                     **result,
                     "state": "blocked",
-                    "reason": "Restore original scoring software.",
+                    "reason": "Scoring software or saved progress changed. Check the original receipt.",
                 }
+            result.update(
+                completed=len(progress["results"]),
+                total=len(data["answers"]),
+                failure=progress["failure"],
+                rescore=d != plan["design"],
+            )
+            if action == "status":
+                return {**result, "state": "cached"}
+            p = d["protocol"]
             if (
                 d["reuse"]
                 and digest(reference_rows(root, d["previous"], p)) != d["reuse"]

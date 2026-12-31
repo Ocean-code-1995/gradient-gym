@@ -130,10 +130,19 @@ def test_retry(
     api.jobs[0].status.stage = "COMPLETED"
     api.outputs = receipt(plan)
     sync(api.services, path)
-    monkeypatch.setattr(scoring, "image_id", Mock(side_effect=RuntimeError("offline")))
+    original = scoring.score
+    interrupted = Mock(
+        side_effect=[scoring.Result(0, "incorrect", "tests")] * 5
+        + [RuntimeError("private details")]
+    )
+    monkeypatch.setattr(scoring, "score", interrupted)
     run.execute_benchmark(path)
     assert load_manifest(path).status == "failed"
-    assert recovery.recover_scoring(path)["state"] == "cached"
+    status = recovery.recover_scoring(path)
+    assert status["state"] == "cached" and status["completed"] == 5
+    assert status["failure"]["task"] == 5 and "private details" not in str(status)
+    resumed = Mock(wraps=original)
+    monkeypatch.setattr(scoring, "score", resumed)
     monkeypatch.setattr(
         recovery, "ready_image", Mock(side_effect=RuntimeError("offline"))
     )
@@ -148,6 +157,8 @@ def test_retry(
     assert recovery.recover_scoring(path, "retry")["attempt"] == attempt
     child = locate(attempt, tmp_path)
     run.execute_benchmark(child)
+    assert resumed.call_count == 11
+    assert not (folder / "progress.json").exists()
     assert resolve_evidence(child)[0].gain_pp == 100
     assert recovery.recover_scoring(path, "retry")["state"] == "succeeded"
     assert not (folder / "answers.json").exists()

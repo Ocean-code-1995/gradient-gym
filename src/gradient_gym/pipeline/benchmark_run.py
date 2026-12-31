@@ -160,7 +160,7 @@ def execute_benchmark(path: Path) -> None:
                 save(path / "benchmark.json", plan)
         with cache.claim(root, plan["key"]) as folder:
             data = cache.answers(folder, plan["receipt_digest"])
-            finalize(path, plan, data)
+            finalize(path, plan, data, folder)
             writer.finish("succeeded", device=data["device"])
             cache.remove(folder, "scored")
     except InterruptedError:
