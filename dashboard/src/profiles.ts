@@ -3,7 +3,16 @@ import { z } from "zod";
 const limit = z.number().int().positive().nullable();
 /** Validate versioned execution limits resolved by Python for the selected profile. */
 export const effectiveProfile = z.object({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
+  advisory: z
+    .object({
+      version: z.literal(1),
+      value: z.number(),
+      reference: z.number(),
+      multiplier: z.number(),
+      reason: z.string(),
+    })
+    .nullish(),
   profile: z.enum(["quick", "development", "smoke"]),
   train_groups: limit,
   validation_groups: limit,
@@ -28,6 +37,9 @@ export function profileSummary(
             " validation groups",
     );
   if (["run", "training", "resume"].includes(action)) {
+    if (p.advisory) parts.push(rateMessage(p.advisory));
+    if (p.version === 2 && p.attempts && p.profile !== "smoke")
+      parts.push("Before training: one extra validation pass");
     parts.push(
       p.max_steps === null ? "Epoch-based training" : p.max_steps + " updates",
     );
@@ -40,7 +52,9 @@ export function profileSummary(
               ? " and at finish"
               : "")
         : p.attempts
-          ? "final validation only"
+          ? p.version === 2
+            ? "validation at finish"
+            : "final validation only"
           : "no validation",
     );
   }
@@ -49,4 +63,21 @@ export function profileSummary(
       p.attempts + (p.attempts === 1 ? " attempt" : " attempts") + " per task",
     );
   return parts.join(" · ");
+}
+
+export type Advisory = NonNullable<
+  z.infer<typeof effectiveProfile>["advisory"]
+>;
+/** Use the server policy in both draft and approval text. */
+export function rateMessage(a: Advisory) {
+  return (
+    "Learning rate " +
+    a.value +
+    " is " +
+    Number(a.multiplier.toPrecision(5)) +
+    "× the reference " +
+    a.reference +
+    ". " +
+    a.reason
+  );
 }

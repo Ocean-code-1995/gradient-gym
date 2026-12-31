@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { rateMessage, type Advisory } from "../../../profiles";
 import { TrainingMetadata } from "../../Storage";
 import { OutputLabel } from "../../experiments/OutputLabel";
 import { InfoHint } from "../../../ui/InfoHint";
@@ -18,6 +20,7 @@ export function TrainingStep({
   preview: ReturnType<typeof useBuilder>;
 }) {
   const { profile, choose, cloud, change } = draft;
+  const advisory = preview.data?.schedule.advisory;
   const issues = preview.data?.issues;
   const differences = preview.data?.deviations ?? [];
   const reference = !!config.evaluation && cloud;
@@ -141,6 +144,17 @@ export function TrainingStep({
               }
             />
           </label>
+          {advisory && advisory.value === config.training.learning_rate && (
+            <Warning
+              key={JSON.stringify([advisory, config.training.selection])}
+              advisory={advisory}
+              apply={() =>
+                change((c) => {
+                  c.training.learning_rate = advisory.reference;
+                })
+              }
+            />
+          )}
           <label>
             Microbatch
             <input
@@ -181,5 +195,26 @@ export function TrainingStep({
         )}
       </section>
     </>
+  );
+}
+
+function Warning({
+  advisory,
+  apply,
+}: {
+  advisory: Advisory;
+  apply: () => void;
+}) {
+  const [kept, keep] = useState(false);
+  return (
+    <div>
+      <p role="status">{rateMessage(advisory)}</p>
+      <button type="button" onClick={apply}>
+        Use reference rate
+      </button>
+      <button type="button" aria-pressed={kept} onClick={() => keep(true)}>
+        {kept ? "Keeping" : "Keep"} {advisory.value}
+      </button>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 # 1.2.16 · PR 02 — Learning-rate guidance and step-zero validation
 
-**In Progress · approved in chat for offline implementation · second of three.** [Roadmap](../README.md#checkpoint-1216--experiment-reliability) · [Architecture](../../architecture.md#experiment-reliability)
+**Awaiting acceptance · implemented offline · second of three.** [Roadmap](../README.md#checkpoint-1216--experiment-reliability) · [Architecture](../../architecture.md#experiment-reliability)
 
 ## Problem and outcome
 
@@ -54,6 +54,8 @@ tests/                                  trainer, receipt and schedule fixtures
 - [ ] Require finite `eval_loss` only at step zero, no training loss there, training updates 1…N unchanged. Deduplicate live and final receipt events. Fix truthiness checks that drop zero. Fail clearly on missing required baselines; never fabricate historical points. Chart the separate marker, latest minus baseline and exact measured steps.
 
 ## Verification and manual acceptance
+
+Local verification: make check (324 tests) and make web (tests and build) passed. Manual acceptance remains open; no provider, real model or paid run used. Checklists remain the acceptance criteria.
 
 - [ ] Offline: test below/at/above threshold, saved policies, exclusions, edited draft, CLI/API parity. Spy trainer confirms no extra optimizer update, identical seeded sample order and no duplicate final measurement; test missing validation, malformed and legacy receipts, live/reloaded charts and step-zero-only state. Run `make check` and `make web`.
 - [ ] Manual: in synthetic drafts compare 0.001 and 0.00001, keep then reset, switch to LoRA, verify warnings and reviewed values. Replay a fixture with baseline, one without validation and an old run. Expect no invented data or launch.
