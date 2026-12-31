@@ -9,6 +9,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from gradient_gym.config.methods import validate_training_method
+from gradient_gym.config.models.diagnostics import DiagnosticsConfig
 from gradient_gym.config.models.execution import Execution
 from gradient_gym.config.models.lora import LoRA
 from gradient_gym.losses.registry import validate_loss
@@ -138,6 +139,9 @@ class Training(Contract):
     loss: Loss
     max_length: int = Field(4096, ge=32, le=32768)
     epochs: int = Field(2, gt=0)
+    diagnostics: DiagnosticsConfig = Field(
+        default_factory=DiagnosticsConfig, exclude_if=lambda d: d == DiagnosticsConfig()
+    )
     learning_rate: float = Field(1e-5, gt=0)
     scheduler: Scheduler = Scheduler(warmup_ratio=0.05)
     batch: Batch = Batch(per_device=1, gradient_accumulation_steps=16)

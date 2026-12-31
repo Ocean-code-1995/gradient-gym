@@ -18,12 +18,15 @@ def preview(recipe: Recipe, profile: Profile, reference: Recipe | None = None) -
             deviations.extend(
                 f"{section}.{field}"
                 for field in current
-                if current[field] != expected[field]
+                if field != "diagnostics" and current[field] != expected[field]
             )
         if recipe.experiment.seed != reference.experiment.seed:
             deviations.append("experiment.seed")
     return {
         "deviations": deviations,
+        "diagnostics": recipe.training.diagnostics.preview(
+            resolve_profile(recipe, profile).max_steps
+        ),
         "version": 2,
         "models": supported_models(),
         "issues": remote_issues(recipe, profile)

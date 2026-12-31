@@ -95,11 +95,32 @@ def _metrics(job: Path) -> Row:
             else None,
         },
         "series": [
-            {k: e[k] for k in ("step", "loss", "eval_loss") if k in e}
+            {
+                k: e[k]
+                for k in (
+                    "step",
+                    "loss",
+                    "eval_loss",
+                    "grad_norm",
+                    "learning_rate",
+                    "clip_limit",
+                    "above_limit",
+                )
+                if k in e
+            }
             for e in row["events"]
             if e.get("stage") == "training"
             and "step" in e
-            and ("loss" in e or "eval_loss" in e)
+            and any(
+                k in e
+                for k in (
+                    "loss",
+                    "eval_loss",
+                    "grad_norm",
+                    "learning_rate",
+                    "clip_limit",
+                )
+            )
         ],
     }
 

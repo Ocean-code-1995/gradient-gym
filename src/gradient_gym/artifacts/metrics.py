@@ -15,6 +15,8 @@ _METRIC_SCHEMA = pa.schema(
         ("loss", pa.float64()),
         ("learning_rate", pa.float64()),
         ("grad_norm", pa.float64()),
+        ("clip_limit", pa.float64()),
+        ("above_limit", pa.float64()),
         ("gradient_norm", pa.float64()),
         ("epoch", pa.float64()),
         ("train_samples_per_second", pa.float64()),
