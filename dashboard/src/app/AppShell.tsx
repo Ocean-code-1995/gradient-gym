@@ -18,6 +18,7 @@ import { PendingAttempt } from "../features/compute/PendingAttempt";
 import { ExperimentSetup } from "../features/experiments/ExperimentSetup";
 import { useExperimentDraft } from "../features/experiments/useExperimentDraft";
 import { useExperimentSubmission } from "../features/experiments/useExperimentSubmission";
+import { CompareWorkspace } from "../features/contrasts/Workspace";
 import { Explorer } from "../features/Explorer";
 import { rootID } from "../api/client";
 import { useState, useEffect } from "react";
@@ -35,10 +36,16 @@ export function App() {
   const [navigation, advance] = useState(0);
   const [route, select] = useState(location.hash.slice(1) || "training");
   const source = /^evaluation\/([a-f0-9]{32})$/.exec(route)?.[1];
-  const page = source ? "evaluation" : route;
+  const [path, params] = route.split("?");
+  const page =
+    path === "compare"
+      ? "compare"
+      : source || path === "evaluation"
+        ? "evaluation"
+        : route;
   const [item, save] = useState<Draft>();
   const workspace = page === "experiments";
-  const exploring = page === "explorer" || page === "compare";
+  const exploring = page === "explorer";
   const analyzing = page === "analysis";
   const [model, pick] = useState<ModelRef>();
   const library = page === "models";
@@ -232,9 +239,18 @@ export function App() {
               open("training");
             }}
           />
+        ) : page === "compare" ? (
+          <CompareWorkspace
+            token={token}
+            rows={history.data ?? []}
+            params={new URLSearchParams(params)}
+            open={open}
+          />
         ) : page === "evaluation" ? (
           <EvaluationWorkspace
-            source={source}
+            key={route}
+            reference={new URLSearchParams(params).get("r") ?? undefined}
+            source={source ?? new URLSearchParams(params).get("c") ?? undefined}
             local={auth.data.recipe}
             remote={auth.data.remote_preset}
             rows={history.data ?? []}

@@ -1,0 +1,191 @@
+.cmp {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.cmp-head {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 5;
+  padding-top: 6px;
+  margin: 8px 0 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.cmp-summary,
+.cmp-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.cmp-cols > * {
+  min-width: 0;
+}
+.cmp-cols > :only-child {
+  grid-column: 1/-1;
+}
+.cmp-summary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  font-size: 13px;
+}
+.cmp-summary strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cmp-tabs {
+  display: flex;
+  overflow-x: auto;
+  gap: 18px;
+}
+.cmp button {
+  text-transform: none;
+}
+.cmp-tabs button {
+  flex: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  padding: 12px 2px;
+  color: var(--sub);
+  margin: 2px;
+}
+.cmp-tabs button[aria-selected="true"] {
+  color: var(--mint);
+  border-color: currentColor;
+  font-weight: 600;
+}
+.cmp :focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+  scroll-margin-top: 135px;
+}
+.cmp-picker select,
+.cmp > label select {
+  display: block;
+  width: 100%;
+  margin: 8px 0 14px;
+}
+.cmp-checks {
+  color: var(--sub);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.cmp .ref {
+  color: color-mix(in srgb, #4295e8 78%, var(--text));
+}
+.cmp .cand {
+  color: color-mix(in srgb, #ec893d 74%, var(--text));
+}
+.cmp-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg);
+  border-radius: 8px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+.cmp-switch button {
+  font-size: 13px;
+  margin: 0;
+  border: none;
+  padding: 7px 10px;
+  color: var(--sub);
+}
+.cmp-switch button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--hover);
+}
+.cmp button[aria-pressed="false"]:not(.cmp-switch button) {
+  opacity: 0.6;
+}
+.cmp-scroll {
+  overflow: auto;
+  max-height: 420px;
+}
+.cmp table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.cmp td,
+.cmp th {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 13px;
+}
+.cmp-config {
+  table-layout: fixed;
+}
+.cmp i {
+  height: 9px;
+  background: currentColor;
+  border-radius: 3px;
+  display: block;
+}
+.cmp-bars {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 2fr 2fr;
+  align-items: center;
+  gap: 6px;
+}
+.cmp-bars button {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  padding: 5px;
+}
+.cmp-bars button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.cmp-drawer {
+  background: var(--panel);
+  color: var(--text);
+  margin: 0 0 0 auto;
+  width: min(510px, 98vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 1px solid var(--edge);
+  padding: 24px;
+}
+.cmp-drawer::backdrop {
+  background: #0006;
+}
+.cmp-drawer button {
+  position: sticky;
+  top: 0;
+}
+.cmp .cmp-illustration text {
+  fill: var(--text);
+}
+.cmp g[role="button"] {
+  cursor: pointer;
+}
+@media (max-width: 920px) {
+  .cmp-cols,
+  .cmp-bars {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cmp-summary {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .cmp-tabs {
+    gap: 10px;
+  }
+  .cmp-head {
+    padding: 0;
+  }
+  .cmp section {
+    padding: 12px;
+  }
+}

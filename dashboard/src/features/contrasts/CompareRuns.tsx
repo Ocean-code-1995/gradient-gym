@@ -16,7 +16,7 @@ export function CompareRuns({
   const [ids, set] = useState<string[]>([]),
     [show, toggle] = useState(false),
     [active, start] = useState(false);
-  const [minimum, setMinimum] = useState("1");
+  const [minimum, setMinimum] = useState("2");
   const result = useQuery({
     queryKey: ["contrast", rootID, ...ids],
     queryFn: () => api("contrasts", report, { ids }, token),
@@ -38,8 +38,8 @@ export function CompareRuns({
   );
   return (
     <section>
-      <details open={location.hash === "#compare" || undefined}>
-        <summary>Compare runs · {ids.length} selected</summary>
+      <details>
+        <summary>Advanced · Compare runs · {ids.length} selected</summary>
         <p>
           Choose one entry per training run. Select its evaluation for quality
           metrics.
@@ -154,7 +154,7 @@ export function CompareRuns({
                             </p>
                             {minimum !== "" &&
                               Number(minimum) >= 0 &&
-                              (p.interval_pp[0] >= Number(minimum)
+                              (p.interval_pp[0] > Number(minimum)
                                 ? "Interval meets minimum"
                                 : "Minimum not established")}
                           </>
