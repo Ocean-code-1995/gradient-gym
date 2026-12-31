@@ -246,7 +246,7 @@ Reuse the existing draft and duplicate endpoints for the active output root. Res
 
 ## Experiment reliability
 
-**Proposed · [Checkpoint 1.2.16](todos/README.md#checkpoint-1216--experiment-reliability).** Three changes to existing boundaries, not a second execution stack.
+**Implemented offline · [Checkpoint 1.2.16](todos/README.md#checkpoint-1216--experiment-reliability).** Manual acceptance pending. Schedule v2 adds pre-update validation to measured runs with a holdout; v1 remains readable. Standard comparisons seal diagnostics.json alongside counts. Recovery receipts and optional 4 KiB previews occupy separate locked directories under the selected root's private .scoring cache. Access expires after 24 hours; startup and access sweep expired bytes. Only explicit authenticated reveal returns a preview, with no-store caching.
 
 ```text
 Recipe → advisory + reviewed schedule → SFT → validation at 0, cadence and finish

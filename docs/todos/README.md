@@ -4,7 +4,7 @@ Keep plans and their sub-plans here. After verification and explicit acceptance,
 
 [Overall plan](overall-plan.md) · [Architecture](../architecture.md)
 
-**Next implementation proposal:** [1.2.16 · Experiment reliability](#checkpoint-1216--experiment-reliability) before the matched full-weight SFT run. Three drafts; no implementation or compute approval implied.
+**Awaiting manual acceptance:** [1.2.16 · Experiment reliability](#checkpoint-1216--experiment-reliability) before the matched full-weight SFT run. No compute approval implied.
 
 Use the [statistical evaluation priorities](../statistical-evaluation.md#13-what-i-would-implement-first) to scope the evaluation work in each phase.
 
@@ -226,7 +226,7 @@ Defer QLoRA, DoRA, rank-stabilized LoRA, per-layer ranks, automatic rank optimiz
 
 ## Checkpoint 1.2.16 — Experiment reliability
 
-**Draft · before the next paid comparison.** [Architecture](../architecture.md#experiment-reliability). Each linked plan owns its acceptance checklist. Implement in order after approval:
+**Implemented offline · manual acceptance pending.** [Architecture](../architecture.md#experiment-reliability). Each linked plan owns its acceptance checklist. Delivery order:
 
 1. [Evaluation resilience](experiment-reliability/01-evaluation-resilience.plan.md) — verify Docker and preserve a private receipt for local scoring retries without repeating generation.
 2. [Training safeguards](experiment-reliability/02-training-safeguards.plan.md) — warn about aggressive direct-weight learning rates and measure held-out loss before the first update.

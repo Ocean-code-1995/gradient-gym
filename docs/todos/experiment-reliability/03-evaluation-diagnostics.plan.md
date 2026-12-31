@@ -1,6 +1,6 @@
 # 1.2.16 · PR 03 — Explain failed answers without changing scores
 
-**In Progress · approved in chat for offline implementation · third of three.** [Roadmap](../README.md#checkpoint-1216--experiment-reliability) · [Architecture](../../architecture.md#experiment-reliability)
+**Awaiting acceptance · implemented offline · third of three.** [Roadmap](../README.md#checkpoint-1216--experiment-reliability) · [Architecture](../../architecture.md#experiment-reliability)
 
 ## Problem and outcome
 
@@ -55,6 +55,8 @@ tests/                                   synthetic answer/error fixtures
 - [ ] Render model-aware breakdown, matched task drill-down and empty/expired states. Keep the same canonical numerical results for local, remote and recovered runs.
 
 ## Verification and manual acceptance
+
+Local verification: make check (331 tests) and make web (including plain-text reveal and build) passed. Manual acceptance remains open; no provider, real model or paid run used. Checklists remain the acceptance criteria.
 
 - [ ] Offline: exercise each outcome including mixed failures and partial passes, missing diagnostics, duplicate joins, hostile HTML, oversized output, wrong root, expired/deleted previews and infrastructure interruption. Compare scores and paired statistics with and without diagnostics. Run `make check` and `make web`.
 - [ ] Manual: replay a synthetic eight-task comparison; reconcile totals and inspect a partial answer. Verify old results still render. Test opt-out, reveal, expiry and deletion with harmless text; confirm no scripts run or private data appears in exports.
