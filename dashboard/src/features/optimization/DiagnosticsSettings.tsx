@@ -3,6 +3,8 @@ import type { Recipe } from "../../api/client";
 import { InfoHint } from "../../ui/InfoHint";
 type Policy = NonNullable<Recipe["training"]["diagnostics"]>;
 const titles = {
+  histogram: "Gradient histograms",
+  percentiles: "Gradient percentiles",
   rms: "Gradient RMS",
   contribution: "Gradient contribution",
   maximum: "Maximum absolute gradient",
@@ -11,12 +13,14 @@ const titles = {
   clipping: "Gradient clipping",
   learning_rate: "Learning rate",
 };
-const modes = ["off", "standard", "detailed", "custom"];
+const modes = ["off", "standard", "detailed", "research", "custom"];
 const standard = ["grad_norm", "clipping", "learning_rate"];
+const sampled = ["histogram", "percentiles"];
 const presets: Record<string, string[]> = {
   off: [],
   standard,
-  detailed: Object.keys(titles),
+  detailed: Object.keys(titles).filter((k) => !sampled.includes(k)),
+  research: Object.keys(titles),
 };
 type Preview = {
   enabled: string[];
@@ -44,6 +48,13 @@ export function DiagnosticsSettings({
     change?.({
       mode,
       measurements: mode === "custom" ? keys : [],
+      ...((presets[mode] ?? keys).some((k) => sampled.includes(k))
+        ? {
+            sample_size: p.sample_size ?? 4096,
+            sample_scope: p.sample_scope ?? [],
+            sample_seed: p.sample_seed ?? 42,
+          }
+        : {}),
       ...(modules
         ? {
             interval: p.interval ?? 10,
@@ -192,10 +203,73 @@ export function DiagnosticsSettings({
           {!smoke && (
             <p>
               {preview?.captures ?? "Unknown"} planned captures · Additional
-              scans · up to 512 KiB per capture, 128 frame limit
+              scans · up to 512 KiB per capture, 64 MiB or 512 frames per run
             </p>
           )}
         </div>
+      )}
+      {enabled.some((k) => sampled.includes(k)) && (
+        <details>
+          <summary>
+            Advanced sampling · {p.sample_size ?? 4096} per tensor ·{" "}
+            {p.sample_scope?.join(", ") || "All in scope"}
+          </summary>
+          <label>
+            Sample limit
+            <input
+              type="number"
+              min={1}
+              max={4096}
+              value={p.sample_size ?? 4096}
+              disabled={!change}
+              onChange={(e) =>
+                change?.({ ...p, sample_size: Number(e.target.value) })
+              }
+            />
+          </label>
+          <label>
+            Sampling seed
+            <input
+              type="number"
+              min={0}
+              value={p.sample_seed ?? 42}
+              disabled={!change}
+              onChange={(e) =>
+                change?.({ ...p, sample_seed: Number(e.target.value) })
+              }
+            />
+          </label>
+          <label>
+            Sample within module scope
+            <select
+              multiple
+              disabled={!change}
+              value={p.sample_scope ?? []}
+              onChange={(e) =>
+                change?.({
+                  ...p,
+                  sample_scope: Array.from(
+                    e.target.selectedOptions,
+                    (o) => o.value,
+                  ),
+                })
+              }
+            >
+              {[
+                "q_proj",
+                "k_proj",
+                "v_proj",
+                "o_proj",
+                "gate_proj",
+                "up_proj",
+                "down_proj",
+              ].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </label>
+          <InfoHint topic="sampling" />
+        </details>
       )}
       {!enabled.length && !custom ? (
         <p>

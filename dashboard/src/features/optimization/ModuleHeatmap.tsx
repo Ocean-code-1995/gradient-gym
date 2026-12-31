@@ -1,9 +1,15 @@
+import { DistributionInspector } from "./DistributionInspector";
 import { useEffect, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api, rootID } from "../../api/client";
 import { response, metrics, readings, type Metric } from "./frames";
 import { GradientContribution } from "./GradientContribution";
-export type Arm = { id?: string | undefined; label: string; active?: boolean };
+export type Arm = {
+  base?: unknown;
+  id?: string | undefined;
+  label: string;
+  active?: boolean;
+};
 export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
   const results = useQueries({
     queries: arms.map((a) => ({
@@ -36,6 +42,14 @@ export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
     const timer = setTimeout(() => seek(index + 1), 900);
     return () => clearTimeout(timer);
   }, [playing, index, frames.length]);
+  const base = arms[0]?.base as
+    { revision?: string; name?: string } | undefined;
+  const peerBase = arms[1]?.base as typeof base;
+  const match =
+    base?.name &&
+    base.name === peerBase?.name &&
+    base.revision?.match(/^[a-f0-9]{40}$/) &&
+    base.revision === peerBase?.revision;
   const tabs =
     arms.length > 1 &&
     arms.map((a, i) => (
@@ -96,8 +110,10 @@ export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
         Slowdown unavailable without paired benchmark
       </details>
       {[
-        "Activity",
-        "Evolution",
+        ...(available.length ? ["Activity", "Evolution"] : []),
+        ...(frames.some((f) => f.rows.some((r) => r.histogram || r.percentiles))
+          ? ["Distributions"]
+          : []),
         ...(available.includes("contribution") ? ["Contribution"] : []),
       ].map((v) => (
         <button
@@ -134,7 +150,27 @@ export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
         />
         Step {current.step}
       </div>
-      {view === "Contribution" ? (
+      {view === "Distributions" || !available.length ? (
+        <DistributionInspector
+          frames={frames}
+          current={current}
+          focus={focus}
+          select={select}
+          pause={() => play(false)}
+          labels={
+            match
+              ? [arms[role]!.label, arms[1 - role]!.label]
+              : [arms[role]!.label]
+          }
+          other={
+            match
+              ? results[1 - role]?.data?.frames.find(
+                  (f) => f.step === current.step,
+                )
+              : undefined
+          }
+        />
+      ) : view === "Contribution" ? (
         <GradientContribution
           values={values}
           focus={(name) => {

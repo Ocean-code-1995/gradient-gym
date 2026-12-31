@@ -247,6 +247,7 @@ export function Training({ data, labels, options: o, set }: ViewProps) {
             label: (i ? "C · " : "R · ") + labels[i],
             events: a.series,
             id: a.run_id,
+            base: a.config.model,
           }))}
           loss={linked}
         />
