@@ -1,3 +1,4 @@
+import { ModuleHeatmap, type Arm } from "./ModuleHeatmap";
 import { useState } from "react";
 import { Plot, type Trace } from "../contrasts/Plot";
 type Reading = {
@@ -44,7 +45,7 @@ export function GradientTrend({
   arms,
   loss = true,
 }: {
-  arms: { label: string; events: Reading[] }[];
+  arms: (Arm & { events: Reading[] })[];
   loss?: boolean;
 }) {
   const [log, setLog] = useState(false),
@@ -130,6 +131,7 @@ export function GradientTrend({
       {plot("clip_limit", "Clip limit")}
       {plot("learning_rate", "Learning rate")}
       {show && loss && plot("loss", "Loss")}
+      <ModuleHeatmap arms={arms} />
     </section>
   );
 }

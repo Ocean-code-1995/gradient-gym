@@ -17,6 +17,7 @@ const contract = z.object({
       version: z.literal(1),
       enabled: z.array(z.string()),
       steps: z.number().nullable(),
+      captures: z.number().nullable().optional(),
     })
     .optional(),
   models: z.array(z.string()),

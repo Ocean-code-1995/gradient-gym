@@ -43,7 +43,12 @@ export const recipe = z.looseObject({
   }),
   training: z.looseObject({
     diagnostics: z
-      .object({ mode: z.string(), measurements: z.array(z.string()) })
+      .object({
+        mode: z.string(),
+        measurements: z.array(z.string()),
+        interval: num.optional(),
+        scope: z.array(str).optional(),
+      })
       .optional(),
     learning_rate: num,
     epochs: num,
