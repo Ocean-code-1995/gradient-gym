@@ -357,6 +357,16 @@ def main() -> None:
                         table.add_row(repr(token), str(i), str(label))
                     Console(markup=False).print(table)
             else:
+                from gradient_gym.config.profiles import resolve_profile
+
+                if args.action == "run":
+                    schedule = resolve_profile(recipe, args.profile)
+                    if schedule.advisory:
+                        Console(stderr=True).print(schedule.advisory.model_dump())
+                    if schedule.baseline:
+                        Console(stderr=True).print(
+                            "One extra validation pass before training."
+                        )
                 wait(submit(recipe, args.profile, args.action, uuid.uuid4().hex))
     except Exception as exc:
         parser.error(str(exc))

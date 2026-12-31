@@ -13,6 +13,11 @@ export function LossPanel({
   theme: string;
 }) {
   const points = lossSeries(run.events);
+  const baseline = points.validation.find(([s]) => s === 0)?.[1];
+  const duration = run.events.find(
+    (e) => e.step === 0 && e.eval_loss !== undefined,
+  )?.duration_s;
+  const latest = points.validation.at(-1);
   const train = points.train.at(-1)?.[1],
     valid = points.validation.at(-1)?.[1];
   const step = [...run.events]
@@ -48,6 +53,27 @@ export function LossPanel({
               Device<strong>{device ?? "—"}</strong>
             </div>
           </div>
+          <p>
+            {baseline === undefined ? (
+              run.recipe.data.split.validation ? (
+                "Before training · Not recorded"
+              ) : (
+                "No validation split · baseline unavailable"
+              )
+            ) : (
+              <>
+                ◆ Before training (step 0): {baseline.toFixed(4)}{" "}
+                {duration !== undefined && " · " + duration + " s"}{" "}
+                {latest && latest[0] > 0 && (
+                  <>
+                    {" "}
+                    · Latest (step {latest[0]}): {latest[1].toFixed(4)} · Change{" "}
+                    {(latest[1] - baseline).toFixed(4)}
+                  </>
+                )}
+              </>
+            )}
+          </p>
           {measured ? (
             <Loss points={points} theme={theme} />
           ) : (

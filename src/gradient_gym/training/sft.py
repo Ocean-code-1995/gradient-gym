@@ -58,6 +58,38 @@ def callback(path: Path) -> Any:
     from transformers import TrainerCallback
 
     class Metrics(TrainerCallback):
+        restore: Any = None
+
+        def on_train_begin(
+            self, args: Any, state: Any, control: Any, **kw: Any
+        ) -> None:
+            if args.eval_on_start:
+                import random
+
+                import numpy as np
+                import torch
+
+                model = kw["model"]
+                device = model.device.type
+                backend = getattr(torch, device) if device in ("cuda", "mps") else None
+                py, numpy, cpu = (
+                    random.getstate(),
+                    np.random.get_state(),
+                    torch.get_rng_state(),
+                )
+                accelerator = backend.get_rng_state() if backend else None
+                mode = model.training
+
+                def restore() -> None:
+                    model.train(mode)
+                    random.setstate(py)
+                    np.random.set_state(numpy)
+                    torch.set_rng_state(cpu)
+                    if backend:
+                        backend.set_rng_state(accelerator)
+
+                self.restore = restore
+
         def on_step_begin(self, args: Any, state: Any, control: Any, **kw: Any) -> None:
             check_cancel(path)
 
@@ -77,6 +109,9 @@ def callback(path: Path) -> Any:
                 )
 
         def on_evaluate(self, args: Any, state: Any, control: Any, **kw: Any) -> None:
+            if self.restore is not None:
+                self.restore()
+                self.restore = None
             if self.validation_start is not None:
                 emit(
                     path,
@@ -100,6 +135,12 @@ def callback(path: Path) -> Any:
                 "train_samples_per_second",
             )
             point = {k: float(v) for k, v in (logs or {}).items() if k in keys}
+            if (
+                state.global_step == 0
+                and "eval_loss" in point
+                and "eval_runtime" in logs
+            ):
+                point["duration_s"] = float(logs["eval_runtime"])
             if not all(map(math.isfinite, point.values())):
                 raise ValueError("Nonfinite training metric")
             emit(
@@ -145,6 +186,7 @@ class SupervisedFineTuning(TrainingMethod):
             save_strategy="no",
             report_to="none",
             seed=recipe.experiment.seed,
+            eval_on_start=has_validation and profile.baseline,
             eval_strategy="steps" if has_validation and profile.eval_steps else "no",
             eval_steps=profile.eval_steps if has_validation else None,
             bf16=False,

@@ -629,3 +629,18 @@ it("blocks both cost actions when a catalog reports no credit", async () => {
   for (const label of ["Review 5 min probe", "Review training cost"])
     expect(screen.getByText(label).hasAttribute("disabled")).toBe(true);
 });
+
+it("preserves validation before the first optimizer step", () => {
+  expect(
+    lossSeries([
+      {
+        run_id: "a",
+        version: 1,
+        id: 1,
+        stage: "training",
+        step: 0,
+        eval_loss: 0,
+      },
+    ]),
+  ).toEqual({ train: [], validation: [[0, 0]] });
+});

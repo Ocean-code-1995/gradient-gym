@@ -135,6 +135,12 @@ def main() -> None:
             )
             plan, _ = review(api, root, req)
             out.print(plan)
+            if (
+                req.stage == "training"
+                and plan["effective"].get("version") == 2
+                and plan["effective"]["attempts"]
+            ):
+                out.print("One extra validation pass before training.")
             out.print(
                 "One attempt only. Estimate is illustrative. Timeout exposure is not a billing cap. Startup, minute rounding and private storage may add cost."
             )

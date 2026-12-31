@@ -212,9 +212,13 @@ def test_backfill_and_evaluate(
     assert read(path / "config/overrides.json") == changed.overrides("training")
     monkeypatch.setattr(profiles, "QUICK", original)
     rows: list[Row] = []
-    for step in range(1, 11):
+    for step in range(11):
         for metric in (
-            ["loss", "eval_loss"] if step % interval == 0 or step == 10 else ["loss"]
+            ["eval_loss"]
+            if step == 0
+            else ["loss", "eval_loss"]
+            if step % interval == 0 or step == 10
+            else ["loss"]
         ):
             rows.append(
                 {
