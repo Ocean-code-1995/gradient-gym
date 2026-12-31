@@ -35,6 +35,7 @@ from gradient_gym.model_analysis.spectrum import analyze as scan_model
 from gradient_gym.models.library import Request as LibraryRequest
 from gradient_gym.models.library import listing, operate
 from gradient_gym.pipeline.analysis import analyze
+from gradient_gym.pipeline.comparison_workspace import Comparison, workspace
 from gradient_gym.pipeline.drafts import Draft, differences, drafts, duplicate, persist
 from gradient_gym.pipeline.eligibility import Action, validate_operation
 from gradient_gym.pipeline.history import (
@@ -417,6 +418,18 @@ def build(port: int, extra_root: Path | None = None) -> FastAPI:
             raise HTTPException(
                 400,
                 "Analysis unavailable. Incomplete or damaged evidence: verify the evaluation and its protocol.",
+            ) from exc
+
+    @app.post("/api/comparisons/resolve")
+    def resolve_comparison(
+        body: Comparison, root: str = "default", persist: bool = False
+    ) -> Row:
+        """Inspect pinned checkpoints locally; only explicit analysis saves may write."""
+        try:
+            return workspace(selected(root), body, persist=persist)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise HTTPException(
+                400, "Check the selected checkpoints and saved evidence."
             ) from exc
 
     @app.post("/api/contrasts")

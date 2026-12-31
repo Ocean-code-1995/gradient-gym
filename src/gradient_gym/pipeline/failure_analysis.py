@@ -30,7 +30,13 @@ def publish(
         previews.keep(path, digest(evidence), answers)
 
 
-def breakdown(path: Path, action: Action = "summary", index: int = -1) -> Row:
+def breakdown(
+    path: Path,
+    action: Action = "summary",
+    index: int = -1,
+    *,
+    include_preview_state: bool = True,
+) -> Row:
     """Require sealed evidence and exact one-to-one alignment before disclosure."""
     folder, protocol, course = verified_source(path)
     inventory = {a.path for a in load_manifest(folder).artifacts}
@@ -74,7 +80,11 @@ def breakdown(path: Path, action: Action = "summary", index: int = -1) -> Row:
     private = design.get("previews") is True
     if action == "reveal" and not (private and 0 <= index < len(rows)):
         raise ValueError("Preview not authorized")
-    state = previews.access(path, digest(evidence), action, index) if private else {}
+    state = (
+        previews.access(path, digest(evidence), action, index)
+        if private and include_preview_state
+        else {}
+    )
     if action == "reveal":
         return state
     return {"available": True, "retained": private, "rows": rows, **state}

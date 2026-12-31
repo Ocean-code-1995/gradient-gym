@@ -14,10 +14,31 @@ from .evidence import resolve_evidence
 
 
 def statistics_report(
-    path: Path, options: Statistics | None = None, *, persist: bool = False
+    path: Path,
+    options: Statistics | None = None,
+    *,
+    persist: bool = False,
+    reverse: bool = False,
+    solvability: list[int] | None = None,
 ) -> Row:
     """Preview a sealed result or explicitly save a separate dated analysis."""
     data, folder = resolve_evidence(path)
+    if reverse:
+        if not data.tasks:
+            raise ValueError("Aggregate reports require original orientation")
+        data = data.model_copy(
+            update={
+                "base": data.sft,
+                "sft": data.base,
+                "gain_pp": -data.gain_pp,
+                "better": data.worse,
+                "worse": data.better,
+                "tasks": [
+                    t.model_copy(update={"base": t.sft, "sft": t.base, "gain": -t.gain})
+                    for t in data.tasks
+                ],
+            }
+        )
     meta = load_manifest(folder).metadata
     cfg = options or Statistics()
     result = calculate(data, cfg)
@@ -40,7 +61,24 @@ def statistics_report(
             role: design[role]["label"] + " @ " + design[role]["revision"]
             for role in ["reference", "candidate"]
         }
+        if reverse:
+            models = result["models"]
+            result["models"] = {
+                "reference": models["candidate"],
+                "candidate": models["reference"],
+            }
+    result["reversed"] = reverse
     result["markdown"] = markdown(result)
+    if solvability is not None:
+        from gradient_gym.analysis.engine import sign_p
+
+        _, left, right, _ = solvability
+        p = sign_p(left, right)
+        result["solvability"] = solvability
+        result["mcnemar"] = p
+        result["markdown"] += (
+            f"\nSolved only by reference: {left}; only by candidate: {right}. Exact two-sided McNemar p = {p if p is not None else 'unavailable (no discordant tasks)'}.\n"
+        )
     if persist:
         result["path"] = publish_statistics(path, result)
     return result

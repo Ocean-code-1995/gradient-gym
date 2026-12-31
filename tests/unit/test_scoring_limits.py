@@ -49,6 +49,15 @@ def test_migration_is_explicit() -> None:
     old = [*_PREVIOUS[:2], *current[2:6], _PREVIOUS[2]]
     original = {"protocol": {"software": old}, "reuse": None}
     migrated = scoring_design(original)
+    from gradient_gym.pipeline.comparison_lineage import check_migration
+
+    check_migration(original, migrated)
+    with pytest.raises(ValueError, match="migration"):
+        check_migration(original, {**migrated, "reuse": "forged"})
+    with pytest.raises(ValueError, match="migration"):
+        check_migration(
+            original, {"protocol": {**migrated["protocol"], "seed": 99}, "reuse": None}
+        )
     assert migrated["protocol"]["generation_software"] == old
     assert migrated["protocol"]["software"] == current
     assert original["protocol"] == {"software": old}

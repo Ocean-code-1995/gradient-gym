@@ -163,6 +163,33 @@ def test_retry(
     assert recovery.recover_scoring(path, "retry")["state"] == "succeeded"
     assert not (folder / "answers.json").exists()
     assert len(api.jobs) == 1 and load_manifest(path).status == "failed"
+    from gradient_gym.pipeline.comparison_workspace import Comparison, workspace
+
+    ref = "Qwen/Qwen3-0.6B@" + "a" * 40
+    cand = "Qwen/Qwen3-1.7B@" + "a" * 40
+    pair = Comparison(reference=ref, candidate=cand)
+    forward = workspace(tmp_path, pair)
+    assert forward["matches"][0]["replay"]
+    assert forward["report"]["gain_pp"] == 100
+    assert forward["matrix"] == [0, 0, 8, 0]
+    assert forward["pairs"][0]["r"]["outcome"] == "incorrect"
+    assert "answers" not in forward
+    reverse = workspace(tmp_path, Comparison(reference=cand, candidate=ref))
+    assert reverse["report"]["interval_pp"] == [-100, -100]
+    assert reverse["matrix"] == [0, 8, 0, 0]
+    assert reverse["report"]["arms"] == forward["report"]["arms"][::-1]
+    assert reverse["report"]["relative_pct"] == -100
+    assert "report" not in workspace(
+        tmp_path, Comparison(reference=ref, candidate=cand, evaluation="a" * 32)
+    )
+    assert not workspace(tmp_path / "other", pair)["matches"]
+    with pytest.raises(ValueError):
+        workspace(tmp_path, Comparison(reference=ref, candidate=ref))
+    with pytest.raises(ValueError):
+        workspace(tmp_path, Comparison(reference="../private", candidate=cand))
+    (path / "remote.json").write_text("{}")
+    assert "report" not in workspace(tmp_path, pair)
+    assert len(api.jobs) == 1
 
 
 def test_cache_limits(tmp_path: Path) -> None:
@@ -232,6 +259,28 @@ def test_reverse_comparison(
     run.execute_benchmark(path)
     assert resolve_evidence(path)[0].gain_pp == -100
     assert details(path)["comparison"]["reference_id"] == "Qwen/Qwen3-1.7B"
+    from fastapi.testclient import TestClient
+
+    from gradient_gym.api.app import build
+
+    origin = "http://127.0.0.1:8765"
+    client = TestClient(build(8765, tmp_path), base_url=origin)
+    headers = {"origin": origin, "x-gg": client.get("/api/session").json()["token"]}
+    body = {
+        "reference": pair.reference + "@" + "a" * 40,
+        "candidate": pair.candidate + "@" + "a" * 40,
+    }
+    endpoint = "/api/comparisons/resolve?root=custom"
+    response = client.post(endpoint, json=body, headers=headers)
+    assert response.status_code == 200
+    assert response.json()["report"]["gain_pp"] == -100
+    assert (
+        client.post(
+            endpoint, json={**body, "path": "/tmp"}, headers=headers
+        ).status_code
+        == 422
+    )
+    assert client.post(endpoint, json=body).status_code == 403
 
 
 @pytest.mark.parametrize("delete", [True, False])

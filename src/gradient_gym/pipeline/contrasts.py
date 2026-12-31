@@ -104,13 +104,6 @@ def _metrics(job: Path) -> Row:
     }
 
 
-def read_design(folder: Path) -> Row:
-    """Cross-check the selected model against the verified evaluation inventory."""
-    from gradient_gym.artifacts.storage import read
-
-    return read(component(folder, "models.json"))
-
-
 def contrasts(root: Path, keys: list[str], draws: int = 5000) -> Row:
     """Return reference-first comparisons with exportable source provenance."""
     if not 2 <= len(keys) <= 32 or len(set(keys)) != len(keys):
@@ -165,10 +158,13 @@ def contrasts(root: Path, keys: list[str], draws: int = 5000) -> Row:
             if manifest.status != "succeeded" or not (job / "evaluation.json").exists():
                 continue
             evidence, folder = resolve_evidence(job)
-            if load_manifest(folder).run_id != parent:
+            if design:
+                from .comparison_lineage import archived_design
+
+                archived_design(job, folder)
+            elif load_manifest(folder).run_id != parent:
                 raise ValueError("Wrong parent")
-            if design and read_design(folder) != design:
-                raise ValueError("Candidate metadata mismatch")
+
             row["metrics"]["reward"] = evidence.sft
             if evidence.source == "aggregate":
                 row["reason"] = "Course summary only"
