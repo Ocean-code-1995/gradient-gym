@@ -9,6 +9,7 @@ import {
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 import type { lossSeries } from "./lossSeries";
+import { chartTooltip } from "./tooltip";
 use([
   LineChart,
   ScatterChart,
@@ -42,7 +43,7 @@ export function Loss({
       animation: false,
       grid: { left: 48, right: 26, top: 36, bottom: 44 },
       textStyle: { color: color("sub") },
-      tooltip: { trigger: "axis", renderMode: "richText" },
+      tooltip: { ...chartTooltip, trigger: "axis" },
       toolbox: { feature: { saveAsImage: { type: "svg" }, restore: {} } },
       dataZoom: [{ type: "inside" }],
       xAxis: {

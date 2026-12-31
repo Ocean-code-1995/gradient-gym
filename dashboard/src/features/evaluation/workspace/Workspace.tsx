@@ -19,6 +19,7 @@ export type Props = {
   rows: z.infer<typeof jobs>;
   token: string;
   open: (key: string) => void;
+  reference?: string | undefined;
   source?: string | undefined;
 };
 /** Fetch metadata only. A missing deep link never silently selects a different model. */
@@ -50,6 +51,7 @@ export function EvaluationWorkspace(props: Props) {
 }
 function Setup({
   choices,
+  reference,
   initial,
   local,
   remote,
@@ -58,7 +60,10 @@ function Setup({
   open,
 }: Props & { choices: Model[]; initial: Model | undefined }) {
   const [pair, set] = useState<Pair>({
-    reference: original(initial),
+    reference:
+      reference === undefined
+        ? original(initial)
+        : (choices.find((m) => m.id === reference)?.id ?? ""),
     candidate: initial?.id ?? "",
     seed: 42,
     temperature: 0.8,

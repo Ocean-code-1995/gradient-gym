@@ -4,7 +4,7 @@ Keep plans and their sub-plans here. After verification and explicit acceptance,
 
 [Overall plan](overall-plan.md) · [Architecture](../architecture.md)
 
-**Awaiting manual acceptance:** [1.2.16 · Experiment reliability](#checkpoint-1216--experiment-reliability) before the matched full-weight SFT run. No compute approval implied.
+**Awaiting manual acceptance:** [1.2.17 · Compare models](#checkpoint-1217--compare-models). [1.2.16 · Experiment reliability](#checkpoint-1216--experiment-reliability) remains pending manual acceptance. No compute approval implied.
 
 Use the [statistical evaluation priorities](../statistical-evaluation.md#13-what-i-would-implement-first) to scope the evaluation work in each phase.
 
@@ -232,7 +232,20 @@ Defer QLoRA, DoRA, rank-stabilized LoRA, per-layer ranks, automatic rank optimiz
 2. [Training safeguards](experiment-reliability/02-training-safeguards.plan.md) — warn about aggressive direct-weight learning rates and measure held-out loss before the first update.
 3. [Evaluation diagnostics](experiment-reliability/03-evaluation-diagnostics.plan.md) — explain failures and allow opt-in private inspection, without changing scores. Depends on PR 01's recovery boundary.
 
-After verification and acceptance, seek separate approval for matched Qwen3-0.6B Development full SFT vs Spectrum. Start independently from the same pinned base; keep the 80/20 grouped split, seeds, 1e−5 rate, two epochs, effective batch 16 and Standard protocol fixed. Compare paired task outcomes directly, not two separate gains over base. Recheck fingerprints before reusing evidence; if incompatible, plan fresh matched evaluations with separate cost review. The existing 1.7B Quick run is not a control.
+The matched Qwen3-0.6B Development comparison is now available after [local scoring recovery](experiment-reliability/04-scoring-resume.plan.md). Both models started independently from the same pinned base with an 80/20 grouped split, seed 42, 1e−5 rate, two epochs and effective batch 16. The 1.7B Quick run is not a control. Use the directly paired Standard evidence for the next workspace acceptance case.
+
+## Checkpoint 1.2.17 — Compare models
+
+**Awaiting manual acceptance** · [Plan, wireframes and acceptance checklist](compare-models.plan.md) · [Architecture](../architecture.md#model-comparison-workspace). Select two checkpoints once and compare saved evidence. No new compute.
+
+[Navigation](compare-models.plan.md#navigation-and-layout): keep the global sidebar and a compact sticky model header with one horizontal row of seven tabs: Overview, Training, Performance, Statistics, Diagnostics, Resources and Configuration. Each view has a direct link. Switching tabs preserves the comparison and filters; segmented controls switch charts within a view. PR 01 establishes navigation; the remaining PRs populate the views in order:
+
+1. [Pair selection and recovered evidence](compare-models.plan.md#pr-01--pair-selection-and-recovered-evidence)
+2. [Overview and training](compare-models.plan.md#pr-02--overview-and-training)
+3. [Performance, paired tasks and solvability](compare-models.plan.md#pr-03--performance-paired-tasks-and-solvability)
+4. [Statistical analysis and distributions](compare-models.plan.md#pr-04--statistical-analysis-and-distributions)
+5. [Failure diagnostics and inspection](compare-models.plan.md#pr-05--failure-diagnostics-and-inspection)
+6. [Resources, configuration and integration](compare-models.plan.md#pr-06--resources-configuration-and-integration)
 
 ## Checkpoint 1.3 — Runpod and GPU comparison
 

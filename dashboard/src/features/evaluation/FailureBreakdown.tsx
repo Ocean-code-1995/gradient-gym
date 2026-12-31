@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { api, rootID } from "../../api/client";
 
-const names = {
+export const names = {
   passed: "All tests passed",
   incorrect: "Incorrect tests",
   syntax: "Syntax error",
@@ -23,7 +23,7 @@ const outcome = z.enum([
   "format",
   "unknown",
 ]);
-const attempt = z.object({
+export const attempt = z.object({
   index: z.number(),
   role: z.enum(["base", "sft"]),
   task_id: z.number(),

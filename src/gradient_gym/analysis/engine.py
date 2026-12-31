@@ -26,8 +26,10 @@ def _bounds(values: list[float], level: float) -> list[float]:
     return [ordered[trim], ordered[-1 - trim]]
 
 
-def _histogram(values: list[float]) -> list[Row]:
-    low, high = min(values), max(values)
+def _histogram(
+    values: list[float], domain: tuple[float, float] | None = None
+) -> list[Row]:
+    low, high = domain or (min(values), max(values))
     width = (high - low) / 20
     bins = [0] * (20 if width else 1)
     for x in values:
@@ -96,6 +98,7 @@ def calculate(data: Evidence, cfg: Statistics) -> Row:
     paired = bool(data.tasks)
     interval = data.interval_pp if not paired else None
     level = 0.95 if not paired else cfg.bootstrap.confidence_level
+    arms: list[Row] = []
     histogram = []
     stability = []
     permutation = None
@@ -103,9 +106,19 @@ def calculate(data: Evidence, cfg: Statistics) -> Row:
         d = [100 * t.gain for t in sorted(data.tasks, key=lambda t: t.task_id)]
         if cfg.bootstrap.enabled:
             rng = Random(cfg.seed)
-            means = [
-                fmean(rng.choices(d, k=len(d)))
-                for _ in range(cfg.bootstrap.n_resamples)
+            tasks = sorted(data.tasks, key=lambda t: t.task_id)
+            means = []
+            reference: list[float] = []
+            candidate: list[float] = []
+            for _ in range(cfg.bootstrap.n_resamples):
+                sample = rng.choices(tasks, k=len(tasks))
+                means.append(fmean(100 * t.gain for t in sample))
+                reference.append(fmean(t.base for t in sample))
+                candidate.append(fmean(t.sft for t in sample))
+            domain = (min(reference + candidate), max(reference + candidate))
+            arms = [
+                {"interval": _bounds(values, level), "bins": _histogram(values, domain)}
+                for values in (reference, candidate)
             ]
             interval = _bounds(means, level)
             histogram = _histogram(means)
@@ -136,6 +149,7 @@ def calculate(data: Evidence, cfg: Statistics) -> Row:
         "verdict": "Diagnostic only" if diagnostic else verdict,
         "practical": None if diagnostic else practical,
         "histogram": histogram,
+        "arms": arms,
         "subsets": stability,
         "interpretation": interpret_interval(
             interval, cfg.minimum_effect_pp, diagnostic

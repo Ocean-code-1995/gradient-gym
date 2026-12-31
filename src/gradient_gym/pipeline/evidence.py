@@ -26,6 +26,8 @@ def verified_source(path: Path) -> tuple[Path, dict[str, object], bool]:
         a.sha256 for a in job.artifacts if a.path == "evaluation.json"
     ):
         raise ValueError("Damaged evaluation link")
+    if read(link).get("evaluation", job.run_id) != job.run_id:
+        raise ValueError("Mismatched evaluation identity")
     folder = evaluation_path(path)
     child = load_manifest(folder)
     if (
