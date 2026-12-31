@@ -15,7 +15,10 @@ def main() -> None:
     """Dispatch only known stages of a persisted request."""
     path = run_path(sys.argv[1])
     if len(sys.argv) == 2:
-        if (path / "benchmark.json").exists() or (path / ".live/answers.json").exists():
+        if (path / "benchmark.json").exists() or (
+            (path / "remote.json").exists()
+            and read(path / "remote.json").get("scoring")
+        ):
             from .benchmark_run import execute_benchmark
 
             execute_benchmark(path)

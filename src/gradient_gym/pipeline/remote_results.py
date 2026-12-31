@@ -109,7 +109,7 @@ def complete(api: Services, path: Path, plan: Row) -> None:
         if plan.get("design"):
             from .benchmark_run import stage_remote
 
-            stage_remote(path, plan, read(target))
+            stage_remote(path, plan, read(target), api)
             return
         data = redact(read(target))
     validate_receipt(plan, data)
