@@ -103,6 +103,7 @@ function Hardware({
 }
 /** Reuse guarded submission and an explicit second click for both providers. */
 export function Review({ config, profile, source, pair, token, open }: Props) {
+  const [previews, retain] = useState(false);
   const [cfg, edit] = useState(config);
   const remote = cfg.execution.provider === "huggingface";
   const { plan, busy, error, expired, preview, confirm, reset } = useJobReview(
@@ -112,7 +113,7 @@ export function Review({ config, profile, source, pair, token, open }: Props) {
     0,
     token,
     open,
-    pair,
+    { ...pair, previews },
   );
   const d = plan?.design;
   return (
@@ -123,6 +124,16 @@ export function Review({ config, profile, source, pair, token, open }: Props) {
         clears the cache; failed scoring can be retried locally for up to 24
         hours. Owned private Hub staging is cleaned up after verified handoff.
       </p>
+      <label>
+        <input
+          type="checkbox"
+          disabled={busy || !!plan}
+          checked={previews}
+          onChange={(e) => retain(e.target.checked)}
+        />{" "}
+        Keep private answer previews locally for 24 hours (4 KiB per new answer,
+        separate from recovery data)
+      </label>
       {error && <ReviewWarning message={error} />}
       {!plan ? (
         <button
@@ -140,6 +151,11 @@ export function Review({ config, profile, source, pair, token, open }: Props) {
         d && (
           <section aria-label="Review">
             <h3>4 · Review evaluation</h3>
+            <p>
+              {d.previews
+                ? "Private previews enabled · expires after 24 hours"
+                : "Answer previews off"}
+            </p>
             <p>
               {d.reference.label} · {d.reference.revision.slice(0, 12)} →{" "}
               {d.candidate.label} · {d.candidate.revision.slice(0, 12)}

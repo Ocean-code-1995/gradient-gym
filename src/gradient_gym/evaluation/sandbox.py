@@ -21,9 +21,10 @@ for line in sys.stdin:
     try:
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
             exec(json.loads(line),scope)
-        result=[True,buf.getvalue()[:2048]]
+        result=[True,buf.getvalue()[:2048],None]
     except BaseException as e:
-        result=[False,(type(e).__name__+": "+str(e))[:2048]]
+        kind="syntax" if isinstance(e,SyntaxError) else "assertion" if isinstance(e,AssertionError) else "runtime"
+        result=[False,(type(e).__name__+": "+str(e))[:2048],kind]
     print(json.dumps(result),file=out,flush=True)
 """
 
@@ -85,6 +86,7 @@ class Session:
 
     def __init__(self, proc: subprocess.Popen[bytes]) -> None:
         self.proc = proc
+        self.last_error: str | None = None
 
     def execute(self, code: str) -> tuple[bool, str]:
         """Execute code in the current attempt's persistent Python scope.
@@ -112,7 +114,12 @@ class Session:
                 if not block or len(data) > 32000:
                     raise RuntimeError("Worker stopped or exceeded output limit")
                 data += block
-        ok, text = json.loads(data)
+        ok, text, error = json.loads(data)
+        if (ok and error is not None) or (
+            not ok and error not in ("syntax", "runtime", "assertion")
+        ):
+            raise ValueError("Bad worker response")
+        self.last_error = error
         if not isinstance(ok, bool) or not isinstance(text, str):
             raise ValueError("Bad worker response")
         return ok, text

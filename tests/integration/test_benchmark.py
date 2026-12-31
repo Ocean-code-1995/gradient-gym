@@ -39,7 +39,13 @@ def fixture(monkeypatch: pytest.MonkeyPatch, req: Request) -> None:
         )
     monkeypatch.setattr(design, "public", lambda item: item.update(revision="a" * 40))
     monkeypatch.setattr(
-        scoring, "score", lambda image, task, answer: int(answer == "pass")
+        scoring,
+        "score",
+        lambda image, task, answer: (
+            scoring.Result(1, "passed", "complete")
+            if answer == "pass"
+            else scoring.Result(0, "incorrect", "tests")
+        ),
     )
     monkeypatch.setattr(run, "launch", lambda *args: 123)
 
@@ -88,8 +94,13 @@ def test_jobs_pair(
     assert load_manifest(path).status == "running"
     run.execute_benchmark(path)
     assert resolve_evidence(path)[0].gain_pp == 100
+    from gradient_gym.pipeline.failure_analysis import breakdown
     from gradient_gym.pipeline.statistics import statistics_report
 
+    summary = breakdown(path)
+    assert not summary["retained"] and len(summary["rows"]) == 16
+    with pytest.raises(ValueError):
+        breakdown(path, "reveal", 0)
     report = statistics_report(path)
     assert "Qwen3-0.6B" in report["markdown"] and "Qwen3-1.7B" in report["markdown"]
     assert report["gain_pp"] == 100 and report["verdict"] == "Diagnostic only"
@@ -212,6 +223,61 @@ def test_reverse_comparison(
     assert details(path)["comparison"]["reference_id"] == "Qwen/Qwen3-1.7B"
 
 
+@pytest.mark.parametrize("delete", [True, False])
+def test_private_previews(
+    tmp_path: Path, request_job: Request, monkeypatch: pytest.MonkeyPatch, delete: bool
+) -> None:
+    from gradient_gym.pipeline.failure_analysis import breakdown
+
+    api = Fake()
+    fixture(monkeypatch, request_job)
+    assert request_job.benchmark
+    request_job.benchmark.previews = True
+    plan, _ = review(api.services, tmp_path, request_job)
+    submit_remote(api.services, tmp_path, request_job, plan["approval"])
+    path = locate(request_job.key, tmp_path)
+    api.jobs[0].status.stage = "COMPLETED"
+    api.outputs = receipt(plan)
+    api.outputs["answers"][0] = "<script>private</script>" + "😄" * 3000
+    sync(api.services, path)
+    run.execute_benchmark(path)
+    result = breakdown(path)
+    assert "<script>" not in str(result)
+    item = breakdown(path, "reveal", 0)
+    assert item["truncated"] and len(item["text"].encode()) <= 4096
+    assert item["text"].startswith("<script>")
+    assert resolve_evidence(path)[0].gain_pp == 100
+    if delete:
+        breakdown(path, "delete")
+    else:
+        monkeypatch.setattr("time.time", lambda: result["expires"] + 1)
+    with pytest.raises(ValueError):
+        breakdown(path, "reveal", 0)
+    assert not list(tmp_path.rglob("previews.json"))
+
+
+@pytest.mark.parametrize(
+    ("answer", "kind", "expected"),
+    [
+        ("", "syntax", "format"),
+        ("```js", "syntax", "format"),
+        ("bad", "syntax", "syntax"),
+        ("bad", "runtime", "runtime"),
+        ("bad", None, "unknown"),
+    ],
+)
+def test_answer_failure(
+    monkeypatch: pytest.MonkeyPatch, answer: str, kind: str | None, expected: str
+) -> None:
+    from contextlib import nullcontext
+
+    session = Mock(last_error=kind)
+    session.execute.return_value = (False, "do not store")
+    monkeypatch.setattr(scoring, "isolated", lambda image: nullcontext(session))
+    result = scoring.score("test", {"test_setup_code": ""}, answer)
+    assert result.outcome == expected and result.passed == 0
+
+
 def test_isolated_scoring(monkeypatch: pytest.MonkeyPatch) -> None:
     from contextlib import nullcontext
 
@@ -222,7 +288,10 @@ def test_isolated_scoring(monkeypatch: pytest.MonkeyPatch) -> None:
         "test_setup_code": "import math",
         "test_list": ["assert True", "assert False"],
     }
-    assert scoring.score("test", task, "```python\npass\n```") == 1
+    session.last_error = "assertion"
+    assert scoring.score("test", task, "```python\npass\n```") == scoring.Result(
+        1, "incorrect", "tests"
+    )
     assert [c.args[0] for c in session.execute.call_args_list] == [
         "import math",
         "pass",
@@ -230,4 +299,7 @@ def test_isolated_scoring(monkeypatch: pytest.MonkeyPatch) -> None:
         "assert False",
     ]
     session.execute.side_effect = TimeoutError()
-    assert scoring.score("test", task, "pass") == 0
+    with pytest.raises(TimeoutError):
+        scoring.score("test", task, "pass")
+    task["test_setup_code"] = ""
+    assert scoring.score("test", task, "pass") == scoring.Result(0, "timeout", "answer")

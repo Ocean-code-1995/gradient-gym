@@ -18,6 +18,7 @@ export const model = z.object({
 });
 export type Model = z.infer<typeof model>;
 export const design = z.object({
+  previews: z.boolean().optional(),
   reference: model,
   candidate: model,
   classification: s,
@@ -33,6 +34,7 @@ export const design = z.object({
   }),
 });
 export type Pair = {
+  previews?: boolean;
   reference: string;
   candidate: string;
   reuse: string | null;

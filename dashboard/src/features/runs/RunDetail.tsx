@@ -1,6 +1,7 @@
 import { duplicateRun, type Draft } from "../experiments/drafts";
 import { ScoringRecovery } from "../evaluation/workspace/ScoringRecovery";
 import { BenchmarkProgress } from "../evaluation/workspace/BenchmarkProgress";
+import { FailureBreakdown } from "../evaluation/FailureBreakdown";
 import { Analysis } from "../evaluation/Analysis";
 import { EvaluationProgress } from "../evaluation/EvaluationProgress";
 import { HardwareResources } from "./HardwareResources";
@@ -170,7 +171,18 @@ export function RunDetail({
         <ScoringRecovery id={id} key={id} token={token} open={open} />
       )}
       {run.analysis_summary ? (
-        <Analysis run={run} key={id} id={id} token={token} />
+        <>
+          <Analysis run={run} key={id} id={id} token={token} />
+          {run.design && (
+            <FailureBreakdown
+              key={id}
+              id={id}
+              token={token}
+              reference={run.design.reference.label}
+              candidate={run.design.candidate.label}
+            />
+          )}
+        </>
       ) : run.design ? (
         <BenchmarkProgress run={run} />
       ) : (

@@ -63,6 +63,7 @@ def expire(folder: Path) -> None:
     state = metadata(folder)
     if state.get("removed") or time.time() >= state.get("expires", 0):
         component(folder, "answers.json").unlink(missing_ok=True)
+        component(folder, "previews.json").unlink(missing_ok=True)
     for tmp in folder.iterdir():
         if len(tmp.suffix) == 33 and not tmp.is_symlink() and tmp.is_file():
             tmp.unlink()

@@ -8,6 +8,7 @@ from gradient_gym.artifacts.layout import evaluation_dir, identity
 from gradient_gym.artifacts.serialization import atomic_text
 from gradient_gym.artifacts.storage import Row, digest, emit, save
 from gradient_gym.evaluation.comparison.paired import persist
+from gradient_gym.evaluation.diagnostics import Outcome, Phase, Result, reason
 from gradient_gym.evaluation.sandbox import isolated
 from gradient_gym.evaluation.sandbox import ready_image as image_id
 from gradient_gym.evaluation.scoring import select_tests
@@ -18,22 +19,37 @@ from gradient_gym.execution.cancellation import check_cancel
 from .benchmark_design import reference_rows, scorer_versions
 
 
-def score(image: str, task: Row, answer: str) -> int:
+def score(image: str, task: Row, answer: str) -> Result:
     """Score one completion inside its own networkless container."""
     match = re.fullmatch(r"\s*```(?:python|py)?\s*\n(.*?)\n```\s*", answer, re.S)
     code = match[1] if match else answer
     with isolated(image) as session:
+        if task["test_setup_code"] and not session.execute(task["test_setup_code"])[0]:
+            raise ValueError("Invalid MBPP setup")
+        phase: Phase = "answer"
+        malformed = not code.strip() or (
+            not match and answer.lstrip().startswith("```")
+        )
         try:
-            if (
-                task["test_setup_code"]
-                and not session.execute(task["test_setup_code"])[0]
-            ):
-                raise ValueError("Invalid MBPP setup")
             if not session.execute(code)[0]:
-                return 0
-            return sum(session.execute(test)[0] for test in select_tests(task).scored)
+                return Result(
+                    0,
+                    "format" if malformed else reason(session.last_error, phase),
+                    phase,
+                )
+            phase = "tests"
+            first: Outcome | None = None
+            passed = 0
+            for test in select_tests(task).scored:
+                if session.execute(test)[0]:
+                    passed += 1
+                elif first is None:
+                    first = reason(session.last_error, phase)
+            if first is None:
+                return Result(passed, "passed", "complete")
+            return Result(passed, "format" if malformed else first, phase)
         except TimeoutError:
-            return 0
+            return Result(0, "timeout", phase)
 
 
 def validate(plan: Row, data: Row) -> None:
@@ -70,6 +86,7 @@ def finalize(path: Path, plan: Row, data: Row) -> None:
         rows = reference_rows(path.parents[3], d["previous"], p)
         if digest(rows) != d["reuse"]:
             raise ValueError("Reference scores changed")
+    details: list[Row] = []
     work = schedule(p, bool(rows))
     emit(path, "scoring", step=0, total=len(work))
     for i, ((role, key, a), answer) in enumerate(
@@ -77,6 +94,7 @@ def finalize(path: Path, plan: Row, data: Row) -> None:
     ):
         check_cancel(path)
         task = lookup[key]
+        result = score(p["image"], task, answer)
         rows.append(
             {
                 "role": role,
@@ -84,10 +102,11 @@ def finalize(path: Path, plan: Row, data: Row) -> None:
                 "attempt": a,
                 "protocol": digest(p),
                 "seed": attempt_seed(p["seed"], key, a),
-                "passed": score(p["image"], task, answer),
+                "passed": result.passed,
                 "total": len(select_tests(task).scored),
             }
         )
+        details.append({**rows[-1], "outcome": result.outcome, "phase": result.phase})
         if i % 5 == 0 or i == len(work):
             emit(path, "scoring", step=i, total=len(work))
     check_cancel(path)
@@ -103,6 +122,9 @@ def finalize(path: Path, plan: Row, data: Row) -> None:
         .replace("→ SFT ", "→ Candidate "),
     )
     save(folder / "models.json", d)
+    from .failure_analysis import publish
+
+    publish(path, folder, d, details, data["answers"])
     seal_evaluation(path, folder)
     save(
         path / "evaluation.json", {"run": identity(path), "evaluation": identity(path)}

@@ -19,6 +19,7 @@ from .eligibility import _sealed_json
 class Pair(Contract):
     """Accept run IDs or public Hub IDs, never browser filesystem paths."""
 
+    previews: bool = False
     reference: str
     candidate: str
     reuse: str | None = None

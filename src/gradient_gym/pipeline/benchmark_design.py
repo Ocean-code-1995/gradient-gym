@@ -72,7 +72,13 @@ def reference_rows(root: Path, key: str, protocol: Row) -> list[Row]:
 
 def scorer_versions() -> list[str]:
     """Bind scoring retries to the same code and dependency lock."""
+    from gradient_gym.evaluation import diagnostics, sandbox, scoring, seeds
+
     return [
+        fingerprint(Path(diagnostics.__file__)),
+        fingerprint(Path(sandbox.__file__)),
+        fingerprint(Path(scoring.__file__)),
+        fingerprint(Path(seeds.__file__)),
         fingerprint(ROOT / "uv.lock"),
         fingerprint(Path(benchmark.__file__)),
         fingerprint(Path(__file__).with_name("benchmark_scoring.py")),
@@ -150,4 +156,5 @@ def design(
         "protocol": protocol,
         "reuse": reuse,
         "previous": pair.reuse,
+        "previews": pair.previews,
     }
