@@ -247,6 +247,19 @@ The matched Qwen3-0.6B Development comparison is now available after [local scor
 5. [Failure diagnostics and inspection](compare-models.plan.md#pr-05--failure-diagnostics-and-inspection)
 6. [Resources, configuration and integration](compare-models.plan.md#pr-06--resources-configuration-and-integration)
 
+## Checkpoint 1.2.18 — Gradient and optimization diagnostics
+
+**Draft** · [Architecture and shared contracts](../architecture.md#gradient-and-optimization-diagnostics). Extend Run detail and Compare → Training without adding another top-level tab. Each plan owns its checklist and acceptance case. No implementation or compute approval implied.
+
+[Five recording modes](gradient-diagnostics/01-global.plan.md#five-mode-collection-contract) in Training → Gradient diagnostics: **Off** disables optional observations, **Standard** defaults to scalar monitoring, **Detailed** adds matrix statistics, **Research** adds distributions and optional updates, and **Custom** records only selected measurements. Right-aligned hints explain each choice. Preview available visualizations, then confirm the resolved policy in Review.
+
+1. [Global gradient norm, learning rate and clipping](gradient-diagnostics/01-global.plan.md) — use existing Development histories immediately; record effective clipping settings going forward. Enable Off, Standard and scalar Custom.
+2. [Module diagnostics](gradient-diagnostics/02-modules.plan.md) — Detailed mode: [A · Activity](gradient-diagnostics/02-modules.plan.md#a--activity-heatmap), [B · Evolution](gradient-diagnostics/02-modules.plan.md#b--evolution-heatmap) and [E · Contribution](gradient-diagnostics/02-modules.plan.md#e--contribution-ranking) for Full SFT, Spectrum and LoRA. Add independent Custom reductions, cadence and scope.
+3. [Distribution inspector](gradient-diagnostics/03-distributions.plan.md) — Research and sampled Custom: [matrix playback](gradient-diagnostics/03-distributions.plan.md#default-ridgeline--weight-matrices-with-playback), ridgelines [C · across steps](gradient-diagnostics/03-distributions.plan.md#c--ridgelines-across-training-steps) and [D · across blocks](gradient-diagnostics/03-distributions.plan.md#d--ridgelines-across-transformer-blocks), matched runs, density, percentiles and individual histograms.
+4. [Parameter updates and Spectrum analysis](gradient-diagnostics/04-updates.plan.md) — distinguish actual updates from gradients and investigate spectral scores using matched Full SFT measurements. Finish Research opt-in, separate Custom update choices and cross-mode acceptance.
+
+Ship PR 01 independently. Review its usefulness and the cost of deeper instrumentation before continuing. Historical scalar logs cannot recover module distributions.
+
 ## Checkpoint 1.3 — Runpod and GPU comparison
 
 [Runpod plan](runpod.plan.md) · Draft. Ship a read-only, multi-provider GPU comparison first. Add disposable Runpod training and separately confirmed HF evaluation only after independent expiry, ownership and cost checks pass.

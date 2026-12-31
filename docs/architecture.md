@@ -271,6 +271,80 @@ Python owns evidence validation and paired statistics. The dashboard labels refe
 
 The [comparison layout](todos/compare-models.plan.md#navigation-and-layout) keeps the application sidebar as the only global navigation. One sticky, horizontally scrollable tab row sits below a model header that compacts on scroll. The route identifies the ordered pair, evidence and active view; the workspace retains shared filters, analysis settings and panel choices across tab switches. Only the active view renders charts. Segmented controls change chart variants without navigation. Task drawers preserve context and return focus on close. No sequential gates or second sidebar.
 
+## Gradient and optimization diagnostics
+
+**Proposed · [Checkpoint 1.2.18](todos/README.md#checkpoint-1218--gradient-and-optimization-diagnostics).** Diagnostics describe training, not task performance. [PR 01](todos/gradient-diagnostics/01-global.plan.md#five-mode-collection-contract) owns the mode matrix. Below Optimization in Training, provide Off, Standard (default), Detailed, Research and Custom. Review shows the resolved selection before launch. Use typed InfoHint controls at the right of each measurement and explain eligible and unavailable charts.
+
+### Collection policy
+
+Resolve `training.diagnostics` once on the backend into an immutable, versioned allowlist of scalar observations, exact reductions, sampled distributions and update outputs plus applicable cadence and scope. Return the same policy and capability reasons to draft preview, Review, local execution and remote worker. Reject unsupported combinations, invalidate outdated reviews and bind the approved policy to the run receipt. Historical absence is unknown. Display controls never enable recording.
+
+- **Off** retains loss, progress, configured optimizer settings, provenance and mandatory safeguards. Filter optional observations before logging, persistence and transfer. No optional probes, buffers, timers, queues or diagnostic artifacts. Do not alter actual optimization or unrelated hardware monitoring.
+- **Standard** retains norm, clipping observations and learning rate only. **Detailed** adds exact per-tensor statistics. **Research** adds bounded histograms and percentiles; weight updates require opt-in.
+- **Custom** copies a preset or explicitly selects outputs. Plan only required operations, share transient intermediates and serialize only requested measurements. A histogram does not require full RMS, nor do weight updates require gradient scans. Never expand collection scope silently. Check actual stored coverage before displaying a chart.
+
+The following diagram shows the instrumented path only:
+
+```mermaid
+flowchart LR
+    A[Accumulated unscaled gradients] --> B[Optional pre-clip reductions]
+    B --> C[Existing clipping and optimizer step]
+    C --> D[Optional sampled update summary]
+    B --> P[GradientMonitor pending batch]
+    D --> P
+    P --> S{Update applied?}
+    S -->|yes| E[ExperimentWriter: bounded summaries]
+    S -->|no or unknown| X[Discard pending batch and mark gap]
+    C --> F[Policy-filtered scalar events]
+    E --> G[ExperimentReader and verified run-scoped reads]
+    F --> G
+    G --> H[Run detail and Compare Training]
+```
+
+### Gradient diagnostic navigation
+
+Run detail and Compare → Training share one Gradients view. Keep the global trend above [module diagnostics](todos/gradient-diagnostics/02-modules.plan.md). Evolution (B) locates an unusual step and matrix, Activity (A) shows the surrounding model at that step, and Contribution (E) ranks shares of the full squared norm. These views use exact reductions, not histogram samples.
+
+Open the [distribution inspector](todos/gradient-diagnostics/03-distributions.plan.md) for recorded Research or Custom data. Where bins exist, default to paused matrix ridgelines; advance recorded frames only, with fixed scales and a shared step cursor. Alternatively hold the matrix fixed across steps (C), the step and family fixed across blocks (D), or both fixed across matched runs. Share role, canonical matrix, adapter factor and step; reset incompatible selections on run changes. No new global tabs or sidebar entries.
+
+### Ownership and proposed files
+
+```text
+src/gradient_gym/
+  config/models/diagnostics.py         DiagnosticsConfig: strict capture policy
+  training/sft.py                      SupervisedFineTuning: compose trainer and callbacks
+  training/diagnostics/
+    __init__.py                        lightweight package marker
+    monitor.py                         GradientMonitor: schedule and pending state
+    callbacks.py                       GradientMonitorCallback: trainer lifecycle
+    trainer.py                         MonitoredSFTTrainer: pre-clip adapter if needed
+    records.py                         frozen measurement records, no tensor fields
+    statistics.py                      full reductions (PR 02)
+    distributions.py                   sampling and histogram functions (PR 03)
+    updates.py                         sampled weight differences (PR 04)
+  artifacts/{writer,reader}.py         existing experiment persistence interfaces
+  artifacts/{metrics,optimization}.py  sparse scalars and optional sidecars
+  pipeline/{comparison_workspace,optimization}.py  matching and verified reads
+  api/app.py                           authenticated, root-scoped access
+dashboard/src/features/
+  optimization/                        settings, capabilities, charts and inspectors
+  training/steps/                      Training selection and Review summary
+  runs/                                live and archived single-run composition
+  contrasts/                           ordered pair and retained display state
+tests/{unit,integration}/              synthetic parity and transport fixtures
+```
+
+### Monitor lifecycle and persistence
+
+1. [Standard](todos/gradient-diagnostics/01-global.plan.md) keeps the existing TRL trainer and scalar callback. No monitor, tensor hooks or sample buffers. Create files only when needed. Only for policies requiring module measurements, after freezing or injecting adapters, compose **one GradientMonitor per training attempt**. Keep ML imports lazy. The monitor owns the reviewed inventory, schedule, sampling coordinates, temporary snapshots and one pending batch, never a path or provider client.
+2. [Detailed](todos/gradient-diagnostics/02-modules.plan.md) and Custom gradient requests observe detached, accumulated and unscaled parameter gradients before clipping. A thin trainer adapter supplies that boundary; the ordinary pre-optimizer callback is too late. Prefer a verified public hook if available. Isolate any private override, delegate once, test against locked dependencies and reject unverified paths. Do not fork the training loop. Other methods may reuse the monitor only after verifying their own integration.
+3. [Research](todos/gradient-diagnostics/03-distributions.plan.md) and sampled Custom add requested distributions during the same observation. Updates-only Custom starts pending work before the optimizer without a pre-clip override. The [update extension](todos/gradient-diagnostics/04-updates.plan.md) adds transient before/after weight samples. GradientMonitorCallback forwards lifecycle events and passes completed records to an injected sink. At entry use trainer global step + 1; at step end match the incremented step and independently verify optimizer success. On failure, cancellation or skipped update clear pending state. Always release buffers in a training-level finally block.
+4. Keep calculations stateless. GradientStatistics, GradientDistribution and ParameterUpdate are immutable internal values. Project them at the training boundary into validated, versioned artifact rows; storage never imports the trainer. Extend ExperimentWriter.log_optimization and ExperimentReader.optimization rather than adding gradient-specific readers or writers. The pipeline checks scope, provenance and integrity before dashboard use. Training must not import the pipeline.
+
+Only the training worker can observe parameter gradients. Keep provider resource polling independent. Use versioned, bounded summary batches keyed by run, attempt, optimizer update, measurement phase and tensor identity. Publish live summaries via the existing worker transport with explicit byte limits, cursor deduplication and gap reporting. Seal final rows under `telemetry/optimization.parquet` with schema, sampling policy, coverage and digest in the run inventory. Read only requested slices. Never stream raw tensors, model inputs or optimizer state. Missing, damaged or unsupported diagnostics must not invalidate unrelated losses or trigger new compute.
+
+Keep trainer RNG, gradient accumulation, precision, clipping and optimizer behavior unchanged. Diagnostics must not retain computation graphs or bypass numerical safety checks. Verify parity with offline fixtures and report time, memory and storage overhead per mode. No TensorBoard dependency, activation capture or automatic paid runs. A missing historical clipping threshold stays unknown. See the [first plan](todos/gradient-diagnostics/01-global.plan.md) for measured examples.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.

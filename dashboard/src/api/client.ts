@@ -42,6 +42,9 @@ export const recipe = z.looseObject({
     }),
   }),
   training: z.looseObject({
+    diagnostics: z
+      .object({ mode: z.string(), measurements: z.array(z.string()) })
+      .optional(),
     learning_rate: num,
     epochs: num,
     loss: z.looseObject({ name: str }),
@@ -123,6 +126,8 @@ export const event = z.looseObject({
   duration_s: num.nonnegative().optional(),
   learning_rate: num.optional(),
   grad_norm: num.optional(),
+  clip_limit: num.optional(),
+  above_limit: num.optional(),
   epoch: num.optional(),
   stage: str,
   step: num.int().nonnegative().optional(),

@@ -29,12 +29,14 @@ export function Plot({
   y,
   group,
   mini = false,
+  log = false,
 }: {
   traces: Trace[];
   x: string;
   y: string;
   group?: string;
   mini?: boolean;
+  log?: boolean;
 }) {
   const node = useRef<HTMLDivElement>(null);
   const signature = JSON.stringify(traces);
@@ -66,7 +68,7 @@ export function Plot({
         nameGap: 26,
       },
       yAxis: {
-        type: "value",
+        type: log ? "log" : "value",
         scale: true,
         name: y,
         axisLabel: { color: "#8896aa" },
@@ -91,7 +93,7 @@ export function Plot({
       chart.dispose();
       if (group) disconnect(group);
     };
-  }, [signature, x, y, group, mini]);
+  }, [signature, x, y, group, mini, log]);
   if (!present.length) return <p>No recorded {y} measurements.</p>;
   return (
     <>

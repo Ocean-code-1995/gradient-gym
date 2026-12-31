@@ -1,6 +1,13 @@
 import { Info } from "lucide-react";
 import { useState, useId } from "react";
 const hints = {
+  diagnostics:
+    "Choose what to record before launch. Off retains losses and safety checks.",
+  grad_norm:
+    "Spot unusually large learning signals. A larger trainable model may have a larger norm.",
+  clipping: "Check threshold exceedances. Recording never changes clipping.",
+  learning_rate:
+    "Compare scheduled step size with loss changes. It is not the weight change.",
   lora: "The base stays frozen. Drag B horizontally or A vertically to change their shared rank. Dashed ΔW is an implicit update, not another trained matrix.",
   experiment:
     "Groups related runs in this output root. Choose a previous group or type a new name.",
@@ -41,7 +48,13 @@ const hints = {
   sample:
     "A label of −100 means this token provides context but does not contribute to the loss.",
 };
-export function InfoHint({ topic }: { topic: keyof typeof hints }) {
+export function InfoHint({
+  topic,
+  detail,
+}: {
+  topic: keyof typeof hints;
+  detail?: string;
+}) {
   const [open, set] = useState(false);
   const id = useId();
   return (
@@ -66,6 +79,7 @@ export function InfoHint({ topic }: { topic: keyof typeof hints }) {
       </button>
       <span role="tooltip" id={id} className={open ? "show" : ""}>
         {hints[topic]}
+        {open && detail && <span> {detail}</span>}
       </span>
     </span>
   );

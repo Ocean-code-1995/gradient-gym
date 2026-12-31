@@ -1,3 +1,4 @@
+import { GradientTrend } from "../optimization/GradientTrend";
 import { compatible, display, type ViewProps, type Data } from "./comparison";
 import { Plot, type Trace } from "./Plot";
 import { Switch } from "./ComparisonTabs";
@@ -218,6 +219,12 @@ export function Training({ data, labels, options: o, set }: ViewProps) {
   return (
     <section>
       <header>
+        <button
+          aria-expanded={!!o.gradients}
+          onClick={() => set("gradients", o.gradients ? "" : "yes")}
+        >
+          Gradients
+        </button>
         <h2>Loss by optimizer update</h2>
         {linked && (
           <Switch
@@ -234,6 +241,15 @@ export function Training({ data, labels, options: o, set }: ViewProps) {
           change={(x) => set("mode", x)}
         />
       </header>
+      {o.gradients && (
+        <GradientTrend
+          arms={data.arms.map((a, i) => ({
+            label: (i ? "C · " : "R · ") + labels[i],
+            events: a.series,
+          }))}
+          loss={linked}
+        />
+      )}
       {!linked && (
         <p>
           Different or unverified objective, data or split. No shared loss scale

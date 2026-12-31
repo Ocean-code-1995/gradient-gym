@@ -12,6 +12,13 @@ const issue = z.object({
 });
 const contract = z.object({
   version: z.literal(2),
+  diagnostics: z
+    .object({
+      version: z.literal(1),
+      enabled: z.array(z.string()),
+      steps: z.number().nullable(),
+    })
+    .optional(),
   models: z.array(z.string()),
   deviations: z.array(z.string()),
   pending: z.array(z.string()),

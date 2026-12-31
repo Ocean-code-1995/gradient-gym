@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from gradient_gym.artifacts.events.lifecycle import phase
 from gradient_gym.artifacts.layout import file
 from gradient_gym.artifacts.storage import Row, candidate_digest, emit, save
+from gradient_gym.config.models.diagnostics import DiagnosticsConfig
 from gradient_gym.data.prepared import verified
 from gradient_gym.execution.cancellation import check_cancel
 from gradient_gym.execution.diagnostics import check_placement
@@ -49,13 +50,15 @@ def check_parity(native: Any, expected: list[Row], collator: Any) -> None:
         raise ValueError("Padding leaked into loss")
 
 
-def callback(path: Path) -> Any:
+def callback(path: Path, policy: DiagnosticsConfig | None = None) -> Any:
     """Build a callback for cancellation and sparse training events.
 
     Training and validation losses may arrive separately at one optimizer
     step. Omitted measurements stay absent; nonfinite values fail the run.
     """
     from transformers import TrainerCallback
+
+    enabled = (policy or DiagnosticsConfig()).enabled
 
     class Metrics(TrainerCallback):
         restore: Any = None
@@ -143,6 +146,25 @@ def callback(path: Path) -> Any:
                 point["duration_s"] = float(logs["eval_runtime"])
             if not all(map(math.isfinite, point.values())):
                 raise ValueError("Nonfinite training metric")
+            norm = point.get("grad_norm")
+            for field in ("learning_rate", "grad_norm"):
+                if field not in enabled:
+                    point.pop(field, None)
+                    if logs:
+                        logs.pop(field, None)
+            if logs:
+                for alias in ("lr", "gradient_norm"):
+                    logs.pop(alias, None)
+            if "clipping" in enabled:
+                bound = getattr(args, "max_grad_norm", None)
+                if (
+                    bound is not None
+                    and math.isfinite(bound)
+                    and (norm is not None or (bound <= 0 and "loss" in point))
+                ):
+                    point["clip_limit"] = float(bound)
+                    if bound > 0 and norm is not None:
+                        point["above_limit"] = float(norm > bound)
             emit(
                 path, "training", step=state.global_step, total=state.max_steps, **point
             )
@@ -212,7 +234,7 @@ class SupervisedFineTuning(TrainingMethod):
             model=model,
             processing_class=tokenizer,
             args=args,
-            callbacks=[callback(context.path)],
+            callbacks=[callback(context.path, context.recipe.training.diagnostics)],
             train_dataset=Dataset.from_list(data["raw"]["train"]),
             eval_dataset=Dataset.from_list(data["raw"]["validation"])
             if valid

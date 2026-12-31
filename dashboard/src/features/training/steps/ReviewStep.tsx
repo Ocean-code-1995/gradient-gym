@@ -1,3 +1,4 @@
+import { DiagnosticsSettings } from "../../optimization/DiagnosticsSettings";
 import type { Recipe } from "../../../api/client";
 import type { Step } from "../hooks/useTrainingNavigation";
 import { ReviewedWeights } from "../../compute/ReviewedWeights";
@@ -80,6 +81,9 @@ export function ReviewStep({
             {edit && <button onClick={() => edit(step)}>Edit {step}</button>}
           </header>
           <p>{value}</p>
+          {step === "Training" && (
+            <DiagnosticsSettings value={training.diagnostics} />
+          )}
           {step === "Model" && weights.success && (
             <ReviewedWeights selection={weights.data} />
           )}

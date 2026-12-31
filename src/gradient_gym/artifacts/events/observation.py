@@ -19,6 +19,8 @@ class Observation(BaseModel):
     loss: float | None = None
     eval_loss: float | None = None
     learning_rate: float | None = None
+    clip_limit: float | None = None
+    above_limit: float | None = Field(None, ge=0, le=1)
     grad_norm: float | None = None
     epoch: float | None = None
     train_samples_per_second: float | None = None
