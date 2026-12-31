@@ -138,21 +138,24 @@ function Marks({
 }
 
 /** Align the interval with either recorded task differences or binned bootstrap estimates. */
-export function GainIntervalChart({ r }: { r: Report }) {
+export function GainIntervalChart({ r, mode }: { r: Report; mode?: string }) {
   const { bins, tasks, error } = distribution(r);
   const [individual, setIndividual] = useState(false);
   const [guide, show] = useState(true);
-  const bootstrap = !!bins.length && !individual;
-  const marks = bootstrap ? bins : tasks;
+  const bootstrap =
+    !!bins.length && (mode ? mode === "Paired differences" : !individual);
+  const marks = mode === "Model distributions" ? [] : bootstrap ? bins : tasks;
   const ci = r.interval_pp;
   const target = guide && r.practical !== null;
   const { ticks, x } = gainAxis([
     r.gain_pp,
     ...(ci ?? []),
     target ? r.threshold : 0,
-    ...(bootstrap
-      ? r.histogram.flatMap((b) => [b.low, b.high])
-      : tasks.map((t) => t.value)),
+    ...(mode === "Model distributions"
+      ? []
+      : bootstrap
+        ? r.histogram.flatMap((b) => [b.low, b.high])
+        : tasks.map((t) => t.value)),
   ]);
   const [focus, describe] = useState("");
   return (
@@ -168,7 +171,7 @@ export function GainIntervalChart({ r }: { r: Report }) {
           <span>Interval unavailable</span>
         )}
       </header>
-      {!!bins.length && (
+      {!mode && !!bins.length && (
         <div className="group">
           <button aria-pressed={bootstrap} onClick={() => setIndividual(false)}>
             Bootstrap means

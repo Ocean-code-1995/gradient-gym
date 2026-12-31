@@ -4,7 +4,7 @@ import { api, endpoint, rootID, type Run } from "../../api/client";
 import { analysis, type Report } from "./evidenceSchema";
 import { EvidencePanels } from "./EvidencePanels";
 
-function Controls({
+export function Controls({
   r,
   submit,
   busy,

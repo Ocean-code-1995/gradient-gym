@@ -48,6 +48,14 @@ export const analysis = z.object({
   alpha: n,
   threshold: n,
   histogram: z.array(z.object({ low: n, high: n, count: n })),
+  arms: z
+    .array(
+      z.object({
+        interval: pair,
+        bins: z.array(z.object({ low: n, high: n, count: n })),
+      }),
+    )
+    .optional(),
   subsets: z.array(
     z.object({ size: n, median_pp: n, range_pp: pair, positive: n }),
   ),
