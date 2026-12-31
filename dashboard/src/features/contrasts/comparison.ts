@@ -8,7 +8,15 @@ const arm = z.object({
   config: z.record(s, z.unknown()),
   metrics: z.record(s, n.nullish()),
   series: z.array(
-    z.object({ step: n, loss: n.optional(), eval_loss: n.optional() }),
+    z.object({
+      step: n,
+      grad_norm: n.optional(),
+      learning_rate: n.optional(),
+      clip_limit: n.optional(),
+      above_limit: n.optional(),
+      loss: n.optional(),
+      eval_loss: n.optional(),
+    }),
   ),
   resources: readings.nullish(),
   start: n.nullish(),

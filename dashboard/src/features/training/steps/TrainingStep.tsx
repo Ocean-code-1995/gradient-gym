@@ -1,3 +1,4 @@
+import { DiagnosticsSettings } from "../../optimization/DiagnosticsSettings";
 import { useState } from "react";
 import { rateMessage, type Advisory } from "../../../profiles";
 import { TrainingMetadata } from "../../Storage";
@@ -193,6 +194,16 @@ export function TrainingStep({
             Use local Quick · 0.6B · Adafactor, batch 1
           </button>
         )}
+        <DiagnosticsSettings
+          value={config.training.diagnostics}
+          change={(p) =>
+            change((c) => {
+              c.training.diagnostics = p;
+            })
+          }
+          preview={preview.data?.diagnostics}
+          smoke={profile === "smoke"}
+        />
       </section>
     </>
   );

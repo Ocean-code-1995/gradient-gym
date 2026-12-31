@@ -1,3 +1,5 @@
+import { GradientTrend } from "../optimization/GradientTrend";
+import { useState } from "react";
 import type { Run } from "../../api/client";
 import { Loss } from "../../charts/Loss";
 import { lossSeries } from "../../charts/lossSeries";
@@ -12,6 +14,7 @@ export function LossPanel({
   active: boolean;
   theme: string;
 }) {
+  const [open, setOpen] = useState(false);
   const points = lossSeries(run.events);
   const baseline = points.validation.find(([s]) => s === 0)?.[1];
   const duration = run.events.find(
@@ -78,6 +81,12 @@ export function LossPanel({
             <Loss points={points} theme={theme} />
           ) : (
             <p>Waiting for measured training points</p>
+          )}
+          <button aria-expanded={open} onClick={() => setOpen(!open)}>
+            Gradients
+          </button>
+          {open && (
+            <GradientTrend arms={[{ label: "Training", events: run.events }]} />
           )}
         </section>
       )}
