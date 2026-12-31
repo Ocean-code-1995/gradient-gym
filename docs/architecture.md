@@ -263,6 +263,14 @@ Standard generation → verified private receipt → isolated scoring → sealed
 
 Python, CLI and authenticated dashboard operations share pipeline checks. No implicit job, sandbox fallback, automatic paid retry or change to Fundamentals scoring. Preserve old evidence and require exact protocol compatibility for reference reuse.
 
+## Model comparison workspace
+
+**Implemented locally · [Checkpoint 1.2.17](todos/compare-models.plan.md).** Compare resolves two checkpoints within the selected output root. Training records supply loss, configuration and resource measurements. A directly paired evaluation supplies task outcomes and uncertainty. Resolve recovered scoring through validated source lineage, retaining the recorded generation environment and scorer migration. Do not bypass compatibility checks or subtract independent comparisons against a common base.
+
+Python owns evidence validation and paired statistics. The dashboard labels reference and candidate consistently, reports availability per panel and links to source records. Missing paired evidence does not hide valid training data or trigger automatic scoring or submission. Keep multi-run exploration and standalone evaluation available.
+
+The [comparison layout](todos/compare-models.plan.md#navigation-and-layout) keeps the application sidebar as the only global navigation. One sticky, horizontally scrollable tab row sits below a model header that compacts on scroll. The route identifies the ordered pair, evidence and active view; the workspace retains shared filters, analysis settings and panel choices across tab switches. Only the active view renders charts. Segmented controls change chart variants without navigation. Task drawers preserve context and return focus on close. No sequential gates or second sidebar.
+
 ## Optional training dashboard
 
 The current React workspace provides experiment setup, run history, live detail, Model Analysis and Experiment Explorer with comparisons. CLI and API share Python operations; terminal use requires neither Node.js nor a running API. The [UI sub-plan](todos/dashboard-ui.plan.md) gives wider design context. [Unified workflows](#unified-experiment-workflows) defines the next proposed scope, not a list of available screens.
