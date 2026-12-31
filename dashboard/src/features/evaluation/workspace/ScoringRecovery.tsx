@@ -21,6 +21,17 @@ const status = z.object({
   attempt: z.string().nullish(),
   expires: z.number().optional(),
   reason: z.string().optional(),
+  completed: z.number().int().nonnegative().optional(),
+  total: z.number().int().positive().optional(),
+  rescore: z.boolean().optional(),
+  failure: z
+    .object({
+      role: z.enum(["base", "sft"]),
+      task: z.number().int(),
+      attempt: z.number().int().positive(),
+      reason: z.string(),
+    })
+    .nullish(),
   cleanup: z.string().nullish(),
 });
 type Action = "status" | "check" | "retry" | "discard" | "restore";
@@ -41,6 +52,8 @@ export function ScoringRecovery({
     queryKey: ["scoring", rootID, id],
     queryFn: () => request("status"),
     retry: false,
+    refetchInterval: (q) =>
+      ["running", "busy"].includes(q.state.data?.state ?? "") ? 5000 : false,
   });
   const act = useMutation({
     mutationFn: request,
@@ -49,6 +62,13 @@ export function ScoringRecovery({
     },
   });
   const info = act.data ?? query.data;
+  if (query.error && !info)
+    return (
+      <p role="alert">
+        Could not check local scoring.{" "}
+        <button onClick={() => void query.refetch()}>Refresh status</button>
+      </p>
+    );
   if (!info || (info.state === "unavailable" && info.source === id))
     return null;
   const cached = ["ready", "blocked", "cached"].includes(info.state);
@@ -63,9 +83,30 @@ export function ScoringRecovery({
           <p role="status">
             {info.reason ??
               (cached
-                ? "Generation complete. Retry starts at answer 1 without a GPU job."
+                ? "Generation complete. Resume locally without another GPU job."
                 : "")}
           </p>
+          {info.failure && (
+            <p role="alert">
+              {info.failure.role === "base" ? "Reference" : "Candidate"} · Task{" "}
+              {info.failure.task} · Attempt {info.failure.attempt}:{" "}
+              {info.failure.reason}. Check Docker before retrying.
+            </p>
+          )}
+          {info.total !== undefined && (
+            <p>
+              {info.completed} / {info.total} answers saved ·{" "}
+              {info.completed === info.total
+                ? "Ready to finish analysis"
+                : "Resume at answer " + ((info.completed ?? 0) + 1)}
+            </p>
+          )}
+          {info.rescore && (
+            <p>
+              Updated memory-limit scoring applies to both models. Original
+              answers are unchanged.
+            </p>
+          )}
           {info.cleanup && <p>Private staging: {info.cleanup}</p>}
           {info.attempt ? (
             <button onClick={() => open(info.attempt ?? id)}>
