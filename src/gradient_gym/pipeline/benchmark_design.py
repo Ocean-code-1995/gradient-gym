@@ -85,6 +85,30 @@ def scorer_versions() -> list[str]:
     ]
 
 
+# Only the pre-memory-diagnostics release may migrate. All generation, seed,
+# test selection and dependency fingerprints must still match exactly.
+_PREVIOUS = (
+    "08b34ea37b1deec1e9a46b686a25f1a8a818f604461b0ee884958d3947257beb",
+    "2d1c500c1fd36ca4fb69931dfe1cd4674395b852dc62a859569b89fe3cc7ce5c",
+    "0a7d9be7f66289a45046659905d11845e6c9e9cdf6dee1e83748160878947482",
+)
+
+
+def scoring_design(original: Row) -> Row:
+    """Record a fresh two-sided rescore without rewriting generation provenance."""
+    versions = scorer_versions()
+    p = original["protocol"]
+    old = p["software"]
+    if old == versions:
+        return original
+    if original.get("reuse") or old != [*_PREVIOUS[:2], *versions[2:6], _PREVIOUS[2]]:
+        raise ValueError("Restore original scoring software.")
+    return {
+        **original,
+        "protocol": {**p, "software": versions, "generation_software": old},
+    }
+
+
 def design(
     root: Path,
     pair: Pair,

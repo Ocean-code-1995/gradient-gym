@@ -76,6 +76,32 @@ def ready_image(expected: str | None = None) -> str:
         ) from exc
 
 
+class SandboxMemoryLimit(RuntimeError):
+    """Signal a Docker-confirmed memory kill, never an inferred exit code."""
+
+
+def confirmed_oom(name: str, exit_code: int) -> bool:
+    """Check the stopped container before removal; unknown states remain fatal."""
+    if exit_code != 137:
+        return False
+    result = subprocess.run(
+        [
+            "docker",
+            "inspect",
+            "--type",
+            "container",
+            "--format",
+            "{{.State.OOMKilled}}",
+            name,
+        ],
+        env=child_environment(),
+        capture_output=True,
+        timeout=10,
+        check=False,
+    )
+    return result.returncode == 0 and result.stdout.strip() == b"true"
+
+
 class Session:
     """Exchange bounded messages with one disposable Python interpreter.
 
@@ -84,8 +110,9 @@ class Session:
             isolated context owns shutdown, including on attempt failure.
     """
 
-    def __init__(self, proc: subprocess.Popen[bytes]) -> None:
+    def __init__(self, proc: subprocess.Popen[bytes], name: str) -> None:
         self.proc = proc
+        self.name = name
         self.last_error: str | None = None
 
     def execute(self, code: str) -> tuple[bool, str]:
@@ -111,6 +138,8 @@ class Session:
                 if not sel.select(max(0, deadline - time.monotonic())):
                     raise TimeoutError("Tool timeout")
                 block = os.read(self.proc.stdout.fileno(), 16384)
+                if not block and confirmed_oom(self.name, self.proc.wait(timeout=5)):
+                    raise SandboxMemoryLimit("Docker confirmed memory limit exceeded")
                 if not block or len(data) > 32000:
                     raise RuntimeError("Worker stopped or exceeded output limit")
                 data += block
@@ -137,7 +166,6 @@ def isolated(image: str) -> Iterator[Session]:
     args = [
         "docker",
         "run",
-        "--rm",
         "--pull=never",
         "--name",
         name,
@@ -162,21 +190,22 @@ def isolated(image: str) -> Iterator[Session]:
         args, env=child_environment(), stdin=subprocess.PIPE, stdout=subprocess.PIPE
     ) as proc:
         try:
-            s = Session(proc)
+            s = Session(proc, name)
             if not s.execute("pass")[0]:
                 raise RuntimeError("Tool unavailable")
             yield s
         finally:
-            if proc.stdin:
-                proc.stdin.close()
             try:
+                if proc.stdin:
+                    proc.stdin.close()
                 proc.wait(timeout=1)
-            except subprocess.TimeoutExpired:
+            except (BrokenPipeError, subprocess.TimeoutExpired):
+                proc.kill()
+            finally:
                 subprocess.run(
                     ["docker", "rm", "-f", name],
                     env=child_environment(),
                     timeout=10,
-                    check=False,
+                    check=True,
                     capture_output=True,
                 )
-                proc.kill()

@@ -5,18 +5,19 @@ from pathlib import Path
 
 from gradient_gym.artifacts.analytics import seal_evaluation
 from gradient_gym.artifacts.layout import evaluation_dir, identity
+from gradient_gym.artifacts.scoring_progress import checkpoint, restore
 from gradient_gym.artifacts.serialization import atomic_text
 from gradient_gym.artifacts.storage import Row, digest, emit, save
 from gradient_gym.evaluation.comparison.paired import persist
 from gradient_gym.evaluation.diagnostics import Outcome, Phase, Result, reason
-from gradient_gym.evaluation.sandbox import isolated
+from gradient_gym.evaluation.sandbox import SandboxMemoryLimit, isolated
 from gradient_gym.evaluation.sandbox import ready_image as image_id
 from gradient_gym.evaluation.scoring import select_tests
 from gradient_gym.evaluation.seeds import attempt_seed
 from gradient_gym.execution.benchmark import schedule, tasks
 from gradient_gym.execution.cancellation import check_cancel
 
-from .benchmark_design import reference_rows, scorer_versions
+from .benchmark_design import reference_rows, scorer_versions, scoring_design
 
 
 def score(image: str, task: Row, answer: str) -> Result:
@@ -48,6 +49,8 @@ def score(image: str, task: Row, answer: str) -> Result:
             if first is None:
                 return Result(passed, "passed", "complete")
             return Result(passed, "format" if malformed else first, phase)
+        except SandboxMemoryLimit:
+            return Result(0, "memory_limit", phase)
         except TimeoutError:
             return Result(0, "timeout", phase)
 
@@ -68,10 +71,10 @@ def validate(plan: Row, data: Row) -> None:
         raise ValueError("Invalid generation receipt")
 
 
-def finalize(path: Path, plan: Row, data: Row) -> None:
+def finalize(path: Path, plan: Row, data: Row, scratch: Path) -> None:
     """Recheck provenance, score in schedule order and seal replayable evidence."""
     validate(plan, data)
-    d = plan["design"]
+    d = scoring_design(plan["design"]) if plan.get("replay_of") else plan["design"]
     p = d["protocol"]
     questions = tasks(len(p["ids"]))
     if (
@@ -88,13 +91,39 @@ def finalize(path: Path, plan: Row, data: Row) -> None:
             raise ValueError("Reference scores changed")
     details: list[Row] = []
     work = schedule(p, bool(rows))
-    emit(path, "scoring", step=0, total=len(work))
+    binding = digest([plan["receipt_digest"], d])
+    prefix = restore(scratch, binding)["results"]
+    if len(prefix) > len(work):
+        raise ValueError("Invalid scoring progress")
+    emit(path, "scoring", step=len(prefix), total=len(work))
     for i, ((role, key, a), answer) in enumerate(
         zip(work, data["answers"], strict=True), 1
     ):
         check_cancel(path)
         task = lookup[key]
-        result = score(p["image"], task, answer)
+        if i <= len(prefix):
+            previous = prefix[i - 1]
+            if (previous["role"], previous["task_id"], previous["attempt"]) != (
+                role,
+                key,
+                a,
+            ):
+                raise ValueError("Unexpected scoring progress order")
+            result = Result(previous["passed"], previous["outcome"], previous["phase"])
+        else:
+            try:
+                result = score(p["image"], task, answer)
+            except Exception as error:
+                failure = {
+                    "role": role,
+                    "task": key,
+                    "attempt": a + 1,
+                    "reason": "Sandbox stopped or exceeded output limit"
+                    if str(error) == "Worker stopped or exceeded output limit"
+                    else "Isolated scorer unavailable",
+                }
+                checkpoint(scratch, binding, details, failure)
+                raise
         rows.append(
             {
                 "role": role,
@@ -107,6 +136,12 @@ def finalize(path: Path, plan: Row, data: Row) -> None:
             }
         )
         details.append({**rows[-1], "outcome": result.outcome, "phase": result.phase})
+        if i <= len(prefix):
+            if previous != details[-1]:
+                raise ValueError("Scoring progress does not match attempt")
+            continue
+        if i % 10 == 0 or i == len(work):
+            checkpoint(scratch, binding, details)
         if i % 5 == 0 or i == len(work):
             emit(path, "scoring", step=i, total=len(work))
     check_cancel(path)
