@@ -1,6 +1,6 @@
 # 1.2.16 · PR 01 — Recover Standard evaluations without regenerating answers
 
-**In Progress · approved in chat for offline implementation · first of three.** [Roadmap](../README.md#checkpoint-1216--experiment-reliability) · [Architecture](../../architecture.md#experiment-reliability)
+**Awaiting acceptance · implemented offline · first of three.** [Roadmap](../README.md#checkpoint-1216--experiment-reliability) · [Architecture](../../architecture.md#experiment-reliability)
 
 ## Problem and outcome
 
@@ -57,6 +57,8 @@ review → generation → verify + persist → recheck sandbox → score → sea
 - [ ] Wire the panel into review, failed run detail and history. Keep normal success, local generation, reference reuse and old runs without receipts readable.
 
 ## Verification and manual acceptance
+
+Local verification: make check (319 tests), make web (75 tests and build). Synthetic remote failure, single replay, cache integrity, expiry and explicit UI gating passed. Manual acceptance remains open; no provider, real model or paid run used. Checklists remain the acceptance criteria.
 
 - [ ] Offline: fake Docker and Hub; cover outage after review, changed image, corrupt/truncated receipt, cross-root and symlink rejection, interrupted transfer, simultaneous retries, cancellation, restart, expiry, discard, cleanup failure and success. Assert zero provider submissions on recovery, exactly one published result, identical scores to clean scoring and no answer leakage. Run `make check` and `make web`.
 - [ ] Manual: use synthetic completed generation; simulate missing engine, reload, restore readiness, double-click retry. Expect one linked result with original comparison charts. Reopen source and confirm cleanup. Repeat with an invalid digest: no retry. Keyboard-test controls and narrow layout.

@@ -1,4 +1,5 @@
 import { duplicateRun, type Draft } from "../experiments/drafts";
+import { ScoringRecovery } from "../evaluation/workspace/ScoringRecovery";
 import { BenchmarkProgress } from "../evaluation/workspace/BenchmarkProgress";
 import { Analysis } from "../evaluation/Analysis";
 import { EvaluationProgress } from "../evaluation/EvaluationProgress";
@@ -164,6 +165,9 @@ export function RunDetail({
       )}
       {run.remote && (
         <HardwareResources key={id} id={id} active={active} theme={theme} />
+      )}
+      {run.design && !active && (
+        <ScoringRecovery id={id} key={id} token={token} open={open} />
       )}
       {run.analysis_summary ? (
         <Analysis run={run} key={id} id={id} token={token} />
