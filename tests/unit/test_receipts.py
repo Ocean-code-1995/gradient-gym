@@ -54,6 +54,23 @@ def receipt() -> tuple[Row, Row]:
     return plan, data
 
 
+def test_baseline_contract(receipt: tuple[Row, Row]) -> None:
+    plan, data = receipt
+    plan["effective"]["version"] = data["effective"]["version"] = 2
+    with pytest.raises(ReceiptError, match="Validation"):
+        validate_receipt(plan, data)
+    rows = data["events"]
+    row = {**rows[0], "step": 0, "eval_loss": 0.0}
+    del row["loss"]
+    rows.insert(0, row)
+    for i, event in enumerate(rows, 1):
+        event["id"] = i
+    validate_receipt(plan, data)
+    rows.append({**row, "id": 12})
+    with pytest.raises(ReceiptError):
+        validate_receipt(plan, data)
+
+
 @pytest.mark.parametrize(
     "patch",
     [

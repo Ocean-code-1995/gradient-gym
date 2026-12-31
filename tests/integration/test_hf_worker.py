@@ -229,6 +229,13 @@ def test_training_worker(
                 output_dir=str(tmp_path), use_cpu=True, report_to="none"
             )
             control = TrainerControl()
+            assert args.eval_on_start
+            callback.on_log(
+                training_args,
+                TrainerState(global_step=0, max_steps=10),
+                control,
+                logs={"eval_loss": 0.5, "eval_runtime": 0.75},
+            )
             for step in range(1, 11):
                 state = TrainerState(global_step=step, max_steps=10)
                 callback.on_log(training_args, state, control, logs={"loss": 0.5})

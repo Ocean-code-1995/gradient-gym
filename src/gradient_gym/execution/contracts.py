@@ -96,6 +96,8 @@ class TrainingReceipt(DeviceReceipt):
                         or event.step is None
                     ):
                         raise ReceiptError("Missing or misplaced measurement")
+                    if event.step == 0 and losses:
+                        raise ReceiptError("Baseline must precede training")
                     steps.append(event.step)
         if len(losses) != perf.steps or any(
             step != i for i, step in enumerate(losses, 1)
@@ -109,6 +111,8 @@ class TrainingReceipt(DeviceReceipt):
         # SFT also evaluates the final update if not already observed.
         if schedule.attempts and (not expected or expected[-1] != perf.steps):
             expected.append(perf.steps)
+        if schedule.baseline:
+            expected.insert(0, 0)
         if validations != expected:
             raise ReceiptError(
                 "Validation measurements differ from the approved schedule"

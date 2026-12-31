@@ -4,6 +4,7 @@ from typing import Literal, Self
 
 from pydantic import ConfigDict, Field, model_validator
 
+from .learning_rate import RateWarning, warning
 from .models.recipe import Contract, Profile, Recipe
 
 
@@ -16,13 +17,19 @@ class EffectiveProfile(Contract):
     """
 
     model_config = ConfigDict(frozen=True)
-    version: Literal[1]
+    version: Literal[1, 2]
+    advisory: RateWarning | None = Field(default=None, exclude_if=lambda v: v is None)
     profile: Profile
     train_groups: int | None = Field(gt=0)
     validation_groups: int | None = Field(gt=0)
     max_steps: int | None = Field(gt=0)
     eval_steps: int | None = Field(gt=0)
     attempts: int = Field(ge=0)
+
+    @property
+    def baseline(self) -> bool:
+        """Require a pre-update validation only for new measured schedules."""
+        return self.version == 2 and self.profile != "smoke" and self.attempts > 0
 
     @model_validator(mode="after")
     def check_schedule(self) -> Self:
@@ -54,7 +61,7 @@ class EffectiveProfile(Contract):
 
 
 QUICK = EffectiveProfile(
-    version=1,
+    version=2,
     profile="quick",
     train_groups=16,
     validation_groups=8,
@@ -80,12 +87,13 @@ def resolve_profile(recipe: Recipe, profile: Profile) -> EffectiveProfile:
     if profile == "quick":
         if not recipe.data.split.validation:
             raise ValueError("Quick requires a validation split")
-        return QUICK
+        return QUICK.model_copy(update={"advisory": warning(recipe)})
     if profile != "development":
         raise ValueError("Unknown experiment profile")
     validation = bool(recipe.data.split.validation)
     return EffectiveProfile(
-        version=1,
+        version=2,
+        advisory=warning(recipe),
         profile=profile,
         train_groups=None,
         validation_groups=None,
