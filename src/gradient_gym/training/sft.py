@@ -231,7 +231,7 @@ class SupervisedFineTuning(TrainingMethod):
         valid = bool(data["raw"]["validation"])
         args = self._configure_sft(context, has_validation=valid)
         factory: Any = SFTTrainer
-        if context.recipe.training.diagnostics.modules:
+        if context.recipe.training.diagnostics.observe_gradients:
             from .diagnostics.trainer import DiagnosticTrainer
 
             factory = DiagnosticTrainer
@@ -327,14 +327,13 @@ class SupervisedFineTuning(TrainingMethod):
         start = time.monotonic()
         with phase(path, "optimization", "training"):
             if context.recipe.training.diagnostics.modules:
-                from .diagnostics.trainer import DiagnosticTrainer, attach
+                from .diagnostics.trainer import attach
 
-                assert isinstance(trainer, DiagnosticTrainer)
-                attach(trainer, context)
+                monitor = attach(trainer, context)
                 try:
                     output = trainer.train()
                 finally:
-                    trainer.monitor.close()
+                    monitor.close()
             else:
                 output = trainer.train()
         if trainer.eval_dataset is not None and not any(

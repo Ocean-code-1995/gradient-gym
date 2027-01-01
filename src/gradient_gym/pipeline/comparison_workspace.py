@@ -264,6 +264,14 @@ def workspace(root: Path, selection: Comparison, *, persist: bool = False) -> Ro
         "matches": [],
         "damaged": [],
     }
+    from .optimization import spectrum
+
+    if kind == "matched" and all(arm.get("run_id") for arm in arms):
+        try:
+            if overlay := spectrum(root, arms, checks):
+                result["spectrum"] = overlay
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            result["spectrum_unavailable"] = True
     for path in discover(root):
         if not (path / "evaluation.json").exists():
             continue

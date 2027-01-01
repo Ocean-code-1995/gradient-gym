@@ -12,6 +12,8 @@ PRESETS["detailed"] = OPTIONS
 DISTRIBUTIONS = ("histogram", "percentiles")
 OPTIONS += DISTRIBUTIONS
 PRESETS["research"] = OPTIONS
+UPDATES = ("update_rms", "relative_change")
+OPTIONS += UPDATES
 FAMILIES = ("q_proj", "k_proj", "v_proj", "o_proj", "up_proj", "gate_proj", "down_proj")
 
 
@@ -22,7 +24,19 @@ class DiagnosticsConfig(BaseModel):
     mode: str = "standard"
     measurements: list[str] = []
     interval: int = Field(default=10, ge=1, le=10000)
+    updates: bool = False
     scope: list[str] = []
+
+    @property
+    def observe_updates(self) -> bool:
+        """Enable snapshots only on explicit request."""
+        return bool(set(self.enabled).intersection(UPDATES))
+
+    @property
+    def observe_gradients(self) -> bool:
+        """Select the pre-clip hook only for gradient measurements."""
+        return bool(set(self.enabled).intersection(REDUCTIONS + DISTRIBUTIONS))
+
     sample_scope: list[str] = []
     sample_size: int = Field(default=4096, ge=1, le=4096)
     sample_seed: int = Field(default=42, ge=0, le=2147483647)
@@ -45,11 +59,15 @@ class DiagnosticsConfig(BaseModel):
     @property
     def enabled(self) -> tuple[str, ...]:
         """Resolve a preset or the explicit custom allowlist."""
+        if self.mode == "research" and self.updates:
+            return OPTIONS
         return PRESETS.get(self.mode, tuple(self.measurements))
 
     @model_validator(mode="after")
     def validate_policy(self) -> Self:
         """Reject unknown selections rather than silently collecting additional data."""
+        if self.updates and self.mode != "research":
+            raise ValueError("Use individual update settings in Custom")
         keys = self.measurements
         if self.mode == "custom":
             if not keys or len(set(keys)) != len(keys) or not set(keys) <= set(OPTIONS):
@@ -57,7 +75,7 @@ class DiagnosticsConfig(BaseModel):
         elif self.mode not in PRESETS or keys:
             raise ValueError("Choose a supported diagnostics preset or Custom")
         if not set(self.sample_scope) <= set(FAMILIES) or (
-            not set(self.enabled).intersection(DISTRIBUTIONS)
+            not set(self.enabled).intersection(DISTRIBUTIONS + UPDATES)
             and (
                 self.sample_scope or self.sample_size != 4096 or self.sample_seed != 42
             )
