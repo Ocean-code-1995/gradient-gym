@@ -88,7 +88,13 @@ export function LossPanel({
           {open && (
             <GradientTrend
               arms={[
-                { label: "Training", id: run.id, active, events: run.events },
+                {
+                  label: "Training",
+                  training: run.recipe.training,
+                  id: run.id,
+                  active,
+                  events: run.events,
+                },
               ]}
             />
           )}

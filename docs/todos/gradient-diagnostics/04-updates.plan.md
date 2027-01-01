@@ -1,6 +1,6 @@
 # Checkpoint 1.2.18 · PR 04 — Parameter updates and Spectrum analysis
 
-**In progress** · Implementation approved; offline verification only. · [Roadmap](../README.md#checkpoint-1218--gradient-and-optimization-diagnostics) · [Shared contracts](../../architecture.md#gradient-and-optimization-diagnostics)
+**Awaiting acceptance** · Implementation approved; offline verification only. · [Roadmap](../README.md#checkpoint-1218--gradient-and-optimization-diagnostics) · [Shared contracts](../../architecture.md#gradient-and-optimization-diagnostics)
 
 ## Problem and outcome
 
@@ -137,4 +137,4 @@ Run `make check` and `make web`. On matched synthetic data, increasing scores an
 
 ## Verification record
 
-Not implemented or tested. Record commands, results, overhead and limitations here. Human acceptance pending. After explicit acceptance, incorporate this section into the [handbook](../../handbook/README.md) guide on interpreting optimization diagnostics.
+Offline checks at the end of the series: `make check` (350 tests, lint, types and lock) and `make web` (86 tests, types and build) passed. Verified sampled changes, skipped steps, zero denominators, tied ranks, mask mismatch, swapped roles and Research opt-in with synthetic fixtures. GPU memory and overhead have not been measured. No paid runs. Unchecked items remain acceptance or follow-up work. Human acceptance pending. After explicit acceptance, incorporate this section into the [handbook](../../handbook/README.md) guide on interpreting optimization diagnostics.

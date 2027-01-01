@@ -28,6 +28,10 @@ class Tensor(BaseModel):
     contribution: float | None = None
     maximum: float | None = None
     zeros: float | None = None
+    update_rms: float | None = Field(default=None, ge=0)
+    relative_change: float | None = Field(default=None, ge=0)
+    zero_denominator: Literal[True] | None = None
+    precision: str | None = Field(default=None, max_length=32)
     sample_seed: int | None = None
     sample_size: int | None = Field(None, gt=0, le=4096)
     histogram: list[float] | None = Field(None, min_length=35, max_length=35)

@@ -5,6 +5,8 @@ type Policy = NonNullable<Recipe["training"]["diagnostics"]>;
 const titles = {
   histogram: "Gradient histograms",
   percentiles: "Gradient percentiles",
+  update_rms: "Absolute parameter updates",
+  relative_change: "Relative parameter updates",
   rms: "Gradient RMS",
   contribution: "Gradient contribution",
   maximum: "Maximum absolute gradient",
@@ -15,12 +17,13 @@ const titles = {
 };
 const modes = ["off", "standard", "detailed", "research", "custom"];
 const standard = ["grad_norm", "clipping", "learning_rate"];
-const sampled = ["histogram", "percentiles"];
+const updates = ["update_rms", "relative_change"];
+const sampled = [...updates, "histogram", "percentiles"];
 const presets: Record<string, string[]> = {
   off: [],
   standard,
   detailed: Object.keys(titles).filter((k) => !sampled.includes(k)),
-  research: Object.keys(titles),
+  research: Object.keys(titles).filter((k) => !updates.includes(k)),
 };
 type Preview = {
   enabled: string[];
@@ -41,7 +44,10 @@ export function DiagnosticsSettings({
 }) {
   const p: Policy = value ?? { mode: "standard", measurements: [] },
     custom = p.mode === "custom";
-  const enabled = presets[p.mode] ?? p.measurements;
+  const enabled =
+    p.mode === "research" && p.updates
+      ? Object.keys(titles)
+      : (presets[p.mode] ?? p.measurements);
   const [start, setStart] = useState("standard");
   function select(mode: string, keys: string[] = enabled) {
     const modules = (presets[mode] ?? keys).some((k) => !standard.includes(k));
@@ -126,6 +132,19 @@ export function DiagnosticsSettings({
               {m.slice(1)}
             </label>
           ))}
+        </div>
+      )}
+      {p.mode === "research" && change && (
+        <div>
+          <label>
+            <input
+              type="checkbox"
+              checked={p.updates ?? false}
+              onChange={(e) => change({ ...p, updates: e.target.checked })}
+            />{" "}
+            Include sampled parameter updates
+          </label>{" "}
+          <InfoHint topic="updates" />
         </div>
       )}
       {smoke && <p>Synthetic replay · no diagnostic capture</p>}

@@ -248,7 +248,9 @@ export function Training({ data, labels, options: o, set }: ViewProps) {
             events: a.series,
             id: a.run_id,
             base: a.config.model,
+            training: a.config.training,
           }))}
+          spectrum={data.spectrum}
           loss={linked}
         />
       )}

@@ -1,6 +1,6 @@
 # Checkpoint 1.2.18 · PR 02 — Module activity, evolution and contribution
 
-**In progress** · Implementation approved; offline verification only. · [Roadmap](../README.md#checkpoint-1218--gradient-and-optimization-diagnostics) · [Shared contracts](../../architecture.md#gradient-and-optimization-diagnostics)
+**Awaiting acceptance** · Implementation approved; offline verification only. · [Roadmap](../README.md#checkpoint-1218--gradient-and-optimization-diagnostics) · [Shared contracts](../../architecture.md#gradient-and-optimization-diagnostics)
 
 ## Problem and outcome
 
@@ -219,4 +219,4 @@ For B, locate block 05 at step 70 and return to A without changing the selected 
 
 ## Verification record
 
-Not implemented or tested. Record commands, results, overhead and limitations here. Human acceptance pending. After explicit acceptance, incorporate this section into the [handbook](../../handbook/README.md) guide on interpreting optimization diagnostics.
+Offline checks at the end of the series: `make check` (350 tests, lint, types and lock) and `make web` (86 tests, types and build) passed. Verified CPU pre-clip statistics, tied parameters and sealed readback. Live provider transfer and device overhead are unverified. No paid runs. Unchecked items remain acceptance or follow-up work. Human acceptance pending. After explicit acceptance, incorporate this section into the [handbook](../../handbook/README.md) guide on interpreting optimization diagnostics.

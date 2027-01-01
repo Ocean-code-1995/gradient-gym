@@ -24,6 +24,7 @@ class GradientMonitor:
         self.thread = Thread(target=self._write, daemon=True)
         self.dropped = 0
         self.failed = 0
+        self.samples: list[tuple[Row, Any, Any, Any]] | None = None
         self.total = 0
         self.elapsed = 0.0
         self.thread.start()
@@ -37,6 +38,7 @@ class GradientMonitor:
 
     def capture_pre_clip(self, model: Any, state: Any) -> None:
         """Observe once after accumulation, before clipping or mutation."""
+        self.samples = None
         step = state.global_step + 1
         self.total = state.max_steps
         self.pending = None
@@ -58,8 +60,45 @@ class GradientMonitor:
         finally:
             self.elapsed += time.monotonic() - start
 
+    def before(self, model: Any, state: Any) -> None:
+        """Gather only selected coordinates on a scheduled step."""
+        if not self.policy.observe_updates:
+            return
+        from .updates import snapshot
+
+        if not self.policy.observe_gradients:
+            self.capture_pre_clip(model, state)
+        if not self.pending:
+            return
+        start = time.monotonic()
+        try:
+            self.samples = snapshot(model, self.pending["rows"], self.policy)
+        except Exception:
+            self.samples = None
+            self.pending = None
+            self.dropped += 1
+        finally:
+            self.elapsed += time.monotonic() - start
+
+    def after(self) -> None:
+        """Immediately reduce the actual change and release transient samples."""
+        samples, self.samples = self.samples, None
+        if not samples:
+            return
+        from .updates import measure
+
+        start = time.monotonic()
+        try:
+            measure(samples, self.policy)
+        except Exception:
+            self.pending = None
+            self.dropped += 1
+        finally:
+            self.elapsed += time.monotonic() - start
+
     def commit(self, step: int, skipped: bool) -> None:
         """Discard skipped or mismatched updates as a unit."""
+        self.samples = None
         batch, self.pending = self.pending, None
         if batch is None:
             return
@@ -70,6 +109,7 @@ class GradientMonitor:
 
     def close(self) -> None:
         """Bound the drain and report partial capture without blocking shutdown."""
+        self.samples = None
         self.pending = None
         try:
             self.queue.put(None, timeout=1)

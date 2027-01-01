@@ -42,6 +42,9 @@ def capture(model: Any, policy: DiagnosticsConfig) -> list[Row]:
             row["status"] = "frozen"
         elif policy.scope and not set(name.split(".")).intersection(policy.scope):
             row["status"] = "excluded"
+        elif not policy.observe_gradients:
+            if not policy.samples(name):
+                row["status"] = "excluded"
         elif p.grad is None:
             row["status"] = "missing"
         elif p.grad.layout != torch.strided or not p.numel():

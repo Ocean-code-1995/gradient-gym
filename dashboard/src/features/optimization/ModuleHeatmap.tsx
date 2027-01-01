@@ -1,4 +1,6 @@
+import { ParameterUpdates, hasUpdate } from "./ParameterUpdates";
 import { DistributionInspector } from "./DistributionInspector";
+import { SpectrumActivity, type Overlay } from "./SpectrumActivity";
 import { useEffect, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { api, rootID } from "../../api/client";
@@ -6,11 +8,18 @@ import { response, metrics, readings, type Metric } from "./frames";
 import { GradientContribution } from "./GradientContribution";
 export type Arm = {
   base?: unknown;
+  training?: unknown;
   id?: string | undefined;
   label: string;
   active?: boolean;
 };
-export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
+export function ModuleHeatmap({
+  arms,
+  spectrum,
+}: {
+  arms: Arm[];
+  spectrum?: Overlay | undefined;
+}) {
   const results = useQueries({
     queries: arms.map((a) => ({
       queryKey: ["optimization", rootID, a.id],
@@ -59,16 +68,33 @@ export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
         onClick={() => {
           play(false);
           setRole(i);
+          setView("Activity");
+          search("");
+          select("");
           seek(undefined);
         }}
       >
         {a.label}
       </button>
     ));
+  const analysis = spectrum && (
+    <SpectrumActivity
+      data={spectrum}
+      inspect={(name) => {
+        play(false);
+        setRole(spectrum.role);
+        setMetric("rms");
+        search(name);
+        select(name);
+        setView("Evolution");
+      }}
+    />
+  );
   if (!current)
     return (
       <div>
         {tabs}
+        {analysis}
         <p>
           {result?.isError
             ? "Diagnostics unavailable"
@@ -89,6 +115,10 @@ export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
     0,
   );
   const rows = current.rows.filter((r) => r.name.includes(filter));
+  const updates = frames.some((f) => f.rows.some(hasUpdate));
+  const distributions = frames.some((f) =>
+    f.rows.some((r) => r.histogram || r.percentiles),
+  );
   const evolution = view === "Evolution";
   const total = current.total,
     n = current.interval,
@@ -98,8 +128,9 @@ export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
       Number(total > 1 && total % n !== 0);
   return (
     <div>
-      <h3>Module diagnostics · pre-clip</h3>
+      <h3>Module diagnostics · pre-clip gradients and applied steps</h3>
       {tabs}
+      {analysis}
       <details>
         <summary>
           {frames.length} / {planned} captures · every {n} updates
@@ -110,6 +141,7 @@ export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
         Slowdown unavailable without paired benchmark
       </details>
       {[
+        ...(updates ? ["Parameter updates"] : []),
         ...(available.length ? ["Activity", "Evolution"] : []),
         ...(frames.some((f) => f.rows.some((r) => r.histogram || r.percentiles))
           ? ["Distributions"]
@@ -150,7 +182,17 @@ export function ModuleHeatmap({ arms }: { arms: Arm[] }) {
         />
         Step {current.step}
       </div>
-      {view === "Distributions" || !available.length ? (
+      {updates &&
+      (view === "Parameter updates" ||
+        (!available.length && (!distributions || view !== "Distributions"))) ? (
+        <ParameterUpdates
+          frames={frames}
+          current={current}
+          focus={focus}
+          select={select}
+          role={role}
+        />
+      ) : view === "Distributions" || !available.length ? (
         <DistributionInspector
           frames={frames}
           current={current}

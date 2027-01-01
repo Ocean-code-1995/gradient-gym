@@ -249,7 +249,7 @@ The matched Qwen3-0.6B Development comparison is now available after [local scor
 
 ## Checkpoint 1.2.18 — Gradient and optimization diagnostics
 
-**Draft** · [Architecture and shared contracts](../architecture.md#gradient-and-optimization-diagnostics). Extend Run detail and Compare → Training without adding another top-level tab. Each plan owns its checklist and acceptance case. No implementation or compute approval implied.
+**Awaiting acceptance** · [Architecture and shared contracts](../architecture.md#gradient-and-optimization-diagnostics). Extend Run detail and Compare → Training without adding another top-level tab. Each plan owns its checklist and acceptance case. Offline checks passed; hardware benchmarks still require separate approval.
 
 [Five recording modes](gradient-diagnostics/01-global.plan.md#five-mode-collection-contract) in Training → Gradient diagnostics: **Off** disables optional observations, **Standard** defaults to scalar monitoring, **Detailed** adds matrix statistics, **Research** adds distributions and optional updates, and **Custom** records only selected measurements. Right-aligned hints explain each choice. Preview available visualizations, then confirm the resolved policy in Review.
 
