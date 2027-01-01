@@ -7,8 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 SCALARS = ("grad_norm", "clipping", "learning_rate")
 PRESETS: dict[str, tuple[str, ...]] = {"off": (), "standard": SCALARS}
 REDUCTIONS = ("rms", "contribution", "maximum", "zeros")
-OPTIONS = SCALARS + REDUCTIONS
+OPTIONS: tuple[str, ...] = SCALARS + REDUCTIONS
 PRESETS["detailed"] = OPTIONS
+DISTRIBUTIONS = ("histogram", "percentiles")
+OPTIONS += DISTRIBUTIONS
+PRESETS["research"] = OPTIONS
 FAMILIES = ("q_proj", "k_proj", "v_proj", "o_proj", "up_proj", "gate_proj", "down_proj")
 
 
@@ -20,6 +23,15 @@ class DiagnosticsConfig(BaseModel):
     measurements: list[str] = []
     interval: int = Field(default=10, ge=1, le=10000)
     scope: list[str] = []
+    sample_scope: list[str] = []
+    sample_size: int = Field(default=4096, ge=1, le=4096)
+    sample_seed: int = Field(default=42, ge=0, le=2147483647)
+
+    def samples(self, name: str) -> bool:
+        """Sampling scope is independent of full-inventory reductions."""
+        return not self.sample_scope or bool(
+            set(name.split(".")).intersection(self.sample_scope)
+        )
 
     @property
     def modules(self) -> bool:
@@ -44,6 +56,13 @@ class DiagnosticsConfig(BaseModel):
                 raise ValueError("Choose distinct supported measurements or select Off")
         elif self.mode not in PRESETS or keys:
             raise ValueError("Choose a supported diagnostics preset or Custom")
+        if not set(self.sample_scope) <= set(FAMILIES) or (
+            not set(self.enabled).intersection(DISTRIBUTIONS)
+            and (
+                self.sample_scope or self.sample_size != 4096 or self.sample_seed != 42
+            )
+        ):
+            raise ValueError("Select a sampled measurement and valid module families")
         if not self.modules and self.interval != 10:
             raise ValueError("Only module measurements have an interval")
         if self.scope and (

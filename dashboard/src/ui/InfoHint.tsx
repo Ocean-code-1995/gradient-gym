@@ -3,6 +3,12 @@ import { useState, useId } from "react";
 const hints = {
   diagnostics:
     "Choose what to record before launch. Off retains losses and safety checks.",
+  histogram:
+    "Inspect the spread of signed gradients. Counts are sampled, not raw weights.",
+  percentiles:
+    "Track typical values and tails. These are not confidence intervals.",
+  sampling:
+    "No selection samples all in scope. A smaller sample saves work but can miss rare extremes. Detailed scans are independent.",
   rms: "Typical gradient magnitude per coordinate. Compare tensors of different sizes.",
   contribution:
     "Share of summed squared gradients, not share of learning. Requires all trainable tensors.",

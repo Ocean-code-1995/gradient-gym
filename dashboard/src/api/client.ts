@@ -47,6 +47,9 @@ export const recipe = z.looseObject({
         mode: z.string(),
         measurements: z.array(z.string()),
         interval: num.optional(),
+        sample_size: num.optional(),
+        sample_seed: num.optional(),
+        sample_scope: z.array(str).optional(),
         scope: z.array(str).optional(),
       })
       .optional(),

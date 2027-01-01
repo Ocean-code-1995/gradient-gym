@@ -14,7 +14,7 @@ from .serialization import Row, atomic_text
 
 NAME = "telemetry/optimization.parquet"
 LIMIT = 524288
-MAX = 128
+MAX = 512
 
 
 class Tensor(BaseModel):
@@ -28,6 +28,10 @@ class Tensor(BaseModel):
     contribution: float | None = None
     maximum: float | None = None
     zeros: float | None = None
+    sample_seed: int | None = None
+    sample_size: int | None = Field(None, gt=0, le=4096)
+    histogram: list[float] | None = Field(None, min_length=35, max_length=35)
+    percentiles: list[float] | None = Field(None, min_length=4, max_length=4)
 
 
 class Frame(BaseModel):
@@ -55,7 +59,11 @@ def record(path: Path, frame: Frame) -> None:
         if dest.read_text() != body:
             raise ValueError("Conflicting observation")
         return
-    if frame.step and len(list(dest.parent.glob("gradient-*.json"))) >= MAX:
+    files = list(dest.parent.glob("gradient-*.json"))
+    if frame.step and (
+        len(files) >= MAX
+        or sum(f.stat().st_size for f in files) + len(body.encode()) > 64 * 1024**2
+    ):
         raise ValueError("Capture budget reached")
     atomic_text(dest, body)
     if os.getenv("GG_EVENT_STREAM") == "/output":
