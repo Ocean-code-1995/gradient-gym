@@ -1,3 +1,34 @@
+import type { Overlay } from "./SpectrumActivity";
+import { z } from "zod";
+const recording = z.object({
+  diagnostics: z.object({
+    mode: z.string(),
+    updates: z.boolean().optional(),
+    measurements: z.array(z.string()),
+    interval: z.number().optional(),
+  }),
+});
+function policy(value: unknown) {
+  const parsed = recording.safeParse(value);
+  if (!parsed.success) return "Recording policy not explicit";
+  const d = parsed.data.diagnostics;
+  const updates =
+    d.mode === "research" && d.updates
+      ? ["update_rms", "relative_change"]
+      : d.measurements.filter((m) =>
+          ["update_rms", "relative_change"].includes(m),
+        );
+  return (
+    d.mode +
+    " · " +
+    (updates.length
+      ? "sampled every " +
+        (d.interval ?? 10) +
+        " updates: " +
+        updates.join(", ")
+      : "parameter updates disabled")
+  );
+}
 import { ModuleHeatmap, type Arm } from "./ModuleHeatmap";
 import { useState } from "react";
 import { Plot, type Trace } from "../contrasts/Plot";
@@ -43,9 +74,11 @@ export function summarize(events: Reading[]) {
 }
 export function GradientTrend({
   arms,
+  spectrum,
   loss = true,
 }: {
   arms: (Arm & { events: Reading[] })[];
+  spectrum?: Overlay | undefined;
   loss?: boolean;
 }) {
   const [log, setLog] = useState(false),
@@ -131,7 +164,15 @@ export function GradientTrend({
       {plot("clip_limit", "Clip limit")}
       {plot("learning_rate", "Learning rate")}
       {show && loss && plot("loss", "Loss")}
-      <ModuleHeatmap arms={arms} />
+      {arms.map((a) => (
+        <p key={a.label}>
+          {a.label} · {policy(a.training)}
+        </p>
+      ))}
+      {arms.length > 1 && (
+        <p>Recording overhead can affect runtime comparisons.</p>
+      )}
+      <ModuleHeatmap arms={arms} spectrum={spectrum} />
     </section>
   );
 }

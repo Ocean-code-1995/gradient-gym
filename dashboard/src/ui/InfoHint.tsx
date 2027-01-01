@@ -9,6 +9,12 @@ const hints = {
     "Track typical values and tails. These are not confidence intervals.",
   sampling:
     "No selection samples all in scope. A smaller sample saves work but can miss rare extremes. Detailed scans are independent.",
+  updates:
+    "Measure how much weights actually change. Uses temporary before and after samples; raw weights are not saved.",
+  update_rms:
+    "Typical sampled movement in weight units. Magnitude alone does not indicate improvement.",
+  relative_change:
+    "Change divided by the starting weight norm. Undefined if the starting sample is zero.",
   rms: "Typical gradient magnitude per coordinate. Compare tensors of different sizes.",
   contribution:
     "Share of summed squared gradients, not share of learning. Requires all trainable tensors.",

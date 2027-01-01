@@ -28,6 +28,22 @@ const outcome = attempt
   .pick({ passed: true, phase: true, outcome: true })
   .extend({ outcome: attempt.shape.outcome.nullable(), phase: s.nullable() });
 export const comparison = z.object({
+  spectrum: z
+    .object({
+      role: n,
+      captures: n,
+      groups: z.record(
+        s,
+        z.object({
+          eligible: n,
+          rho: n.nullable(),
+          points: z.array(
+            z.object({ name: s, snr: n, rms: n, selected: z.boolean() }),
+          ),
+        }),
+      ),
+    })
+    .optional(),
   version: z.literal(1),
   arms: z.tuple([arm, arm]),
   lineage: z.enum(["matched", "exploratory"]),
